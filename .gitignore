@@ -80,3 +80,7 @@ vaaet-ml/data/private/
 CLAUDE.local.md
 .claude/settings.local.json
 .claude/worktrees/
+
+# OpenAI Codex: archivos locales y logs temporales
+AGENTS.override.md
+.codex-log/

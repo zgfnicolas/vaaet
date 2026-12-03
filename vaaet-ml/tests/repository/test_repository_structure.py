@@ -336,7 +336,8 @@ def test_ci_preserves_the_workspace_quality_gates() -> None:
 
     workflow = (WORKSPACE_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 
-    assert '".codex/skills/**"' in workflow
+    assert '".agents/**"' in workflow
+    assert '".codex/**"' in workflow
     assert "repository-quality:" in workflow
     assert "git diff --check" in workflow
     assert "package-smoke:" in workflow
@@ -577,14 +578,17 @@ def _parse_markdown_frontmatter(text: str) -> dict[str, Any]:
 
 
 def test_antigravity_cli_json_configs_are_valid() -> None:
-    """Validate Antigravity CLI JSON configurations for hooks, skills, and local template."""
+    """Validate Antigravity CLI JSON configurations for hooks, shared skills, and template."""
     hooks_cfg = json.loads((WORKSPACE_ROOT / ".agents/hooks.json").read_text(encoding="utf-8"))
-    skills_cfg = json.loads((WORKSPACE_ROOT / ".agents/skills.json").read_text(encoding="utf-8"))
     settings_tpl = json.loads(
         (WORKSPACE_ROOT / "docs/antigravity-settings.example.json").read_text(encoding="utf-8")
     )
 
-    assert {"path": ".codex/skills"} in skills_cfg["entries"]
+    assert not (WORKSPACE_ROOT / ".agents/skills.json").exists()
+    assert (
+        WORKSPACE_ROOT
+        / ".agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py"
+    ).is_file()
 
     pre_tool_groups = hooks_cfg["vaaet-boundaries-guard"]["PreToolUse"]
     assert len(pre_tool_groups) == 1
@@ -832,6 +836,193 @@ def test_claude_code_pretooluse_hook_enforces_vaaet_boundaries() -> None:
         ),
         ({"tool_name": "Bash", "tool_input": {"command": "sudo ls"}}, 2),
         ({"tool_name": "Bash", "tool_input": {"command": "rm -rf tmp"}}, 2),
+    ]
+
+    for payload, expected_rc in cases:
+        completed = subprocess.run(
+            [sys.executable, hook_path],
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert completed.returncode == expected_rc
+        if expected_rc == 2:
+            assert completed.stderr.strip()
+
+    malformed = subprocess.run(
+        [sys.executable, hook_path],
+        input="{malformed json",
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert malformed.returncode == 2
+    assert malformed.stderr.strip()
+
+
+def _parse_toml_scalar(raw: str) -> Any:
+    """Parse a scalar TOML literal without requiring tomllib."""
+    cleaned = raw.strip()
+    if cleaned.startswith('"') and cleaned.endswith('"'):
+        return json.loads(cleaned)
+    if cleaned in {"true", "false"}:
+        return cleaned == "true"
+    return int(cleaned) if cleaned.isdigit() else cleaned
+
+
+def _parse_simple_toml(text: str) -> dict[str, Any]:
+    """Parse project TOML files cleanly on Python 3.10 where tomllib is absent."""
+    flattened = re.sub(
+        r'([A-Za-z0-9_]+)\s*=\s*"""\n?(.*?)"""',
+        lambda match: f"{match.group(1)} = {json.dumps(match.group(2))}",
+        text,
+        flags=re.DOTALL,
+    )
+    root: dict[str, Any] = {}
+    target = root
+    for raw_line in flattened.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            target = root
+            for part in line[1:-1].split("."):
+                target = target.setdefault(part.strip(), {})
+        elif "=" in line:
+            key, value = line.split("=", 1)
+            target[key.strip()] = _parse_toml_scalar(value)
+    return root
+
+
+def _load_toml_file(path: Path) -> dict[str, Any]:
+    """Load a TOML file using stdlib tomllib on 3.11+ or simple fallback on 3.10."""
+    raw = path.read_text(encoding="utf-8")
+    if sys.version_info >= (3, 11):
+        import tomllib
+
+        return tomllib.loads(raw)
+    return _parse_simple_toml(raw)
+
+
+def test_codex_config_rules_and_shared_skills_are_valid() -> None:
+    """Validate OpenAI Codex configuration, rules, hooks, and shared Agent Skills."""
+    cfg = _load_toml_file(WORKSPACE_ROOT / ".codex/config.toml")
+    assert cfg["sandbox_mode"] == "workspace-write"
+    assert cfg["approval_policy"] == "on-request"
+    assert cfg["model_reasoning_effort"] == "medium"
+    assert "model" not in cfg
+    assert "mcp_servers" not in cfg
+    assert cfg["agents"] == {"max_threads": 4, "max_depth": 1}
+
+    gitignore = (WORKSPACE_ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "AGENTS.override.md" in gitignore
+    assert ".codex-log/" in gitignore
+
+    hooks_cfg = json.loads((WORKSPACE_ROOT / ".codex/hooks.json").read_text(encoding="utf-8"))
+    hook_handler = hooks_cfg["hooks"]["PreToolUse"][0]["hooks"][0]
+    assert ".codex/hooks/protect_vaaet_boundaries.py" in hook_handler["command"]
+    assert hook_handler["timeout"] == 10
+
+    hook_path = WORKSPACE_ROOT / ".codex/hooks/protect_vaaet_boundaries.py"
+    assert hook_path.stat().st_mode & 0o111
+    assert "SPDX-License-Identifier: AGPL-3.0-only" in hook_path.read_text(encoding="utf-8")
+
+    collected_rules: list[dict[str, Any]] = []
+    rules_src = (WORKSPACE_ROOT / ".codex/rules/default.rules").read_text(encoding="utf-8")
+    exec(
+        compile(ast.parse(rules_src), "default.rules", "exec"),
+        {"prefix_rule": lambda **kwargs: collected_rules.append(kwargs)},
+    )
+    assert len(collected_rules) >= 15
+    for rule in collected_rules:
+        assert rule["decision"] in {"allow", "prompt", "forbidden"}
+        assert rule["justification"] and rule["match"] and rule["not_match"]
+
+    assert not (WORKSPACE_ROOT / ".codex/skills").exists()
+    skills = {path.name for path in (WORKSPACE_ROOT / ".agents/skills").iterdir() if path.is_dir()}
+    assert len(skills) == 16 and "pr-review-gate" in skills
+    openai_yaml = (
+        WORKSPACE_ROOT / ".agents/skills/pr-review-gate/agents/openai.yaml"
+    ).read_text(encoding="utf-8")
+    assert "allow_implicit_invocation: false" in openai_yaml
+
+
+def test_codex_toml_reviewers_and_three_agent_parity() -> None:
+    """Validate Codex TOML reviewers and parity across Antigravity, Claude Code, and Codex."""
+    expected_efforts = {
+        "architecture_domain_reviewer": "high",
+        "persistence_hitl_reviewer": "high",
+        "code_qa_reviewer": "medium",
+        "docs_sync_reviewer": "low",
+    }
+    reviewer_files = sorted((WORKSPACE_ROOT / ".codex/agents").glob("*_reviewer.toml"))
+    assert {path.stem for path in reviewer_files} == set(expected_efforts)
+    for reviewer_path in reviewer_files:
+        cfg = _load_toml_file(reviewer_path)
+        assert cfg["name"] == reviewer_path.stem
+        assert cfg["sandbox_mode"] == "read-only"
+        assert "model" not in cfg
+        assert cfg["model_reasoning_effort"] == expected_efforts[reviewer_path.stem]
+        assert cfg["description"] and cfg["developer_instructions"]
+
+    assert len(list((WORKSPACE_ROOT / ".agents/agents").glob("*-reviewer.md"))) == 4
+    assert len(list((WORKSPACE_ROOT / ".claude/agents").glob("*-reviewer.md"))) == 4
+    assert (WORKSPACE_ROOT / ".agents/hooks/protect_vaaet_boundaries.py").is_file()
+    assert (WORKSPACE_ROOT / ".claude/hooks/protect_vaaet_boundaries.py").is_file()
+    assert (WORKSPACE_ROOT / ".codex/hooks/protect_vaaet_boundaries.py").is_file()
+
+
+def test_codex_pretooluse_hook_enforces_vaaet_boundaries() -> None:
+    """Run synthetic Codex PreToolUse payloads against protect_vaaet_boundaries.py."""
+    hook_path = str(WORKSPACE_ROOT / ".codex/hooks/protect_vaaet_boundaries.py")
+    cases: list[tuple[dict[str, Any], int]] = [
+        ({"tool_name": "Read", "tool_input": {"file_path": ".env.example"}}, 0),
+        ({"tool_name": "Read", "tool_input": {"file_path": "vaaet-core/src/vaaet/settings.py"}}, 0),
+        ({"tool_name": "Edit", "tool_input": {"file_path": "vaaet-core/src/vaaet/settings.py"}}, 0),
+        (
+            {
+                "tool_name": "apply_patch",
+                "tool_input": "*** Begin Patch\n*** Update File: vaaet-app/README.md\n*** End Patch",
+            },
+            0,
+        ),
+        ({"tool_name": "exec_command", "tool_input": {"cmd": "cat .env.example"}}, 0),
+        ({"tool_name": "Read", "tool_input": {"file_path": ".env"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": "./.env"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": ".env.custom"}}, 2),
+        ({"tool_name": "Write", "tool_input": {"file_path": "secrets/db.txt"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": ".dvc/config.local"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": "vaaet-ml/data/private/cam.json"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": "cam1.vaaet-view-plan.private.json"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": "certs/client.key"}}, 2),
+        (
+            {
+                "tool_name": "apply_patch",
+                "tool_input": (
+                    "*** Begin Patch\n*** Update File: vaaet-persistence/src/vaaet_persistence/"
+                    "migrations/versions/20260920_0006_persistence_receipts.py\n*** End Patch"
+                ),
+            },
+            2,
+        ),
+        (
+            {
+                "tool_name": "apply_patch",
+                "tool_input": "*** Begin Patch\n*** Add File: vaaet-app/src/api.py\n*** End Patch",
+            },
+            2,
+        ),
+        ({"tool_name": "Bash", "tool_input": {"command": "git add model.pt"}}, 2),
+        (
+            {
+                "tool_name": "Bash",
+                "tool_input": {"command": 'sed -i "s/1/2/" vaaet-core/src/vaaet/settings.py'},
+            },
+            2,
+        ),
+        ({"tool_name": "Bash", "tool_input": {"command": "sudo ls"}}, 2),
+        ({"tool_name": "exec_command", "tool_input": {"cmd": "rm -rf tmp"}}, 2),
     ]
 
     for payload, expected_rc in cases:

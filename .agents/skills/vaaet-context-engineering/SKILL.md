@@ -22,7 +22,7 @@ than copying their contents into a new summary.
 | Reserved application boundary | `vaaet-app/` (no code until approved) |
 | Architecture, data model, ADRs | `docs/sad.md`, `docs/data-model.md`, `docs/adr/` |
 | ML, product, operations, quality, governance | their matching `docs/` domains |
-| Specialized Codex guidance | `.codex/skills/` |
+| Specialized agent guidance (Agent Skills) | `.agents/skills/` |
 
 Treat ADRs, data contracts, and security rules as stronger evidence than a
 README or dense summary. Preserve the 19 features, public-state policy, bundle
@@ -36,7 +36,7 @@ planning any serving path that uses YOLO.
 Do not create a parallel root such as `llm.txt`, `architecture.md`, or
 `instructions.md`. Do not introduce `.ai/`, `agents_custom/`, generic prompt
 catalogs, or a second skills hierarchy. Keep context in plain text and Markdown
-so it remains portable across tools while keeping VAAET's `.codex/skills/` as
+so it remains portable across tools while keeping VAAET's `.agents/skills/` as
 the local capability catalogue.
 
 ## Keep context small, factual, and synchronized

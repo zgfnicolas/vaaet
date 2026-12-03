@@ -1,0 +1,17 @@
+# Esfuerzo de razonamiento por defecto (sin fijar ID de modelo para portabilidad)
+model_reasoning_effort = "medium"
+
+# Política de aprobación y sandbox a nivel de sistema operativo
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+# Perfil de permisos personalizado (extiende el perfil :workspace integrado)
+default_permissions = "dev"
+
+[permissions.dev]
+description = "Desarrollo local sin acceso a red y con .git/.codex protegidos."
+
+# Límites de concurrencia y profundidad para subagentes en .codex/agents/
+[agents]
+max_threads = 4
+max_depth = 1

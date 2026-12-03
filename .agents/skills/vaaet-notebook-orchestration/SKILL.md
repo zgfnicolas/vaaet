@@ -121,7 +121,7 @@ governed deliverable says otherwise.
 Run the bundled auditor against every active notebook:
 
 ```bash
-python .codex/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py vaaet-ml/notebooks
+python .agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py vaaet-ml/notebooks
 ```
 
 The auditor returns nonzero for invalid JSON/Python, cells above 500 lines, forbidden import or

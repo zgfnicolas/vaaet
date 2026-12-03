@@ -1,6 +1,6 @@
 ---
 name: vaaet-context-engineering
-description: Design, audit, or safely evolve VAAET AI context and repository documentation. Use for AGENTS.md and llms.txt upkeep, documentation hierarchy, ADR and contract discoverability, risk-proportionate HITL planning, context-rot reviews, or repository onboarding improvements.
+description: Design, audit, or safely evolve VAAET AI context and repository documentation. Use for AGENTS.md upkeep, documentation hierarchy, ADR and contract discoverability, risk-proportionate HITL planning, context-rot reviews, or repository onboarding improvements.
 ---
 
 # VAAET Context Engineering
@@ -14,13 +14,13 @@ than copying their contents into a new summary.
 | Responsibility | Canonical location |
 | --- | --- |
 | Human project entrypoint | `README.md` |
-| Agent operating boundaries | `AGENTS.md` |
-| Dense machine-readable project summary | `llms.txt` |
-| Documentation navigation | `docs/index.md` |
+| Agent operating boundaries | `AGENTS.md` (with `CLAUDE.md` and `.github/copilot-instructions.md` pointers) |
+| Documentation navigation | `docs/index.md` and `docs/roadmap.md` |
+| Business domain (PRD, roles, rules) | `docs/prd.md`, `docs/roles.md`, `docs/business-rules.md` |
 | Portable Python component | `vaaet-core/` and `vaaet-core/AGENTS.md` |
 | ML laboratory component | `vaaet-ml/` and `vaaet-ml/AGENTS.md` |
 | Reserved application boundary | `vaaet-app/` (no code until approved) |
-| Architecture and ADRs | `docs/architecture/` |
+| Architecture, data model, ADRs | `docs/sad.md`, `docs/data-model.md`, `docs/adr/` |
 | ML, product, operations, quality, governance | their matching `docs/` domains |
 | Specialized Codex guidance | `.codex/skills/` |
 
@@ -46,10 +46,7 @@ canonical contract or ADR; after the change, update only the affected source of
 truth, its navigation link when necessary, and any concise summary that became
 factually stale.
 
-Keep `llms.txt` hyper-dense: stable workflows, paths, contracts, invariants, and
-required validation only. Do not turn it into a duplicate README, ADR archive,
-or implementation diary. Keep diagrams and detailed explanations in their
-appropriate `docs/` domain.
+Keep `AGENTS.md` concise (< 150 lines) and pointer-based: stable workflows, paths, contracts, invariants, and required validation only. Do not turn it into a duplicate README, ADR archive, or implementation diary. Keep diagrams and detailed explanations in their appropriate `docs/` domain, and do not reintroduce `llms.txt` or `llms-full.txt`.
 
 Never place secrets, passwords, API tokens, DSNs, certificates, private paths,
 PII, raw production payloads, or unredacted exceptions in context files, plans,
@@ -74,7 +71,7 @@ policy changes, DVC-remote changes, or changes to governed model behavior,
 propose a dated plan at:
 
 ```text
-docs/governance/plans/YYYY-MM-DD-<slug>.md
+docs/plans/YYYY-MM-DD-<slug>.md
 ```
 
 Wait for explicit human ACK before each approved high-risk phase. Include the
@@ -89,7 +86,7 @@ do not create a noisy dead-letter archive for routine abandoned ideas.
 ## Use the governed execution-plan template
 
 Use the following template only for a change that meets the governed-risk
-threshold above. Create it at `docs/governance/plans/YYYY-MM-DD-<slug>.md`.
+threshold above. Create it at `docs/plans/YYYY-MM-DD-<slug>.md`.
 Replace every placeholder, retain only applicable checks, and keep the plan
 free of sensitive data.
 
@@ -104,7 +101,7 @@ free of sensitive data.
 
 Antes de editar código, leer:
 
-- Arquitectura y ADRs: `<rutas reales en docs/architecture/>`
+- Arquitectura y ADRs: `<rutas reales en docs/sad.md, docs/data-model.md, docs/adr/>`
 - Contrato o reglas de negocio: `<rutas reales en docs/ml/, product/ o data>`
 - Módulos afectados: `<rutas de código, notebooks o migraciones>`
 - Invariantes y riesgos: `<contratos, permisos, datos, rollback o recuperación>`

@@ -96,14 +96,14 @@ La [guía del registro DVC](dvc-guide.md) describe la configuración local
 agnóstica de proveedor, recuperación por commit o tag y migración manual. La
 infraestructura de publicación y descarga queda fuera de alcance. La futura
 API y Web App pertenecerán al mismo monorepo, con los límites de
-[ADR-0021](../architecture/decisions/0021-portable-core-and-ml-laboratory-boundary.md);
+[ADR-0021](../adr/0021-portable-core-and-ml-laboratory-boundary.md);
 ADR-0012 conserva el antecedente histórico del contrato.
-La semántica jerárquica está gobernada por [ADR-0014](../architecture/decisions/0014-hierarchical-traffic-state-and-incident-policy.md).
-El ciclo semilla/HITL está gobernado por [ADR-0017](../architecture/decisions/0017-seed-bootstrap-and-hitl-retraining.md).
-El benchmark humano congelado está gobernado por [ADR-0018](../architecture/decisions/0018-versioned-frozen-human-holdouts.md).
-La gestión inmutable de datasets está gobernada por [ADR-0019](../architecture/decisions/0019-immutable-seed-and-hitl-datasets.md).
+La semántica jerárquica está gobernada por [ADR-0014](../adr/0014-hierarchical-traffic-state-and-incident-policy.md).
+El ciclo semilla/HITL está gobernado por [ADR-0017](../adr/0017-seed-bootstrap-and-hitl-retraining.md).
+El benchmark humano congelado está gobernado por [ADR-0018](../adr/0018-versioned-frozen-human-holdouts.md).
+La gestión inmutable de datasets está gobernada por [ADR-0019](../adr/0019-immutable-seed-and-hitl-datasets.md).
 La continuidad y la identidad exacta del bundle están gobernadas por
-[ADR-0026](../architecture/decisions/0026-temporal-continuity-and-immutable-model-revisions.md).
+[ADR-0026](../adr/0026-temporal-continuity-and-immutable-model-revisions.md).
 La identidad corregida, la compatibilidad histórica y la publicación
 recuperable están gobernadas por
-[ADR-0027](../architecture/decisions/0027-complete-bundle-identity-and-hitl-integrity.md).
+[ADR-0027](../adr/0027-complete-bundle-identity-and-hitl-integrity.md).

@@ -15,7 +15,7 @@ No se promete un SLA ni se asume que GitHub Discussions esté habilitado.
 
 ## Antes de abrir un Issue
 
-1. Revisá la [guía de usuario](docs/operations/user-guide.md) y los
+1. Revisá la [guía de Google Colab](docs/operations/colab-guide.md) y los
    [sesgos y limitaciones](docs/ml/bias-and-limitations.md).
 2. Confirmá el commit, Python, sistema operativo, extras instalados y si Colab
    asignó GPU.

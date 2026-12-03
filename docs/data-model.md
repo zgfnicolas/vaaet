@@ -1,0 +1,205 @@
+# Modelo de datos PostgreSQL — `vaaet-db-v3`
+
+Estado: **Normativo y vigente** (`vaaet-persistence==0.3.3`, PostgreSQL 14+) · Última actualización: 2026-12-03
+
+Alembic es la única autoridad DDL ([ADR-0024](adr/0024-provider-neutral-postgresql-and-schema-as-code.md)).
+La fuente de verdad del schema son las revisiones `0001` a `0006` en
+[`vaaet-persistence/src/vaaet_persistence/migrations/versions/`](../vaaet-persistence/src/vaaet_persistence/migrations/versions/).
+Este documento describe relaciones, significado de campos, políticas referenciales y tratamiento de datos sensibles.
+
+---
+
+## 1. Diagrama ER
+
+```mermaid
+erDiagram
+    TRAFFIC_DATA ||--o{ TELEMETRY_FEATURES : "source_record_id (nullable)"
+    TELEMETRY_FEATURES ||--o{ TRAFFIC_PREDICTIONS : "telemetry_feature_id"
+    TRAFFIC_PREDICTIONS ||--o{ HUMAN_VALIDATIONS : "prediction_id"
+    PIPELINE_RUNS ||--o{ TRAFFIC_DATA : "pipeline_run_id"
+    PIPELINE_RUNS ||--o{ TELEMETRY_FEATURES : "pipeline_run_id"
+    PIPELINE_RUNS ||--o{ TRAFFIC_PREDICTIONS : "pipeline_run_id"
+    PIPELINE_RUNS ||--o{ HUMAN_VALIDATIONS : "pipeline_run_id (nullable)"
+    PIPELINE_RUNS ||--o| PERSISTENCE_RECEIPTS : "pipeline_run_id"
+    PIPELINE_RUNS ||--o| PIPELINE_RUNS : "reconciles_run_id"
+
+    PIPELINE_RUNS {
+      uuid id PK
+      text workflow
+      text status
+      timestamptz started_at
+      timestamptz completed_at
+      text database_user
+      text application_name
+      text application_version
+      text model_revision
+      uuid reconciles_run_id FK
+    }
+    PERSISTENCE_RECEIPTS {
+      uuid pipeline_run_id PK_FK
+      text operation
+      text fingerprint_algorithm
+      char content_fingerprint
+      jsonb processed_counts
+      jsonb inserted_counts
+      timestamptz confirmed_at
+      name database_user
+    }
+    TRAFFIC_DATA {
+      bigint id PK
+      uuid pipeline_run_id FK
+      text clip_id
+      text continuity_id
+      timestamptz record_time
+      text telemetry_schema_version
+      text numeric_representation
+    }
+    TELEMETRY_FEATURES {
+      bigint id PK
+      bigint source_record_id FK
+      uuid pipeline_run_id FK
+      text feature_schema_version
+      text clip_id
+      text continuity_id
+      timestamptz record_time
+      text numeric_representation
+    }
+    TRAFFIC_PREDICTIONS {
+      bigint id PK
+      bigint telemetry_feature_id FK
+      uuid pipeline_run_id FK
+      smallint traffic_state "0-2"
+      text model_version
+      text model_revision
+      boolean accident_rule_triggered
+      text numeric_representation
+    }
+    HUMAN_VALIDATIONS {
+      uuid id PK
+      bigint prediction_id FK
+      uuid pipeline_run_id FK
+      smallint validated_state "0-3"
+      text reviewer_id
+      timestamptz reviewed_at
+      uuid supersedes_validation_id FK
+    }
+```
+
+---
+
+## 2. Contratos por tabla y clave idempotente
+
+| Tabla | Responsabilidad | Clave idempotente natural |
+|---|---|---|
+| `vaaet_raw.traffic_data` | Telemetría v3 observada por minuto completo | `(clip_id, record_time)` |
+| `vaaet_ml.telemetry_features` | Fotografía inmutable de las 19 `FEATURE_COLS` (excepción deliberada a 3FN para paridad train/serve) | `(pipeline_run_id, clip_id, record_time, feature_schema_version)` |
+| `vaaet_ml.traffic_predictions` | Predicción MLP + política temporal (`0–2`; `Accident` prohibido) | `(telemetry_feature_id, model_revision)` |
+| `vaaet_feedback.human_validations` | Validación humana *append-only* (`0–3`) | `id` (UUID) + cadena lineal por `supersedes_validation_id` |
+| `vaaet_ops.pipeline_runs` | Registro auditable redactado de ejecuciones (`collection`, `inference`, `training`, `review`) | `id` (UUID) |
+| `vaaet_ops.persistence_receipts` | Prueba transaccional inmutable del contenido confirmado (`sha256-persistence-contract-v1`) | `pipeline_run_id` |
+
+---
+
+## 3. Diccionario de datos (campos contractuales clave)
+
+> Las medidas continuas, ratios y probabilidades usan `DOUBLE PRECISION` (`float64`); los conteos usan `INTEGER`/`BIGINT` no negativos y las fechas usan `TIMESTAMPTZ` UTC (`RN-13`).
+
+### `vaaet_raw.traffic_data`
+| Campo | Tipo | Nulo | Significado / Restricción |
+|---|---|---|---|
+| `id` | `BIGINT` | No | Identificador surrogate autogenerado |
+| `pipeline_run_id` | `UUID` (FK) | No | Corrida de `vaaet_ops.pipeline_runs` que insertó la fila |
+| `clip_id` | `TEXT` | No | Identificador del clip fuente (sin separadores de ruta) |
+| `continuity_id` | `TEXT` | No | Tramo físico continuo; reinicia por cambio de vista o hueco > 90 s (`RN-02`) |
+| `record_time` | `TIMESTAMPTZ` | No | Cierre UTC del minuto completo observado (`RN-01`) |
+| `avg_speed` | `DOUBLE PRECISION` | No | Velocidad media robusta en km/h (`>= 0`) |
+| `count_car`..`count_bicycle`, `total_vehicles` | `INTEGER` | No | Conteos por clase (`>= 0`) y suma total coherente |
+| `near_zero_motion_count`, `stationary_confirmed_count`, `rejected_speed_count`, `recovered_track_count`, `speed_sample_count` | `INTEGER` | Sí | Contadores de calidad cinemática (`>= 0`) |
+| `speed_measurement_quality`, `optical_flow_tracking_ratio` | `DOUBLE PRECISION` | Sí | Ratios de calidad en `[0, 1]` |
+| `telemetry_schema_version` | `TEXT` | Sí | Versión del contrato de telemetría (ej. `traffic-telemetry-v3`) |
+| `numeric_representation` | `TEXT` | No | `float64` (nuevo) o `legacy-rounded` (histórico `NUMERIC`) |
+
+### `vaaet_ml.telemetry_features`
+| Campo | Tipo | Nulo | Significado / Restricción |
+|---|---|---|---|
+| `id` | `BIGINT` | No | Identificador surrogate |
+| `source_record_id` | `BIGINT` (FK) | Sí | Enlace a `vaaet_raw.traffic_data` cuando proviene de raw en DB |
+| `pipeline_run_id` | `UUID` (FK) | No | Corrida que generó el snapshot |
+| `feature_schema_version` | `TEXT` | No | Versión contractual de las 19 features (ej. `traffic-features-v3`) |
+| `clip_id`, `continuity_id`, `record_time` | `TEXT` / `TIMESTAMPTZ` | No | Identidad espacio-temporal del minuto |
+| `avg_speed`, `total_vehicles`, `count_*`, `heavy_vehicle_ratio`, `delta_speed`, `delta_count`, `transition_flag`, `speed_variance`, `cumulative_delta_speed`, `low_speed_persistence`, `speed_measurement_quality`, `optical_flow_tracking_ratio`, `near_zero_motion_*`, `stationary_confirmed_*`, `rejected_speed_count`, `recovered_track_count`, `speed_sample_count`, `hour_of_day`, `weather_condition` | `DOUBLE PRECISION` / `INTEGER` / `SMALLINT` | Sí (según columna) | Valores del snapshot exacto de features y calidad (`transition_flag IN (0,1)`, `hour_of_day 0..23`) |
+| `data_origin`, `synthetic_scenario` | `TEXT` | No | Procedencia (`real` / sintético controlado; defaults `'real'`, `'observed'`) |
+| `numeric_representation` | `TEXT` | No | `float64` o `legacy-rounded` |
+
+### `vaaet_ml.traffic_predictions`
+| Campo | Tipo | Nulo | Significado / Restricción |
+|---|---|---|---|
+| `id` | `BIGINT` | No | Identificador surrogate |
+| `telemetry_feature_id` | `BIGINT` (FK) | No | Snapshot exacto de features evaluado |
+| `pipeline_run_id` | `UUID` (FK) | No | Corrida de inferencia |
+| `traffic_state`, `state_label` | `SMALLINT`, `TEXT` | No | Estado publicado automático: sólo `0` (`Normal`), `1` (`Reduced`), `2` (`Congested`) (`RN-05`) |
+| `confidence`, `model_confidence`, `probability_margin`, `accident_evidence_score` | `DOUBLE PRECISION` | No / Sí | Evidencia probabilística finita en `[0, 1]` |
+| `model_version`, `model_revision` | `TEXT` | No | Etiqueta semántica y SHA-256 (`^[0-9a-f]{64}$`) del bundle exacto (`RN-07`) |
+| `decision_abstained`, `measurement_reliable`, `accident_rule_triggered`, `accident_alert_started` | `BOOLEAN` | No / Sí | Banderas de abstención, confiabilidad y sospecha de incidente |
+| `numeric_representation` | `TEXT` | No | `float64` o `legacy-rounded` |
+
+### `vaaet_feedback.human_validations`
+| Campo | Tipo | Nulo | Significado / Restricción |
+|---|---|---|---|
+| `id` | `UUID` | No | Identificador de la validación (PK) |
+| `prediction_id` | `BIGINT` (FK) | No | Predicción evaluada |
+| `pipeline_run_id` | `UUID` (FK) | Sí | Corrida `review` que persistió la decisión |
+| `validated_state` | `SMALLINT` | No | Estado validado por persona: `0..3` (`3 = Accident`) |
+| `reviewer_id` | `TEXT` | No | Pseudónimo no vacío del revisor |
+| `reviewed_at` | `TIMESTAMPTZ` | No | Marca temporal UTC de la revisión |
+| `notes` | `TEXT` | Sí | Obligatoria y no vacía cuando `validated_state = 3` (`RN-05`) |
+| `review_source` | `TEXT` | No | Origen de la revisión (default `'colab'`) |
+| `incident_context_reviewed` | `BOOLEAN` | No | Obligatorio `TRUE` cuando `validated_state = 3` (`RN-05`) |
+| `supersedes_validation_id` | `UUID` (FK) | Sí | Validación previa reemplazada *append-only* (misma predicción, sin bifurcaciones) |
+
+### `vaaet_ops.pipeline_runs` y `vaaet_ops.persistence_receipts`
+| Tabla | Campos clave | Significado / Restricción |
+|---|---|---|
+| `pipeline_runs` | `id`, `workflow`, `status`, `started_at`, `completed_at`, `database_user`, `application_name`, `application_version`, `git_commit`, `model_revision`, `input_rows`, `output_rows`, `error_category`, `reconciles_run_id` | Ciclo de vida (`running`/`succeeded`/`failed`); rechaza material de conexión; `error_category` guarda sólo clase de excepción sin mensajes ni secretos; `reconciles_run_id` enlaza reconciliación verificada. |
+| `persistence_receipts` | `pipeline_run_id`, `operation`, `fingerprint_algorithm`, `content_fingerprint`, `processed_counts`, `inserted_counts`, `model_revision`, `confirmed_at`, `database_user` | Comprobante inmutable grabado en la misma transacción (`raw-telemetry`, `classified-telemetry`, `human-validation`) con SHA-256 canónico (`RN-10`, `RN-13`). |
+
+---
+
+## 4. Políticas referenciales (`ON DELETE`)
+
+| Relación | Política real en migraciones | Motivo |
+|---|---|---|
+| `traffic_data → telemetry_features` | `ON DELETE RESTRICT` | Evita borrar telemetría base referenciada por snapshots de features. |
+| `telemetry_features → traffic_predictions` | `ON DELETE CASCADE` | Justificación: una predicción no tiene validez aislada sin su snapshot exacto de 19 features; además, cualquier predicción con revisión HITL queda bloqueada por el `RESTRICT` hijo en `human_validations`, evitando borrados silenciosos de evidencia humana. |
+| `traffic_predictions → human_validations` | `ON DELETE RESTRICT` | El *ground truth* humano es inmutable y nunca puede borrarse por cascada. |
+| `human_validations → human_validations` (`supersedes_validation_id`) | `NO ACTION` | Preserva íntegra la cadena *append-only* de correcciones. |
+| `pipeline_runs → traffic_data / telemetry_features / traffic_predictions / human_validations / persistence_receipts / pipeline_runs` | `ON DELETE RESTRICT` | Garantiza trazabilidad completa y auditoría de ejecuciones y comprobantes. |
+
+---
+
+## 5. Vistas y funciones operativas
+
+- `vaaet_feedback.effective_human_labels`: único nodo terminal válido por predicción (excluye cadenas con conflictos).
+- `vaaet_feedback.review_queue`: cola de revisión con estado vigente y bandera `validation_conflict`.
+- `vaaet_feedback.human_validation_conflicts`: detecta grafos históricos inválidos y los aísla del entrenamiento supervisado (`RN-09`).
+- `public.traffic_data`, `public.telemetry_raw`, `public.traffic_classifications`: vistas de compatibilidad *read-only* durante 4.x (no usar en código nuevo).
+- `vaaet_ops.start_pipeline_run`, `finish_pipeline_run`, `record_persistence_receipt`, `read_pipeline_run_audit_state`, `complete_verified_reconciliation` y `vaaet_feedback.list_pending_validation_audits`: funciones `SECURITY DEFINER` con `search_path` fijo que evitan `UPDATE`/`DELETE` directo de tablas históricas.
+
+---
+
+## 6. Datos sensibles y privados (Ley 25.326)
+
+| Dato / Activo | Clasificación | Tratamiento en VAAET |
+|---|---|---|
+| Videos fuente `.mp4` (cámaras SISE) | Material con posibles datos identificables (vehículos/patentes) | Nunca se almacena en PostgreSQL ni en Git; procesamiento local/Colab efímero con acceso restringido. |
+| `reviewer_id` | Identificador operativo | Se carga un pseudónimo (`VAAET_REVIEWER_ID`), nunca DNI, email ni nombre legal real. |
+| Planes multi-vista `*.vaaet-view-plan.private.json` | Configuración privada de geometría/cámara | Excluidos de Git y DVC (`.gitignore`); cargados localmente por el consumidor. |
+| Credenciales DB y certificados TLS | Secretos de infraestructura | Sólo en Colab Secrets o `.env` local; conexiones con `verify-full` recomendado; nunca registrados en `pipeline_runs`. |
+
+---
+
+## 7. Roles, normalización y backups
+
+- **Roles de grupo**: `vaaet_collection_role`, `vaaet_inference_role`, `vaaet_training_role`, `vaaet_reviewer_role` (detalle completo en [roles y permisos](roles.md)). El administrador ejecuta `alembic upgrade head` y [`provision-roles.sql`](../vaaet-persistence/src/vaaet_persistence/migrations/provision-roles.sql).
+- **Particionamiento**: no se particiona antes de 10 millones de filas o evidencia medida por tamaño/planes; llegado el caso se evaluará particionamiento mensual por `record_time`.
+- **Backups**: `pg_dump --format=custom --no-owner --no-acl --schema=vaaet_raw --schema=vaaet_ml --schema=vaaet_feedback --schema=vaaet_ops --file=vaaet-db-v3.backup`. La guía operativa completa vive en [`postgresql-guide.md`](operations/postgresql-guide.md).

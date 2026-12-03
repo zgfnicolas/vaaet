@@ -1,5 +1,18 @@
 # Guía de ejecución en Google Colab
 
+## Workflows, HUD y convención de videos
+
+VAAET ML ofrece tres workflows operacionales independientes y un cuarto notebook de evaluación *read-only*:
+
+1. [Recolección](../../vaaet-ml/notebooks/data-collection/collect_traffic_telemetry.ipynb): opcional; convierte video MP4 en telemetría cruda, CSV acumulativo y video anotado.
+2. [Entrenamiento](../../vaaet-ml/notebooks/training/train_traffic_state_classifier.ipynb): transforma telemetría en 19 features y genera el bundle v3 del clasificador.
+3. [Inferencia](../../vaaet-ml/notebooks/inference/analyze_traffic_video.ipynb): combina un clip con un bundle validado y devuelve video anotado, telemetría y estado del tráfico.
+4. [Evaluación](../../vaaet-ml/notebooks/evaluation/evaluate_models_and_eda.ipynb): compara bundles y cohortes explícitas sin crear `pipeline_run`, persistir ni promover modelos.
+
+Los videos anotados usan por defecto un HUD público en español (estado y velocidad en la esquina superior izquierda, conteos acumulados en la derecha y zona central libre); `HUD_DEBUG=True` agrega IDs, confianza, evidencia y calidad sólo para diagnóstico técnico. Un candidato de incidente se muestra como `POSIBLE INCIDENTE - REVISAR` y conserva el estado automático `Congested`.
+
+El nombre recomendado del video es `bridge_YYYY-MM-DD_HH-MM-SS_to_HH-MM-SS.mp4`. Un nombre libre funciona, pero `record_time` se deriva de la hora de procesamiento con menor trazabilidad.
+
 ## Runtime
 
 Seleccioná **Runtime > Change runtime type > GPU**. VAAET soporta Python

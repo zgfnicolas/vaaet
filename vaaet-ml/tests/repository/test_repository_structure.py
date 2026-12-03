@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 ML_ROOT = Path(__file__).resolve().parents[2]
 WORKSPACE_ROOT = ML_ROOT.parent
@@ -542,3 +543,177 @@ def test_component_ruff_configuration_enforces_complexity_and_naming_rules() -> 
         assert '"N"' in pyproject
         assert '"A"' in pyproject
         assert "max-complexity = 10" in pyproject
+
+
+def _parse_markdown_frontmatter(text: str) -> dict[str, Any]:
+    """Parse simple YAML frontmatter used in .agents/rules, agents, and skills."""
+    match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
+    assert match is not None, "Missing YAML frontmatter"
+    data: dict[str, Any] = {}
+    current_key: str | None = None
+    for raw_line in match.group(1).splitlines():
+        if not raw_line.strip():
+            continue
+        if raw_line.startswith("  - ") and current_key is not None:
+            current_list = data.setdefault(current_key, [])
+            assert isinstance(current_list, list)
+            current_list.append(raw_line[4:].strip())
+        elif raw_line.startswith("  ") and current_key is not None:
+            previous = str(data.get(current_key, ""))
+            data[current_key] = f"{previous} {raw_line.strip()}".strip()
+        else:
+            key, value = raw_line.split(":", 1)
+            key = key.strip()
+            value = value.strip()
+            current_key = key
+            if value == ">-":
+                data[key] = ""
+            elif value == "":
+                data[key] = []
+            else:
+                data[key] = value.strip('"')
+    return data
+
+
+def test_antigravity_cli_json_configs_are_valid() -> None:
+    """Validate Antigravity CLI JSON configurations for hooks, skills, and local template."""
+    hooks_cfg = json.loads((WORKSPACE_ROOT / ".agents/hooks.json").read_text(encoding="utf-8"))
+    skills_cfg = json.loads((WORKSPACE_ROOT / ".agents/skills.json").read_text(encoding="utf-8"))
+    settings_tpl = json.loads(
+        (WORKSPACE_ROOT / "docs/antigravity-settings.example.json").read_text(encoding="utf-8")
+    )
+
+    assert {"path": ".codex/skills"} in skills_cfg["entries"]
+
+    pre_tool_groups = hooks_cfg["vaaet-boundaries-guard"]["PreToolUse"]
+    assert len(pre_tool_groups) == 1
+    assert pre_tool_groups[0]["matcher"] == "*"
+    handler = pre_tool_groups[0]["hooks"][0]
+    assert handler["type"] == "command"
+    assert "./hooks/protect_vaaet_boundaries.py" in handler["command"]
+    assert handler["timeout"] == 10
+
+    assert settings_tpl["enableTerminalSandbox"] is True
+    assert set(settings_tpl["permissions"]) >= {"allow", "ask", "deny"}
+
+
+def test_antigravity_cli_rules_and_reviewers_enforce_contracts() -> None:
+    """Verify Antigravity modular rules, read-only reviewers, and manual gate skill."""
+    rule_files = sorted((WORKSPACE_ROOT / ".agents/rules").glob("*.md"))
+    assert {path.name for path in rule_files} == {
+        "core-boundaries.md",
+        "persistence-and-migrations.md",
+        "ml-and-notebooks.md",
+        "app-boundary.md",
+        "contracts-and-docs-sync.md",
+    }
+    for rule_path in rule_files:
+        fm = _parse_markdown_frontmatter(rule_path.read_text(encoding="utf-8"))
+        assert fm.get("trigger") in {"always_on", "glob", "model_decision"}
+        assert fm.get("description")
+        if fm["trigger"] == "glob":
+            assert fm.get("globs")
+
+    reviewer_files = sorted((WORKSPACE_ROOT / ".agents/agents").glob("*-reviewer.md"))
+    assert {path.name for path in reviewer_files} == {
+        "architecture-domain-reviewer.md",
+        "persistence-hitl-reviewer.md",
+        "code-qa-reviewer.md",
+        "docs-sync-reviewer.md",
+    }
+    for reviewer_path in reviewer_files:
+        content = reviewer_path.read_text(encoding="utf-8")
+        assert "write_file" not in content
+        assert "edit_file" not in content
+        fm = _parse_markdown_frontmatter(content)
+        assert fm.get("subagent") == "true"
+        assert fm.get("mainAgent") == "false"
+        assert fm.get("commandExecutionPolicy") == "sandbox"
+        assert fm.get("tools") == ["read_file", "run_command"]
+
+    skill_text = (WORKSPACE_ROOT / ".agents/skills/pr-review-gate/SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    skill_fm = _parse_markdown_frontmatter(skill_text)
+    assert skill_fm.get("name") == "pr-review-gate"
+    assert "explícito" in str(skill_fm.get("description", "")).casefold()
+
+
+def test_antigravity_pretooluse_hook_enforces_vaaet_boundaries() -> None:
+    """Run synthetic PreToolUse payloads against protect_vaaet_boundaries.py."""
+    hook_cwd = WORKSPACE_ROOT / ".agents"
+    cases: list[tuple[dict[str, Any], str]] = [
+        ({"toolCall": {"name": "read_file", "args": {"Path": ".env.example"}}}, "allow"),
+        (
+            {"toolCall": {"name": "read_file", "args": {"Path": "vaaet-core/src/vaaet/settings.py"}}},
+            "allow",
+        ),
+        ({"toolCall": {"name": "edit_file", "args": {"Path": "vaaet-app/README.md"}}}, "allow"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "git status --short"}}}, "allow"),
+        ({"toolCall": {"name": "read_file", "args": {"Path": ".env"}}}, "deny"),
+        ({"toolCall": {"name": "read_file", "args": {"Path": ".env.local"}}}, "deny"),
+        ({"toolCall": {"name": "write_file", "args": {"Path": "secrets/db.txt"}}}, "deny"),
+        ({"toolCall": {"name": "read_file", "args": {"Path": ".dvc/config.local"}}}, "deny"),
+        (
+            {"toolCall": {"name": "read_file", "args": {"Path": "cam1.vaaet-view-plan.private.json"}}},
+            "deny",
+        ),
+        ({"toolCall": {"name": "read_file", "args": {"Path": "certs/client.key"}}}, "deny"),
+        (
+            {
+                "toolCall": {
+                    "name": "edit_file",
+                    "args": {
+                        "Path": (
+                            "vaaet-persistence/src/vaaet_persistence/migrations/versions/"
+                            "20260920_0006_persistence_receipts.py"
+                        )
+                    },
+                }
+            },
+            "deny",
+        ),
+        ({"toolCall": {"name": "write_file", "args": {"Path": "vaaet-app/src/api.py"}}}, "deny"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "git add model.pt"}}}, "deny"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "sudo ls"}}}, "deny"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "rm -rf tmp"}}}, "deny"),
+        (
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": "git push origin main"}}},
+            "force_ask",
+        ),
+        (
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": "git reset --hard HEAD~1"}}},
+            "force_ask",
+        ),
+        (
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": "alembic upgrade head"}}},
+            "force_ask",
+        ),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "dvc push"}}}, "force_ask"),
+        (
+            {"toolCall": {"name": "edit_file", "args": {"Path": "vaaet-core/src/vaaet/settings.py"}}},
+            "force_ask",
+        ),
+    ]
+
+    for payload, expected in cases:
+        completed = subprocess.run(
+            [sys.executable, "./hooks/protect_vaaet_boundaries.py"],
+            cwd=hook_cwd,
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        result = json.loads(completed.stdout)
+        assert result["decision"] == expected
+
+    malformed = subprocess.run(
+        [sys.executable, "./hooks/protect_vaaet_boundaries.py"],
+        cwd=hook_cwd,
+        input="{malformed json",
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert json.loads(malformed.stdout)["decision"] == "force_ask"

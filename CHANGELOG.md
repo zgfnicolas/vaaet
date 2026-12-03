@@ -15,6 +15,10 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ## [Sin publicar]
 
+### Agregado
+
+- Configuración del repositorio para **Antigravity CLI (`agy`)**: [`GEMINI.md`](GEMINI.md), puente de skills en [`.agents/skills.json`](.agents/skills.json), reglas modulares por alcance en `.agents/rules/`, cuatro subagentes revisores de sólo lectura en `.agents/agents/`, skill manual [`/pr-review-gate`](.agents/skills/pr-review-gate/SKILL.md), hook `PreToolUse` ([`.agents/hooks.json`](.agents/hooks.json) y [`.agents/hooks/protect_vaaet_boundaries.py`](.agents/hooks/protect_vaaet_boundaries.py)), plantilla personal [`docs/antigravity-settings.example.json`](docs/antigravity-settings.example.json), disparadores en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) y pruebas de repositorio en [`vaaet-ml/tests/repository/test_repository_structure.py`](vaaet-ml/tests/repository/test_repository_structure.py).
+
 ### Cambiado
 
 - Reorganización documental siguiendo la guía estándar del monorepo: `docs/prd.md`, `docs/roles.md`, `docs/business-rules.md`, `docs/sad.md` (arc42 + C4), `docs/data-model.md`, `docs/testing.md`, `docs/roadmap.md`, `docs/adr/`, `docs/plans/`, `AGENTS.md` compacto con punteros y `CHANGELOG.md` + `.env.example` en la raíz.

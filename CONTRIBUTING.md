@@ -63,3 +63,7 @@ Validar además `git diff --check` desde la raíz y los enlaces Markdown interno
 ## Documentación
 
 Todo cambio observable actualiza [`CHANGELOG.md`](CHANGELOG.md) bajo `## [Sin publicar]` y los documentos afectados en `docs/` dentro del mismo PR. Los cambios de contratos, 19 features, estados, bundle v3, schema PostgreSQL o serving requieren un ADR nuevo en [`docs/adr/`](docs/adr/README.md) y plan aprobado en [`docs/plans/`](docs/plans/).
+
+## Configuración local para Antigravity CLI (`agy`)
+
+Si trabajás con Antigravity CLI, los permisos son personales y no se versionan en el repositorio. Copiá las reglas recomendadas de [`docs/antigravity-settings.example.json`](docs/antigravity-settings.example.json) a tu `~/.gemini/antigravity-cli/settings.json` (habilita el sandbox de terminal y bloquea lectura/escritura de `.env`, `.dvc/config.local` y `vaaet-ml/data/private/`) y verificá dentro de `agy` con `/permissions`, `/hooks` y `/agents`.

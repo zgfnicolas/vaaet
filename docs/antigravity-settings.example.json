@@ -1,0 +1,44 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/settings.json",
+  "agentMode": "default",
+  "enableTerminalSandbox": true,
+  "permissions": {
+    "allow": [
+      "command(ruff check)",
+      "command(pyright)",
+      "command(pytest)",
+      "command(python -m compileall)",
+      "command(python -m pip check)",
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)",
+      "command(dvc status)",
+      "command(dvc doctor)"
+    ],
+    "ask": [
+      "command(git push)",
+      "command(git commit)",
+      "command(python -m pip install)",
+      "command(regex:alembic .*)",
+      "command(regex:dvc (push|pull|remote).*)",
+      "command(gh)",
+      "mcp(*)"
+    ],
+    "deny": [
+      "read_file(.env)",
+      "write_file(.env)",
+      "read_file(.env.*)",
+      "write_file(.env.*)",
+      "read_file(secrets/)",
+      "write_file(secrets/)",
+      "read_file(.dvc/config.local)",
+      "write_file(.dvc/config.local)",
+      "read_file(vaaet-ml/data/private/)",
+      "write_file(vaaet-ml/data/private/)",
+      "write_file(.git/)",
+      "command(cat .env)",
+      "command(sudo)",
+      "command(rm -rf)"
+    ]
+  }
+}

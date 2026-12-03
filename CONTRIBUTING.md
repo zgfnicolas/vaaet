@@ -67,3 +67,7 @@ Todo cambio observable actualiza [`CHANGELOG.md`](CHANGELOG.md) bajo `## [Sin pu
 ## Configuración local para Antigravity CLI (`agy`)
 
 Si trabajás con Antigravity CLI, los permisos son personales y no se versionan en el repositorio. Copiá las reglas recomendadas de [`docs/antigravity-settings.example.json`](docs/antigravity-settings.example.json) a tu `~/.gemini/antigravity-cli/settings.json` (habilita el sandbox de terminal y bloquea lectura/escritura de `.env`, `.dvc/config.local` y `vaaet-ml/data/private/`) y verificá dentro de `agy` con `/permissions`, `/hooks` y `/agents`.
+
+## Configuración para Claude Code
+
+Si trabajás con Claude Code, el equipo comparte [`CLAUDE.md`](CLAUDE.md) (que importa `AGENTS.md`), los permisos y el hook `PreToolUse` en [`.claude/settings.json`](.claude/settings.json), las reglas por ruta en `.claude/rules/`, los cuatro revisores de sólo lectura en `.claude/agents/` y el gate manual [`/pr-review-gate`](.claude/skills/pr-review-gate/SKILL.md). Tus preferencias personales quedan fuera de Git en `CLAUDE.local.md` y `.claude/settings.local.json`; al abrir una sesión verificá la carga con `/permissions`, `/hooks`, `/agents` y `/memory`.

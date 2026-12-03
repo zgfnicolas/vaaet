@@ -1,0 +1,48 @@
+# Índice de Decisiones de Arquitectura (ADR) — VAAET
+
+Los ADR aceptados son inmutables y nunca se renumeran. Para registrar una nueva
+decisión, copiá [`0000-template.md`](0000-template.md) usando el siguiente número
+consecutivo de 4 dígitos.
+
+Los ADR `0021` a `0036` prevalecen sobre la topología actual del monorepo,
+licenciamiento AGPL/Enterprise, DVC, PostgreSQL compartido, continuidad temporal e
+integridad HITL.
+
+| ID | Título | Fecha | Estado |
+|---|---|---|---|
+| [0001](0001-monolithic-notebook.md) | Notebook Monolítico sobre Módulos Python | 2026-03-06 | Reemplazada por ADR-0009 / ADR-0013 |
+| [0002](0002-adaptive-yolo11-model-selection.md) | YOLO 11 con Selección Adaptativa por Duración | 2026-03-06 | Reemplazada por ADR-0009 (YOLO 11 sigue vigente en core) |
+| [0003](0003-sort-over-deepsort.md) | SORT sobre DeepSORT/ByteTrack | 2026-03-06 | Reemplazada por ADR-0009 (SORT sigue vigente en core) |
+| [0004](0004-mlp-speed-smoother.md) | MLP como Suavizador (No Estimador Primario) | 2026-03-06 | Reemplazada por ADR-0009 (suavizador sigue vigente en core) |
+| [0005](0005-postgresql-aws-rds.md) | PostgreSQL (AWS RDS) sobre SQLite/Local | 2026-03-06 | Reemplazada por ADR-0015 / ADR-0024 |
+| [0006](0006-conservative-stationary-detection.md) | Detección de Estacionarios Ultra-Conservadora | 2026-03-06 | Reemplazada por ADR-0009 (lógica preservada en core) |
+| [0007](0007-google-colab-runtime.md) | Google Colab como Entorno de Ejecución Principal | 2026-03-06 | Reemplazada por ADR-0009 (Colab sigue vigente) |
+| [0008](0008-keras-traffic-state-classifier.md) | TensorFlow/Keras para Clasificación de Estado de Tráfico | 2026-03-07 | Aceptada (actualizada por ADR-0021) |
+| [0009](0009-modular-three-stage-architecture.md) | Arquitectura Modular en Tres Etapas | 2026-03-10 | Aceptada (rutas actualizadas por ADR-0021) |
+| [0010](0010-mlops-pipeline-19-features.md) | Pipeline MLOps con 19 Features y Señales de Calidad | 2026-07-23 | Aceptada |
+| [0011](0011-dvc-model-registry.md) | DVC como Model Registry | 2026-07-30 | Aceptada (remotos sustituidos por ADR-0023) |
+| [0012](0012-ml-web-boundary-and-artifact-contract.md) | Límite ML/Web y contrato portable de artefactos | 2026-08-01 | Aceptada (topología sustituida por ADR-0020/0021) |
+| [0013](0013-on-demand-data-collection-workflow.md) | Workflow de adquisición de datos bajo demanda | 2026-08-01 | Aceptada (actualizada por ADR-0025) |
+| [0014](0014-hierarchical-traffic-state-and-incident-policy.md) | Clasificación jerárquica del flujo e incidentes | 2026-08-02 | Aceptada (actualizada por ADR-0026) |
+| [0015](0015-postgresql-namespaces-security-and-hitl.md) | PostgreSQL modular, mínimo privilegio e ingestión HITL | 2026-08-04 | Aceptada (actualizada por ADR-0024/0028) |
+| [0016](0016-postgresql-hardening-and-pipeline-runs.md) | Hardening PostgreSQL y registro de ejecuciones | 2026-08-06 | Aceptada |
+| [0017](0017-seed-bootstrap-and-hitl-retraining.md) | Inicio semilla y reentrenamiento HITL | 2026-08-09 | Aceptada (actualizada por ADR-0027) |
+| [0018](0018-versioned-frozen-human-holdouts.md) | Holdout humano congelado y versionado | 2026-08-10 | Aceptada (actualizada por ADR-0026) |
+| [0019](0019-immutable-seed-and-hitl-datasets.md) | Datasets semilla y HITL inmutables | 2026-08-10 | Aceptada (actualizada por ADR-0027) |
+| [0020](0020-single-git-monorepo-and-application-boundary.md) | Monorepo Git único y límite de aplicación | 2026-08-25 | Aceptada (actualizada por ADR-0021) |
+| [0021](0021-portable-core-and-ml-laboratory-boundary.md) | Core portable y laboratorio ML separados | 2026-08-27 | Aceptada (actualizada por ADR-0028) |
+| [0022](0022-agpl-public-demo-path.md) | Vía AGPL-3.0 para demo web pública | 2026-08-27 | Aceptada |
+| [0023](0023-provider-neutral-dvc-registry.md) | Registro DVC portable por configuración local | 2026-08-30 | Aceptada (actualizada por ADR-0027) |
+| [0024](0024-provider-neutral-postgresql-and-schema-as-code.md) | PostgreSQL portable y migraciones como código | 2026-08-30 | Aceptada (actualizada por ADR-0028/0029) |
+| [0025](0025-calibrated-multi-view-video-segments.md) | Segmentos multi-vista con calibración explícita | 2026-08-30 | Aceptada (actualizada por ADR-0026) |
+| [0026](0026-temporal-continuity-and-immutable-model-revisions.md) | Continuidad temporal y revisiones inmutables del modelo | 2026-09-05 | Aceptada (actualizada por ADR-0027) |
+| [0027](0027-complete-bundle-identity-and-hitl-integrity.md) | Identidad completa, publicación recuperable e integridad HITL | 2026-09-07 | Aceptada |
+| [0028](0028-shared-postgresql-persistence-layer.md) | Persistencia PostgreSQL compartida | 2026-09-08 | Aceptada |
+| [0029](0029-postgresql-numeric-fidelity-and-hitl-consistency.md) | Fidelidad numérica e integridad HITL en PostgreSQL | 2026-09-09 | Aceptada |
+| [0030](0030-operational-idempotency-and-portable-hitl-coherence.md) | Idempotencia operacional y coherencia HITL portable | 2026-09-11 | Aceptada |
+| [0031](0031-hitl-integrity-and-coordinated-catalog-publication.md) | Integridad HITL y publicación coordinada del catálogo | 2026-09-13 | Aceptada |
+| [0032](0032-complete-cycle-integrity.md) | Integridad determinista del ciclo completo | 2026-09-15 | Aceptada |
+| [0033](0033-verifiable-persistence-recovery-and-hitl-audit.md) | Recuperación verificable y auditoría HITL completa | 2026-09-20 | Aceptada |
+| [0034](0034-uniform-review-audit-evidence.md) | Evidencia uniforme de auditoría HITL | 2026-09-24 | Aceptada |
+| [0035](0035-review-recovery-and-lossless-packages.md) | Recuperación vinculada a la sesión y paquetes sin pérdida | 2026-09-26 | Aceptada |
+| [0036](0036-coherent-hitl-sessions-and-typed-integers.md) | Sesiones HITL coherentes y enteros tipados preservados | 2026-09-26 | Aceptada |

@@ -115,8 +115,8 @@ eliminá el remoto temporal de `.dvc/config.local`. No ejecutes `dvc gc` hasta
 cerrar la verificación y mantener un respaldo independiente.
 
 Referencias: [contrato del bundle](model-artifact-contract.md),
-[ADR-0023](../architecture/decisions/0023-provider-neutral-dvc-registry.md),
-[ADR-0021](../architecture/decisions/0021-portable-core-and-ml-laboratory-boundary.md),
-[ADR-0027](../architecture/decisions/0027-complete-bundle-identity-and-hitl-integrity.md),
+[ADR-0023](../adr/0023-provider-neutral-dvc-registry.md),
+[ADR-0021](../adr/0021-portable-core-and-ml-laboratory-boundary.md),
+[ADR-0027](../adr/0027-complete-bundle-identity-and-hitl-integrity.md),
 [DVC Remote Storage](https://doc.dvc.org/user-guide/data-management/remote-storage)
 y [DVC S3-compatible](https://doc.dvc.org/user-guide/data-management/remote-storage/amazon-s3).

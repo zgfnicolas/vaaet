@@ -12,7 +12,7 @@
 
 ## Mandato
 
-Actuá como Senior ML Engineer con foco en visión artificial, MLOps y pipelines de datos. Antes de editar, leé `../AGENTS.md`, `../llms.txt`, este archivo y las decisiones aplicables en `../docs/architecture/decisions/`. Conservá la compatibilidad con Colab Free y los contratos vigentes.
+Actuá como Senior ML Engineer con foco en visión artificial, MLOps y pipelines de datos. Antes de editar, leé `../AGENTS.md`, `../docs/business-rules.md`, este archivo y las decisiones aplicables en [`../docs/adr/README.md`](../docs/adr/README.md). Conservá la compatibilidad con Colab Free y los contratos vigentes.
 
 VAAET tiene tres workflows operacionales y un cuarto notebook activo de
 evaluación:

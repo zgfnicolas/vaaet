@@ -6,22 +6,22 @@ la misma biblioteca; no comparten usuarios ni contraseñas. Desarrollo, pruebas
 y producción deben utilizar bases lógicas y credenciales separadas.
 
 Se admiten AWS RDS, Supabase, Neon o servidores propios cuando ofrecen las
-capacidades de [ADR-0024](../architecture/decisions/0024-provider-neutral-postgresql-and-schema-as-code.md).
+capacidades de [ADR-0024](../adr/0024-provider-neutral-postgresql-and-schema-as-code.md).
 La frontera compartida está gobernada por
-[ADR-0028](../architecture/decisions/0028-shared-postgresql-persistence-layer.md)
+[ADR-0028](../adr/0028-shared-postgresql-persistence-layer.md)
 y su integridad numérica/HITL por
-[ADR-0029](../architecture/decisions/0029-postgresql-numeric-fidelity-and-hitl-consistency.md).
+[ADR-0029](../adr/0029-postgresql-numeric-fidelity-and-hitl-consistency.md).
 La idempotencia operacional y la coherencia con paquetes portables se precisan
-en [ADR-0030](../architecture/decisions/0030-operational-idempotency-and-portable-hitl-coherence.md).
+en [ADR-0030](../adr/0030-operational-idempotency-and-portable-hitl-coherence.md).
 La asociación estricta del feedback y la redacción uniforme de errores públicos
 se definen en
-[ADR-0031](../architecture/decisions/0031-hitl-integrity-and-coordinated-catalog-publication.md).
+[ADR-0031](../adr/0031-hitl-integrity-and-coordinated-catalog-publication.md).
 El orden determinista, la lectura legacy explícita y la reconciliación sin
 reinserciones se definen en
-[ADR-0032](../architecture/decisions/0032-complete-cycle-integrity.md).
+[ADR-0032](../adr/0032-complete-cycle-integrity.md).
 Los comprobantes transaccionales y el bloqueo uniforme de auditorías HITL
 pendientes se definen en
-[ADR-0033](../architecture/decisions/0033-verifiable-persistence-recovery-and-hitl-audit.md).
+[ADR-0033](../adr/0033-verifiable-persistence-recovery-and-hitl-audit.md).
 
 ## Configuración
 
@@ -216,20 +216,20 @@ corrida PostgreSQL. Una decisión PostgreSQL sólo es admisible para exportació
 y entrenamiento con corrida terminada y comprobante verificable. Los ZIP
 históricos sin procedencia inequívoca se pueden inspeccionar, pero no usar como
 targets; sus checksums prueban integridad del archivo, no autenticidad del
-productor. Consultá [ADR-0034](../architecture/decisions/0034-uniform-review-audit-evidence.md).
+productor. Consultá [ADR-0034](../adr/0034-uniform-review-audit-evidence.md).
 
 La recuperación de una decisión lee también el contexto de su predicción y
 comprueba la corrida y el clip originales antes de reconciliar. La lectura
 supervisada verifica auditorías en lotes de hasta 500 UUID dentro de la misma
 fotografía `REPEATABLE READ`: 1.200 corridas implican tres sentencias cliente,
 no 1.200, aunque la función autorizada sigue verificando cada corrida.
-Consultá [ADR-0035](../architecture/decisions/0035-review-recovery-and-lossless-packages.md).
+Consultá [ADR-0035](../adr/0035-review-recovery-and-lossless-packages.md).
 
 Los reintentos de una validación comparan contenido tipado. `None`, `"None"`,
 `""`, `"NULL"` y `"NA"` no son intercambiables; reutilizar el UUID con una
 nota distinta produce conflicto, también tras una reconciliación. La sesión
 HITL detecta además alteraciones del frame exportable antes de recuperar o
-finalizar, según [ADR-0036](../architecture/decisions/0036-coherent-hitl-sessions-and-typed-integers.md).
+finalizar, según [ADR-0036](../adr/0036-coherent-hitl-sessions-and-typed-integers.md).
 
 ## Backup y recuperación
 

@@ -35,9 +35,20 @@ de infraestructura, cifrado en reposo, parches y logs.
 - `pipeline_runs` redacta categorías, sin DSN ni mensajes sensibles.
 - Git no almacena modelos, bundles, videos, datos privados ni archivos `.env`.
 - Serving de visión sólo por la vía AGPL pública o Enterprise privada/comercial
-  descrita en [ADR-0022](docs/architecture/decisions/0022-agpl-public-demo-path.md).
+  descrita en [ADR-0022](docs/adr/0022-agpl-public-demo-path.md).
+
+Más detalle sobre roles y operación PostgreSQL en
+[roles y permisos](docs/roles.md) y la [guía PostgreSQL](docs/operations/postgresql-guide.md).
+
+## Respuesta ante exposición de credenciales
+
+1. Revocar de inmediato la credencial afectada y rotar cada perfil por separado.
+2. Auditar conexiones, logs del proveedor y registros en `vaaet_ops.pipeline_runs`.
+3. Emitir una nueva identidad operativa y documentar el incidente sin destruir
+   evidencia ni reescribir historial compartido sin coordinación administrativa.
 
 ## Versiones soportadas
 
-La línea activa de laboratorio es 4.x y el core interno es 0.2.0. Los cambios
-de seguridad se validan contra los `pyproject.toml` y CI vigentes.
+Las líneas activas del monorepo son `vaaet-core 0.2.2`,
+`vaaet-persistence 0.3.3` y `vaaet-ml 4.9.3`. Los cambios de seguridad se
+validan contra los `pyproject.toml` y CI vigentes.

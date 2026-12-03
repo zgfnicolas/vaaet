@@ -1,5 +1,9 @@
 # AGENTS.md — VAAET Persistence
 
+Leé primero el [`AGENTS.md`](../AGENTS.md) raíz, las
+[reglas de negocio](../docs/business-rules.md) y el
+[modelo de datos](../docs/data-model.md).
+
 Este componente es la única autoridad de acceso PostgreSQL y migraciones de
 VAAET. Puede depender del core base, pero nunca de `vaaet_ml`, TensorFlow, YOLO,
 DVC, Google Drive, Colab ni la futura aplicación.
@@ -21,16 +25,16 @@ DVC, Google Drive, Colab ni la futura aplicación.
   históricos del ground truth.
 - Conservá la idempotencia de decisiones, los aliases portables verificables y
   la recuperación local definida por
-  [`ADR-0030`](../docs/architecture/decisions/0030-operational-idempotency-and-portable-hitl-coherence.md).
+  [`ADR-0030`](../docs/adr/0030-operational-idempotency-and-portable-hitl-coherence.md).
 - Traducí todos los fallos externos mediante errores de dominio y el SQLSTATE
   validado conforme a
-  [`ADR-0031`](../docs/architecture/decisions/0031-hitl-integrity-and-coordinated-catalog-publication.md).
+  [`ADR-0031`](../docs/adr/0031-hitl-integrity-and-coordinated-catalog-publication.md).
 - Seleccioná telemetría `CURRENT` o `LEGACY` sin fallback por excepción y
   reconciliá auditorías sólo después de verificar contenido, conforme a
-  [`ADR-0032`](../docs/architecture/decisions/0032-complete-cycle-integrity.md)
-  y [`ADR-0033`](../docs/architecture/decisions/0033-verifiable-persistence-recovery-and-hitl-audit.md).
+  [`ADR-0032`](../docs/adr/0032-complete-cycle-integrity.md)
+  y [`ADR-0033`](../docs/adr/0033-verifiable-persistence-recovery-and-hitl-audit.md).
 - Exigí evidencia de auditoría antes del uso supervisado de una decisión,
-  conforme a [`ADR-0034`](../docs/architecture/decisions/0034-uniform-review-audit-evidence.md).
+  conforme a [`ADR-0034`](../docs/adr/0034-uniform-review-audit-evidence.md).
 - Registrá el comprobante de cada escritura de datos dentro de su misma
   transacción. Una reconciliación sólo puede cerrar la corrida original si
   coinciden propietario, metadata, fingerprint, soporte y filas almacenadas.

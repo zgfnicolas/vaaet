@@ -21,6 +21,6 @@ La vía pública AGPL requiere el
 de cualquier despliegue futuro.
 
 La arquitectura está gobernada por
-[ADR-0021](../docs/architecture/decisions/0021-portable-core-and-ml-laboratory-boundary.md).
+[ADR-0021](../docs/adr/0021-portable-core-and-ml-laboratory-boundary.md).
 La persistencia compartida está gobernada por
-[ADR-0028](../docs/architecture/decisions/0028-shared-postgresql-persistence-layer.md).
+[ADR-0028](../docs/adr/0028-shared-postgresql-persistence-layer.md).

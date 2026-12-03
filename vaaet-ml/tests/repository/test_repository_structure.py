@@ -183,7 +183,7 @@ def test_active_sources_do_not_use_legacy_paths_or_import_hacks() -> None:
         "archive/bootstrap-v1",
         "notebooks/01_data_prep",
         "notebooks/02_production",
-        "docs/adr/",
+        "docs/architecture/decisions/",
         "data/samples",
         "src/perception",
         "from src.",
@@ -195,15 +195,13 @@ def test_active_sources_do_not_use_legacy_paths_or_import_hacks() -> None:
     active_docs = [
         path
         for path in WORKSPACE_ROOT.joinpath("docs").rglob("*.md")
-        if "architecture/decisions" not in path.relative_to(WORKSPACE_ROOT).as_posix()
+        if not path.relative_to(WORKSPACE_ROOT).as_posix().startswith(("docs/adr/", "docs/plans/archive/", "docs/archive/"))
     ]
     active_files = [
         ML_ROOT / "AGENTS.md",
-        ML_ROOT / "CONTRIBUTING.md",
-        ML_ROOT / "README.md",
-        ML_ROOT / "llms.txt",
         WORKSPACE_ROOT / "AGENTS.md",
-        WORKSPACE_ROOT / "llms.txt",
+        WORKSPACE_ROOT / "CLAUDE.md",
+        WORKSPACE_ROOT / ".github" / "copilot-instructions.md",
         WORKSPACE_ROOT / "CONTRIBUTING.md",
         WORKSPACE_ROOT / "README.md",
         WORKSPACE_ROOT / "SECURITY.md",
@@ -212,15 +210,11 @@ def test_active_sources_do_not_use_legacy_paths_or_import_hacks() -> None:
         *REPO_ROOT.joinpath("scripts").rglob("*.py"),
         *ACTIVE_NOTEBOOKS,
         *active_docs,
-        WORKSPACE_ROOT / "docs/architecture/decisions/0013-on-demand-data-collection-workflow.md",
-        WORKSPACE_ROOT
-        / "docs/architecture/decisions/0014-hierarchical-traffic-state-and-incident-policy.md",
-        WORKSPACE_ROOT
-        / "docs/architecture/decisions/0015-postgresql-namespaces-security-and-hitl.md",
-        WORKSPACE_ROOT
-        / "docs/architecture/decisions/0016-postgresql-hardening-and-pipeline-runs.md",
-        WORKSPACE_ROOT
-        / "docs/architecture/decisions/0020-single-git-monorepo-and-application-boundary.md",
+        WORKSPACE_ROOT / "docs/adr/0013-on-demand-data-collection-workflow.md",
+        WORKSPACE_ROOT / "docs/adr/0014-hierarchical-traffic-state-and-incident-policy.md",
+        WORKSPACE_ROOT / "docs/adr/0015-postgresql-namespaces-security-and-hitl.md",
+        WORKSPACE_ROOT / "docs/adr/0016-postgresql-hardening-and-pipeline-runs.md",
+        WORKSPACE_ROOT / "docs/adr/0020-single-git-monorepo-and-application-boundary.md",
     ]
     for path in active_files:
         content = path.read_text(encoding="utf-8")
@@ -243,7 +237,7 @@ def test_active_notebooks_use_canonical_feature_count_and_repository_root() -> N
         assert "REPO_ROOT" in code
         assert code.count("runpy.run_path") == 1
     diagram = (
-        WORKSPACE_ROOT / "docs" / "architecture" / "diagrams" / "intelligence-pipeline.md"
+        WORKSPACE_ROOT / "docs" / "diagrams" / "intelligence-pipeline.md"
     ).read_text(encoding="utf-8")
     assert "14 features" not in diagram
     assert "19 features" in diagram
@@ -386,10 +380,35 @@ def test_monorepo_keeps_single_shared_workspace_roots() -> None:
     assert (WORKSPACE_ROOT / ".dvc").is_dir()
     assert (WORKSPACE_ROOT / "docs").is_dir()
     assert (WORKSPACE_ROOT / "AGENTS.md").is_file()
-    assert (WORKSPACE_ROOT / "llms.txt").is_file()
+    assert (WORKSPACE_ROOT / "CLAUDE.md").is_file()
+    assert (WORKSPACE_ROOT / ".github" / "copilot-instructions.md").is_file()
+    assert (WORKSPACE_ROOT / ".github" / "pull_request_template.md").is_file()
+    assert (WORKSPACE_ROOT / "CHANGELOG.md").is_file()
+    assert (WORKSPACE_ROOT / ".env.example").is_file()
+    assert not (ML_ROOT / ".env.example").exists()
+    assert not (WORKSPACE_ROOT / "llms.txt").exists()
+    assert not (ML_ROOT / "llms.txt").exists()
+    assert not (ML_ROOT / "CONTRIBUTING.md").exists()
+    assert not (ML_ROOT / "CHANGELOG.md").exists()
+    assert (WORKSPACE_ROOT / "docs" / "prd.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "roles.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "business-rules.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "sad.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "data-model.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "roadmap.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "testing.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "adr" / "0000-template.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "adr" / "README.md").is_file()
+    assert (WORKSPACE_ROOT / "docs" / "plans").is_dir()
+    assert (WORKSPACE_ROOT / "docs" / "diagrams").is_dir()
+    assert not (WORKSPACE_ROOT / "docs" / "architecture").exists()
+    assert not (WORKSPACE_ROOT / "docs" / "product").exists()
+    assert not (WORKSPACE_ROOT / "docs" / "quality").exists()
     assert (WORKSPACE_ROOT / "vaaet-app" / "README.md").is_file()
     assert (WORKSPACE_ROOT / "vaaet-core" / "pyproject.toml").is_file()
     assert (WORKSPACE_ROOT / "vaaet-core" / "AGENTS.md").is_file()
+    assert (WORKSPACE_ROOT / "vaaet-persistence" / "pyproject.toml").is_file()
+    assert (WORKSPACE_ROOT / "vaaet-persistence" / "AGENTS.md").is_file()
     assert (WORKSPACE_ROOT / "vaaet-core" / "src" / "vaaet").is_dir()
     assert (ML_ROOT / "pyproject.toml").is_file()
     assert (ML_ROOT / "src" / "vaaet_ml").is_dir()
@@ -408,44 +427,53 @@ def test_video_view_plans_remain_portable_and_private_to_the_consumer() -> None:
 
 
 def test_portable_agent_context_describes_the_active_monorepo() -> None:
-    root_context = (WORKSPACE_ROOT / "llms.txt").read_text(encoding="utf-8")
+    root_agents = (WORKSPACE_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    claude_pointer = (WORKSPACE_ROOT / "CLAUDE.md").read_text(encoding="utf-8").strip()
+    copilot_pointer = (
+        WORKSPACE_ROOT / ".github" / "copilot-instructions.md"
+    ).read_text(encoding="utf-8")
     core_rules = (WORKSPACE_ROOT / "vaaet-core" / "AGENTS.md").read_text(encoding="utf-8")
-    ml_context = (ML_ROOT / "llms.txt").read_text(encoding="utf-8")
+    ml_rules = (ML_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     normalized_core_rules = " ".join(core_rules.split())
 
-    assert "vaaet-core==0.2.2" in root_context
-    assert "vaaet-persistence==0.3.3" in root_context
-    assert "vaaet-ml==4.9.3" in root_context
-    assert "import `vaaet_ml`" in root_context
-    assert "cuatro notebooks" in root_context
+    assert len(root_agents.splitlines()) < 150
+    assert claude_pointer == "@AGENTS.md"
+    assert "AGENTS.md" in copilot_pointer
+    assert "docs/prd.md" in root_agents
+    assert "docs/roles.md" in root_agents
+    assert "docs/business-rules.md" in root_agents
+    assert "docs/sad.md" in root_agents
+    assert "docs/data-model.md" in root_agents
+    assert "docs/adr/README.md" in root_agents
+    assert "docs/plans/" in root_agents
+    assert "detenete y preguntá" in root_agents
+    assert "llms.txt" not in root_agents
+    assert "llms.txt" not in core_rules
+    assert "llms.txt" not in ml_rules
     assert "No puede importar `vaaet_ml`, PostgreSQL, DVC, Google Drive" in normalized_core_rules
     assert "Pipe-and-Filter síncrono" in core_rules
-    assert "ADR-0025" in root_context
-    assert "`vaaet_ml`" in ml_context
-    assert "`vaaet-persistence==0.3.3`" in ml_context
-    assert "`src/vaaet_ml/`" in ml_context
-    assert "Los cuatro notebooks" in ml_context
-    assert "Tres workflows Colab" not in ml_context
-    assert "paquete: `vaaet`" not in ml_context
+    assert "vaaet_ml" in ml_rules
+    assert "vaaet-persistence" in ml_rules
+    assert "cuatro notebooks" in ml_rules.casefold()
 
 
 def test_normative_documentation_matches_the_active_monorepo() -> None:
     """Keep high-risk operational claims out of active, non-historical guides."""
     active_documents = {
         "docs/index.md",
-        "docs/architecture/software-architecture.md",
-        "docs/architecture/data-lineage.md",
-        "docs/architecture/diagrams/colab-postgresql-architecture.md",
+        "docs/roadmap.md",
+        "docs/sad.md",
+        "docs/data-model.md",
+        "docs/data-lineage.md",
+        "docs/testing.md",
+        "docs/ml/kpis.md",
         "docs/ml/model-artifact-contract.md",
         "docs/ml/bias-and-limitations.md",
         "docs/operations/colab-guide.md",
         "docs/operations/multi-view-calibration-guide.md",
-        "docs/operations/deployment.md",
-        "docs/operations/user-guide.md",
-        "docs/product/product-requirements.md",
-        "docs/product/software-requirements.md",
-        "docs/product/use-cases.md",
-        "docs/quality/risk-matrix.md",
+        "docs/prd.md",
+        "docs/roles.md",
+        "docs/business-rules.md",
         "SECURITY.md",
         "SUPPORT.md",
     }
@@ -473,11 +501,15 @@ def test_normative_documentation_matches_the_active_monorepo() -> None:
     ):
         assert stale_claim not in combined
 
-    assert "Normativo y vigente" in documents["docs/product/product-requirements.md"]
-    assert "`vaaet-core==0.2.2`" in documents["docs/product/software-requirements.md"]
-    assert "fuera de alcance" in documents["docs/product/software-requirements.md"]
-    assert "Cuatro notebooks" in documents["docs/product/product-requirements.md"]
-    assert "cuarto\nnotebook" in documents["docs/operations/user-guide.md"]
+    assert "Normativo y vigente" in documents["docs/prd.md"]
+    assert "`vaaet-core==0.2.2`" in documents["docs/prd.md"]
+    assert "fuera de alcance" in documents["docs/prd.md"]
+    assert "Cuatro notebooks" in documents["docs/prd.md"]
+    assert "RN-01" in documents["docs/business-rules.md"]
+    assert "RN-14" in documents["docs/business-rules.md"]
+    assert "ON DELETE RESTRICT" in documents["docs/data-model.md"]
+    assert "evaluate_models_and_eda.ipynb" in documents["docs/operations/colab-guide.md"]
+    assert "POSIBLE INCIDENTE - REVISAR" in documents["docs/operations/colab-guide.md"]
     assert (
         "no se garantiza un modelo de acelerador concreto"
         in documents["docs/operations/colab-guide.md"]
@@ -491,9 +523,10 @@ def test_normative_documentation_matches_the_active_monorepo() -> None:
 
 def test_future_product_documents_are_explicitly_non_normative() -> None:
     future_documents = {
-        "docs/product/business-model-canvas.md": "Hipótesis de producto futura",
-        "docs/governance/statement-of-work.md": "no es una oferta ni un contrato",
-        "docs/product/user-personas.md": "Hipótesis de producto futura",
+        "docs/archive/business-model-canvas.md": "Hipótesis de producto futura",
+        "docs/archive/statement-of-work.md": "no es una oferta ni un contrato",
+        "docs/archive/user-personas.md": "Hipótesis de producto futura",
+        "docs/archive/README.md": "no normativos",
     }
     for relative, status in future_documents.items():
         content = (WORKSPACE_ROOT / relative).read_text(encoding="utf-8")

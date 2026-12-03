@@ -1,7 +1,7 @@
 # AGENTS.md — VAAET Core
 
-Leé primero el [`AGENTS.md`](../AGENTS.md) raíz, el
-[`llms.txt`](../llms.txt) y [ADR-0021](../docs/architecture/decisions/0021-portable-core-and-ml-laboratory-boundary.md).
+Leé primero el [`AGENTS.md`](../AGENTS.md) raíz, las
+[reglas de negocio](../docs/business-rules.md) y [ADR-0021](../docs/adr/0021-portable-core-and-ml-laboratory-boundary.md).
 
 ## Alcance
 

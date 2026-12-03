@@ -64,21 +64,21 @@ El sistema NO ha sido evaluado sistemáticamente bajo:
 - El pipeline activo de telemetría es physics-first y **no** conecta la fusión MLP opcional por defecto
 - La nomenclatura legada `cnn_validator` es histórica y engañosa; el path de código opcional no se trata como señal validada
 - La mitigación actual: el runtime activo depende de compensación de flujo óptico, filtros de plausibilidad, gates de confiabilidad, y agregación robusta
-- Ver [ADR-0004](../architecture/decisions/0004-mlp-speed-smoother.md) como contexto histórico, no como diseño del runtime actual
+- Ver [ADR-0004](../adr/0004-mlp-speed-smoother.md) como contexto histórico, no como diseño del runtime actual
 
 ### 2.3 Tracking sin Re-identificación Visual
 
 - SORT usa matching por distancia euclidiana al centroide más cercano
 - Si un vehículo es ocluido por >1 segundo, pierde su ID y recibe uno nuevo
 - En tráfico denso con vehículos del mismo tipo cercanos, pueden ocurrir asignaciones incorrectas
-- Ver [ADR-0003](../architecture/decisions/0003-sort-over-deepsort.md)
+- Ver [ADR-0003](../adr/0003-sort-over-deepsort.md)
 
 ### 2.4 Detección de Estacionarios
 
 - Usa la política conservadora vigente de umbrales píxel e histéresis por track; no identifica parking físico
 - Vehículos con micro-movimientos (vibración del motor, viento) pueden no detectarse como estacionarios
 - Umbrales en píxeles fijos — no se adaptan a resolución ni zoom
-- Ver [ADR-0006](../architecture/decisions/0006-conservative-stationary-detection.md)
+- Ver [ADR-0006](../adr/0006-conservative-stationary-detection.md)
 
 ---
 
@@ -169,7 +169,7 @@ El dataset del Puente Belgrano (abril-julio 2025, ~2.000 registros) no contiene 
 2. **Balanceo conservador**: El modelo semilla actual usa class weights limitados; no aplica SMOTE 1:1.
 3. **Separación jerárquica**: Accident no es una salida aprendida y exige confirmación humana.
 
-**Limitación**: Las muestras sintéticas de Accidente y Congestión son aproximaciones de ingeniería, no eventos observados. Accident sintético sólo prueba sensibilidad técnica del detector y no respalda recall operacional. Véase [ADR-0014](../architecture/decisions/0014-hierarchical-traffic-state-and-incident-policy.md).
+**Limitación**: Las muestras sintéticas de Accidente y Congestión son aproximaciones de ingeniería, no eventos observados. Accident sintético sólo prueba sensibilidad técnica del detector y no respalda recall operacional. Véase [ADR-0014](../adr/0014-hierarchical-traffic-state-and-incident-policy.md).
 
 ### 6.3 Supuestos Temporales
 

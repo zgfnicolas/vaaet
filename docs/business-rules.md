@@ -1,0 +1,108 @@
+# Reglas de negocio — VAAET
+
+Estado: **Normativo y vigente** · Última actualización: 2026-12-03
+
+Cada regla lleva un identificador único (`RN-xx`), su origen normativo y el
+módulo donde se aplica. Las reglas prevalecen sobre resúmenes y notebooks.
+
+---
+
+## Visión y telemetría
+
+### RN-01 — Ventanas completas de un minuto
+La telemetría observada se agrega estrictamente por ventanas completas de un minuto; cualquier tramo final incompleto se descarta y ante ausencia de detecciones no se fabrican promedios históricos.
+- **Origen**: [ADR-0013](adr/0013-on-demand-data-collection-workflow.md), [ADR-0025](adr/0025-calibrated-multi-view-video-segments.md)
+- **Se aplica en**: `vaaet-core/src/vaaet/vision/analysis.py`
+
+### RN-02 — Continuidad temporal e intervalos calibrados
+Un cambio de vista declarado en `VideoViewPlan` o un hueco temporal superior a 90 segundos inicia un nuevo `continuity_id`, reinicia el estado de flujo óptico, SORT, velocidad, estacionario e histéresis, y descarta cualquier minuto mixto que cruce una transición.
+- **Origen**: [ADR-0025](adr/0025-calibrated-multi-view-video-segments.md), [ADR-0026](adr/0026-temporal-continuity-and-immutable-model-revisions.md)
+- **Se aplica en**: `vaaet-core/src/vaaet/vision/view_plan.py`, `vaaet-core/src/vaaet/vision/analysis.py`
+
+### RN-03 — Pipeline de visión síncrono y ordenado
+El procesamiento de video ejecuta filtros *Pipe-and-Filter* síncronos y ordenados con una única sesión mutable por clip; no se introducen colas, *threads* ni *processes* sin mediciones comparables en Colab y aprobación explícita.
+- **Origen**: [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md)
+- **Se aplica en**: `vaaet-core/src/vaaet/vision/`
+
+---
+
+## Clasificación y estados del tráfico
+
+### RN-04 — Contrato inmutable de 19 features
+Las 19 columnas de `FEATURE_COLS` conservan su nombre, orden exacto y semántica tanto en entrenamiento como en inferencia; toda modificación exige un nuevo esquema versionado y ADR aprobado.
+- **Origen**: [ADR-0010](adr/0010-mlops-pipeline-19-features.md), [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md)
+- **Se aplica en**: `vaaet-core/src/vaaet/settings.py`, `vaaet-core/src/vaaet/features/`
+
+### RN-05 — Política de estados y prohibición de `Accident` automático
+El modelo MLP tiene exactamente tres salidas aprendidas (`0: Normal`, `1: Reduced`, `2: Congested`). El estado público `3: Accident` nunca se publica de forma automática: un candidato de incidente conserva `Congested` hasta que una persona lo confirme con nota obligatoria y verificación del contexto temporal.
+- **Origen**: [ADR-0014](adr/0014-hierarchical-traffic-state-and-incident-policy.md)
+- **Se aplica en**: `vaaet-core/src/vaaet/inference/traffic_state.py`, `vaaet_feedback.human_validations` (constraint SQL)
+
+```text
+Estados automáticos (MLP + política temporal):
+  Normal (0) ⇄ Reduced (1) ⇄ Congested (2)   [+ marca candidato de incidente]
+
+Estado humano exclusivo (HITL):
+  Predicción automática (0..2) ──[revisión humana con nota + contexto]──▶ Accident (3)
+```
+
+---
+
+## Bundle, entrenamiento y evaluación MLOps
+
+### RN-06 — Deserialización *manifest-first* del bundle v3
+Todo bundle de cuatro archivos (`traffic_classifier.keras`, `feature_scaler.joblib`, `label_mapping.joblib`, `model-manifest.json`) valida su manifiesto, `input_policy`, compatibilidad de features y checksums SHA-256 antes de deserializar cualquier binario.
+- **Origen**: [ADR-0012](adr/0012-ml-web-boundary-and-artifact-contract.md), [ADR-0027](adr/0027-complete-bundle-identity-and-hitl-integrity.md), [contrato del bundle](ml/model-artifact-contract.md)
+- **Se aplica en**: `vaaet-core/src/vaaet/artifacts/`, `vaaet-core/src/vaaet/inference/`
+
+### RN-07 — Inmutabilidad de revisiones y separación semilla/HITL
+Cada bundle se identifica unívocamente por su `model_revision` (SHA-256) e incluye su `training_input_lock`. `SEED_BOOTSTRAP` y `HITL_RETRAINING` son modos explícitos que no contaminan el holdout humano congelado.
+- **Origen**: [ADR-0017](adr/0017-seed-bootstrap-and-hitl-retraining.md), [ADR-0018](adr/0018-versioned-frozen-human-holdouts.md), [ADR-0019](adr/0019-immutable-seed-and-hitl-datasets.md), [ADR-0026](adr/0026-temporal-continuity-and-immutable-model-revisions.md)
+- **Se aplica en**: `vaaet-ml/src/vaaet_ml/training/`
+
+### RN-08 — Evaluación estrictamente *read-only*
+El notebook de evaluación Champion--Challenger audita métricas emparejadas y drift sin crear `pipeline_run`, escribir en PostgreSQL, mutar DVC ni promover modelos automáticamente.
+- **Origen**: [ADR-0018](adr/0018-versioned-frozen-human-holdouts.md), [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md)
+- **Se aplica en**: `vaaet-ml/notebooks/evaluation/evaluate_models_and_eda.ipynb`, `vaaet-ml/src/vaaet_ml/evaluation/`
+
+---
+
+## HITL y auditoría verificable
+
+### RN-09 — Exclusión de predicciones sin revisar y resolución de cadenas
+Las predicciones automáticas sin revisión humana nunca se utilizan como *ground truth*. Las validaciones en `vaaet_feedback.human_validations` son *append-only* y el entrenamiento sólo consume el nodo terminal de cadenas sin conflictos (`effective_human_labels`).
+- **Origen**: [ADR-0015](adr/0015-postgresql-namespaces-security-and-hitl.md), [ADR-0029](adr/0029-postgresql-numeric-fidelity-and-hitl-consistency.md)
+- **Se aplica en**: `vaaet-persistence/src/vaaet_persistence/review_persistence.py`, vistas `vaaet_feedback.*`
+
+### RN-10 — Bloqueo por evidencia de auditoría pendiente
+Ninguna decisión humana se admite para entrenamiento supervisado ni publicación en catálogo HITL sin comprobante de auditoría verificado (`persistence_receipts` y `list_pending_validation_audits`).
+- **Origen**: [ADR-0031](adr/0031-hitl-integrity-and-coordinated-catalog-publication.md), [ADR-0033](adr/0033-verifiable-persistence-recovery-and-hitl-audit.md), [ADR-0034](adr/0034-uniform-review-audit-evidence.md)
+- **Se aplica en**: `vaaet-persistence/src/vaaet_persistence/receipts.py`, `vaaet-ml/src/vaaet_ml/data/hitl_catalog.py`
+
+### RN-11 — Coherencia de sesión HITL y paquetes tipados sin pérdida
+Una sesión de revisión sella todas las columnas exportables del frame y se invalida ante alteraciones; la recuperación de decisiones se vincula estrictamente a la sesión, corrida, clip, minuto, `continuity_id` y `model_revision` originales, serializando ZIP con `typed-csv-v1`.
+- **Origen**: [ADR-0030](adr/0030-operational-idempotency-and-portable-hitl-coherence.md), [ADR-0035](adr/0035-review-recovery-and-lossless-packages.md), [ADR-0036](adr/0036-coherent-hitl-sessions-and-typed-integers.md)
+- **Se aplica en**: `vaaet-ml/src/vaaet_ml/data/package_codec.py`, `vaaet-ml/src/vaaet_ml/data/review_orchestration.py`
+
+---
+
+## Persistencia PostgreSQL y activos
+
+### RN-12 — Alembic como única autoridad DDL y mínimo privilegio
+Los notebooks nunca crean ni alteran tablas. Toda evolución de schema ocurre mediante migraciones versionadas en `vaaet-persistence` ejecutadas por la identidad administrativa fuera de Colab, aplicando TLS y roles separados por workflow.
+- **Origen**: [ADR-0024](adr/0024-provider-neutral-postgresql-and-schema-as-code.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md)
+- **Se aplica en**: `vaaet-persistence/src/vaaet_persistence/migrations/`, `vaaet-persistence/src/vaaet_persistence/settings.py`
+
+### RN-13 — Fidelidad `float64`, modos explícitos y comprobantes transaccionales
+Las columnas continuas se almacenan como `DOUBLE PRECISION` con procedencia `numeric_representation` (`float64` vs. `legacy-rounded`); la lectura `CURRENT` vs. `LEGACY` se elige explícitamente sin fallback por excepción, y toda escritura operacional registra su comprobante dentro de la misma transacción.
+- **Origen**: [ADR-0029](adr/0029-postgresql-numeric-fidelity-and-hitl-consistency.md), [ADR-0032](adr/0032-complete-cycle-integrity.md), [ADR-0033](adr/0033-verifiable-persistence-recovery-and-hitl-audit.md)
+- **Se aplica en**: `vaaet-persistence/src/vaaet_persistence/queries.py`, `vaaet-persistence/src/vaaet_persistence/receipts.py`
+
+---
+
+## Serving y licenciamiento
+
+### RN-14 — Vía obligatoria para ejecución con Ultralytics YOLO
+Cualquier ejecución o futuro serving que incorpore `vaaet-core[vision]` con Ultralytics YOLO sólo puede publicarse como demo pública bajo `AGPL-3.0-only` con activos aprobados y el [checklist de publicación](governance/agpl-demo-release-checklist.md) completo, o bajo una licencia comercial Ultralytics Enterprise verificada fuera de Git.
+- **Origen**: [ADR-0022](adr/0022-agpl-public-demo-path.md), [registro de licencias de terceros](governance/third-party-licenses.md)
+- **Se aplica en**: Gobernanza del repositorio y futura frontera `vaaet-app/`

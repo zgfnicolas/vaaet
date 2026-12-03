@@ -1,37 +1,65 @@
-# Guía de contribución — Monorepo VAAET
+# Cómo contribuir — Monorepo VAAET
 
-Leé [AGENTS.md](AGENTS.md), [llms.txt](llms.txt), el
-[índice documental](docs/index.md) y el ADR aplicable antes de modificar el
-repositorio. ADR-0021 y ADR-0028 definen los límites entre core, persistencia,
-ML y app; ADR-0022 aplica a cualquier serving futuro con YOLO.
+Antes de editar código o notebooks, leé [`AGENTS.md`](AGENTS.md), el [PRD](docs/prd.md), las [reglas de negocio](docs/business-rules.md) y el [ADR aplicable](docs/adr/README.md).
 
-- Los cambios core se realizan desde `vaaet-core/`; sus reglas y comandos están
-  en [`vaaet-core/AGENTS.md`](vaaet-core/AGENTS.md).
-- Los cambios ML se realizan desde `vaaet-ml/`; sus reglas y comandos están en
-  [`vaaet-ml/CONTRIBUTING.md`](vaaet-ml/CONTRIBUTING.md).
-- Los cambios PostgreSQL compartidos se realizan desde `vaaet-persistence/` y
-  siguen [`vaaet-persistence/AGENTS.md`](vaaet-persistence/AGENTS.md).
-- La documentación y configuración compartida se mantienen en la raíz.
-- No crear repositorios Git o remotos DVC anidados.
-- No agregar código a `vaaet-app/` hasta aprobar el contrato HTTP y el alcance
-  del componente.
+## Entorno de desarrollo
 
-Los cambios arquitectónicos deben actualizar su ADR y el plan gobernado
-correspondiente. No incluir secretos, binarios ML ni datos sensibles en Git.
+Requisitos: Python 3.10–3.13 y PostgreSQL 17 (opcional, sólo para pruebas marcadas `postgres`).
 
-## Idioma del código
+1. Crear entorno virtual e instalar los tres componentes en orden (no existe paquete instalable en la raíz):
+   ```bash
+   python -m venv .venv && source .venv/bin/activate
+   python -m pip install --upgrade pip
+   python -m pip install -e "./vaaet-core[vision,inference,dev]"
+   python -m pip install -e "./vaaet-persistence[admin,dev]"
+   python -m pip install -e "./vaaet-ml[training,evaluation,visualization,database,dev]"
+   python -m pip check
+   ```
+2. Para configurar PostgreSQL local, copiar `.env.example` a `.env` (fuera de Git) y completar los perfiles requeridos. Nunca usar credenciales reales ni secretos en notebooks.
+3. No crear repositorios Git o remotos DVC anidados ni agregar código a `vaaet-app/` sin alcance y contrato HTTP aprobados.
 
-Escribí identificadores, nombres de archivos y código en inglés. Usá español
-rioplatense formal para comentarios y docstrings propios: forma declarativa en
-contratos y voseo formal en instrucciones operativas. Agregá documentación sólo
-cuando aclare una API, un efecto lateral, una invariante, una decisión o un
-algoritmo no evidente; evitá comentarios que repitan el código.
+## Flujo de trabajo (GitHub Flow)
 
-## Calidad local
+1. Crear rama desde `main`: `feat/descripcion`, `fix/descripcion`, `docs/descripcion` o `chore/descripcion`.
+2. Usar **Conventional Commits** en español rioplatense formal (`feat(core): ...`, `fix(persistence): ...`, `docs: ...`, `chore(config): ...`).
+3. Abrir un PR hacia `main` completando el [template de PR](.github/pull_request_template.md).
+4. Todos los jobs aplicables de GitHub Actions deben pasar en verde antes de fusionar.
 
-El tipado estático se configura desde [`pyrightconfig.json`](pyrightconfig.json)
-con alcance sobre los directorios `src/`. Instalá los extras `dev`
-del componente que modifiques y los extras operativos requeridos por su
-workflow. Una verificación completa instala core, persistencia y ML en ese
-orden, y ejecuta `pip check`, Ruff, Pyright, pruebas, compilación y auditoría de
-notebooks.
+## Estándares de código y documentación interna
+
+- **Idioma**: identificadores, nombres de archivos y código en inglés; comentarios y docstrings propios en español rioplatense formal (forma declarativa en contratos y voseo formal en instrucciones operativas). Documentar sólo contratos, invariantes, efectos laterales y decisiones no evidentes.
+- **Estilo y tipado**: Ruff (`C901` max-complexity 10, reglas `N` y `A`) y Pyright en modo estricto desde [`pyrightconfig.json`](pyrightconfig.json).
+- **Límites**: `vaaet-core` nunca importa `vaaet_ml`, PostgreSQL, DVC, Drive ni notebooks; `vaaet-persistence` depende sólo del core base; los notebooks sólo orquestan módulos testeados.
+- **Activos prohibidos en Git**: videos `.mp4`, calibraciones privadas, `.env`, credenciales y binarios `.pt`, `.keras`, `.joblib` o `.h5`.
+
+## Tests y validación
+
+Ejecutar en el componente afectado antes de cerrar cualquier tarea:
+
+```bash
+# vaaet-core/
+ruff check src tests
+pyright --project ../pyrightconfig.json
+pytest tests -v --tb=short
+python -m compileall -q src tests
+
+# vaaet-persistence/
+ruff check src tests
+pyright src
+pytest tests -v --tb=short -m "not postgres"
+python -m compileall -q src tests
+
+# vaaet-ml/
+ruff check src tests scripts migrations
+pyright --project ../pyrightconfig.json
+pytest tests -v --tb=short -m "not postgres"
+python -m compileall -q src tests scripts migrations
+ruff check notebooks --select F821
+python ../.codex/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py notebooks
+```
+
+Validar además `git diff --check` desde la raíz y los enlaces Markdown internos. GPU, Drive, YOLO, DVC remoto y PostgreSQL con Secrets se validan manualmente en Colab.
+
+## Documentación
+
+Todo cambio observable actualiza [`CHANGELOG.md`](CHANGELOG.md) bajo `## [Sin publicar]` y los documentos afectados en `docs/` dentro del mismo PR. Los cambios de contratos, 19 features, estados, bundle v3, schema PostgreSQL o serving requieren un ADR nuevo en [`docs/adr/`](docs/adr/README.md) y plan aprobado en [`docs/plans/`](docs/plans/).

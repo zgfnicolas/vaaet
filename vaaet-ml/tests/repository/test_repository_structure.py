@@ -24,6 +24,7 @@ ACTIVE_NOTEBOOKS = [
 ALLOWED_SCRIPT_FILES = {
     "README.md",
     "audit-postgres-database.py",
+    "audit_notebooks.py",
     "convert-postgres-backup.py",
     "evaluate-telemetry-exports.py",
     "export-training-dataset.py",
@@ -585,10 +586,7 @@ def test_antigravity_cli_json_configs_are_valid() -> None:
     )
 
     assert not (WORKSPACE_ROOT / ".agents/skills.json").exists()
-    assert (
-        WORKSPACE_ROOT
-        / ".agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py"
-    ).is_file()
+    assert (WORKSPACE_ROOT / "vaaet-ml/scripts/audit_notebooks.py").is_file()
 
     pre_tool_groups = hooks_cfg["vaaet-boundaries-guard"]["PreToolUse"]
     assert len(pre_tool_groups) == 1
@@ -941,7 +939,8 @@ def test_codex_config_rules_and_shared_skills_are_valid() -> None:
 
     assert not (WORKSPACE_ROOT / ".codex/skills").exists()
     skills = {path.name for path in (WORKSPACE_ROOT / ".agents/skills").iterdir() if path.is_dir()}
-    assert len(skills) == 16 and "pr-review-gate" in skills
+    assert "pr-review-gate" in skills
+    assert not any(name.startswith("vaaet") for name in skills)
     openai_yaml = (
         WORKSPACE_ROOT / ".agents/skills/pr-review-gate/agents/openai.yaml"
     ).read_text(encoding="utf-8")

@@ -55,7 +55,7 @@ pyright --project ../pyrightconfig.json
 pytest tests -v --tb=short -m "not postgres"
 python -m compileall -q src tests scripts migrations
 ruff check notebooks --select F821
-python ../.agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py notebooks
+python scripts/audit_notebooks.py notebooks
 ```
 
 Validar además `git diff --check` desde la raíz y los enlaces Markdown internos. GPU, Drive, YOLO, DVC remoto y PostgreSQL con Secrets se validan manualmente en Colab.
@@ -74,4 +74,4 @@ Si trabajás con Claude Code, el equipo comparte [`CLAUDE.md`](CLAUDE.md) (que i
 
 ## Configuración para OpenAI Codex
 
-Si trabajás con OpenAI Codex, lee de forma nativa [`AGENTS.md`](AGENTS.md) en la raíz y los `AGENTS.md` locales por componente, el sandbox OS (`workspace-write`) y límites de [`.codex/config.toml`](.codex/config.toml), las reglas de comandos en [`.codex/rules/default.rules`](.codex/rules/default.rules), los cuatro revisores TOML de sólo lectura en `.codex/agents/`, el hook `PreToolUse` en [`.codex/hooks.json`](.codex/hooks.json) y las 16 skills compartidas en `.agents/skills/` (incluyendo [`$pr-review-gate`](.agents/skills/pr-review-gate/SKILL.md)). Tus overrides y logs personales quedan ignorados en `AGENTS.override.md` y `.codex-log/`; al confiar en el workspace (*trusted*), verificá `/permissions` y `$pr-review-gate`.
+Si trabajás con OpenAI Codex, lee de forma nativa [`AGENTS.md`](AGENTS.md) en la raíz y los `AGENTS.md` locales por componente, el sandbox OS (`workspace-write`) y límites de [`.codex/config.toml`](.codex/config.toml), las reglas de comandos en [`.codex/rules/default.rules`](.codex/rules/default.rules), los cuatro revisores TOML de sólo lectura en `.codex/agents/`, el hook `PreToolUse` en [`.codex/hooks.json`](.codex/hooks.json) y el skill compartido [`$pr-review-gate`](.agents/skills/pr-review-gate/SKILL.md). Tus overrides y logs personales quedan ignorados en `AGENTS.override.md` y `.codex-log/`; al confiar en el workspace (*trusted*), verificá `/permissions` y `$pr-review-gate`.

@@ -23,7 +23,12 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Cambiado
 
+- Reubicación del auditor de notebooks desde `.agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py` hacia [`vaaet-ml/scripts/audit_notebooks.py`](vaaet-ml/scripts/audit_notebooks.py) (con cabecera SPDX `AGPL-3.0-only` y complejidad `C901 <= 10`) actualizando `AGENTS.md`, `CONTRIBUTING.md`, `docs/testing.md`, CI y pruebas de repositorio.
 - Reorganización documental siguiendo la guía estándar del monorepo: `docs/prd.md`, `docs/roles.md`, `docs/business-rules.md`, `docs/sad.md` (arc42 + C4), `docs/data-model.md`, `docs/testing.md`, `docs/roadmap.md`, `docs/adr/`, `docs/plans/`, `AGENTS.md` compacto con punteros y `CHANGELOG.md` + `.env.example` en la raíz.
+
+### Eliminado
+
+- Eliminación de las 15 skills personalizadas con prefijo `vaaet-*` en `.agents/skills/` (se conserva [`/pr-review-gate`](.agents/skills/pr-review-gate/SKILL.md) como gate compartido).
 
 ## [4.9.3] - 2026-09-26
 

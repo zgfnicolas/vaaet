@@ -11,6 +11,7 @@ los notebooks.
 - `evaluate-telemetry-exports.py`: compara resultados exportados de telemetría.
 - `audit-postgres-database.py`: audita en modo read-only migración, permisos,
   comentarios, constraints, índices, tamaños, integridad y planes PostgreSQL.
+- `audit_notebooks.py`: audita estructura, sintaxis e higiene de los notebooks sin modificarlos.
 - `vaaet-registry`: comando instalable del paquete que configura el remoto local,
   valida bundles y opera el registro DVC. Su guía está en
   [`docs/ml/dvc-guide.md`](../../docs/ml/dvc-guide.md).

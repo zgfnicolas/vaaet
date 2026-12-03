@@ -297,6 +297,8 @@ jobs:
               if '.git' in normalized or 'plantillas_docs' in normalized:
                   continue
               content = md.read_text(encoding='utf-8', errors='replace')
+              fence = chr(96) * 3
+              content = re.sub(fence + r'.*?' + fence, '', content, flags=re.DOTALL)
               links = re.findall(r'\[.*?\]\((?!http)(.*?)\)', content)
               for link in links:
                   clean = link.split('#')[0].split('?')[0]

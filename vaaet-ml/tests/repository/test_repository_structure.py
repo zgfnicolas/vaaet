@@ -263,7 +263,13 @@ def test_internal_markdown_links_resolve() -> None:
             part in {".pytest_cache", ".tmp-tests"} for part in markdown_path.parts
         ):
             continue
-        for target_text in link_pattern.findall(markdown_path.read_text(encoding="utf-8")):
+        content = re.sub(
+            r"```.*?```",
+            "",
+            markdown_path.read_text(encoding="utf-8"),
+            flags=re.DOTALL,
+        )
+        for target_text in link_pattern.findall(content):
             clean_target = target_text.split("#", 1)[0].split("?", 1)[0]
             if clean_target and not (markdown_path.parent / clean_target).resolve().exists():
                 broken.append(f"{relative} -> {clean_target}")

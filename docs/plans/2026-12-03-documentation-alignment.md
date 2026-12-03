@@ -1,6 +1,6 @@
 # Plan: alineación documental VAAET con guía moderna orientada a agentes de IA
 
-Fecha: 2026-12-03 · Estado: Completado (pendiente de commit/PR explícito)
+Fecha: 2026-12-03 · PR: [PR #38](https://github.com/zgfnicolas/vaaet/pull/38) · Estado: Completado
 
 ## Objetivo
 

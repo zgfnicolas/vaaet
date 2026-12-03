@@ -438,7 +438,8 @@ def test_portable_agent_context_describes_the_active_monorepo() -> None:
     normalized_core_rules = " ".join(core_rules.split())
 
     assert len(root_agents.splitlines()) < 150
-    assert claude_pointer == "@AGENTS.md"
+    assert claude_pointer.splitlines()[0].strip() == "@AGENTS.md"
+    assert len(root_agents.splitlines()) + len(claude_pointer.splitlines()) < 200
     assert "AGENTS.md" in copilot_pointer
     assert "docs/prd.md" in root_agents
     assert "docs/roles.md" in root_agents
@@ -717,3 +718,140 @@ def test_antigravity_pretooluse_hook_enforces_vaaet_boundaries() -> None:
         check=True,
     )
     assert json.loads(malformed.stdout)["decision"] == "force_ask"
+
+
+def test_claude_code_settings_and_gitignore_are_valid() -> None:
+    """Validate Claude Code settings.json, gitignore exclusions, and executable hook."""
+    settings = json.loads((WORKSPACE_ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
+    permissions = settings["permissions"]
+    assert permissions["defaultMode"] == "default"
+    assert set(permissions) >= {"allow", "ask", "deny"}
+    assert "Edit(./vaaet-core/src/vaaet/settings.py)" in permissions["ask"]
+    assert {"Read(./.env)", "Bash(rm -rf *)", "Bash(sudo *)"} <= set(permissions["deny"])
+
+    pre_tool_groups = settings["hooks"]["PreToolUse"]
+    assert len(pre_tool_groups) == 1
+    assert "Bash" in pre_tool_groups[0]["matcher"]
+    hook_cmd = pre_tool_groups[0]["hooks"][0]["command"]
+    assert ".claude/hooks/protect_vaaet_boundaries.py" in hook_cmd
+
+    gitignore = (WORKSPACE_ROOT / ".gitignore").read_text(encoding="utf-8")
+    for entry in ("CLAUDE.local.md", ".claude/settings.local.json", ".claude/worktrees/"):
+        assert entry in gitignore
+
+    hook_path = WORKSPACE_ROOT / ".claude/hooks/protect_vaaet_boundaries.py"
+    assert hook_path.stat().st_mode & 0o111
+    header = "\n".join(hook_path.read_text(encoding="utf-8").splitlines()[:3])
+    assert "SPDX-License-Identifier: AGPL-3.0-only" in header
+
+
+def test_claude_code_rules_agents_and_skill_enforce_contracts() -> None:
+    """Verify Claude Code path rules, read-only reviewers, and manual gate skill."""
+    rule_files = sorted((WORKSPACE_ROOT / ".claude/rules").glob("*.md"))
+    assert {path.name for path in rule_files} == {
+        "core-boundaries.md",
+        "persistence-and-migrations.md",
+        "ml-and-notebooks.md",
+        "app-boundary.md",
+        "contracts-and-docs-sync.md",
+    }
+    for rule_path in rule_files:
+        text = rule_path.read_text(encoding="utf-8")
+        assert "trigger:" not in text
+        assert "@docs/" not in text and "@AGENTS" not in text
+        fm = _parse_markdown_frontmatter(text)
+        assert isinstance(fm.get("paths"), list) and fm["paths"]
+
+    expected_models = {
+        "architecture-domain-reviewer": "sonnet",
+        "persistence-hitl-reviewer": "sonnet",
+        "code-qa-reviewer": "inherit",
+        "docs-sync-reviewer": "haiku",
+    }
+    reviewer_files = sorted((WORKSPACE_ROOT / ".claude/agents").glob("*-reviewer.md"))
+    assert {path.stem for path in reviewer_files} == set(expected_models)
+    for reviewer_path in reviewer_files:
+        content = reviewer_path.read_text(encoding="utf-8")
+        assert "isolation:" not in content and "worktree" not in content
+        fm = _parse_markdown_frontmatter(content)
+        assert fm.get("model") == expected_models[reviewer_path.stem]
+        tools = {item.strip() for item in str(fm.get("tools", "")).split(",") if item.strip()}
+        assert not (tools & {"Edit", "Write", "MultiEdit", "NotebookEdit"})
+        disallowed = {
+            item.strip() for item in str(fm.get("disallowedTools", "")).split(",") if item.strip()
+        }
+        assert {"Edit", "Write"} <= disallowed
+
+    skill_text = (WORKSPACE_ROOT / ".claude/skills/pr-review-gate/SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    assert "context:" not in skill_text
+    skill_fm = _parse_markdown_frontmatter(skill_text)
+    assert skill_fm.get("name") == "pr-review-gate"
+    assert skill_fm.get("disable-model-invocation") == "true"
+    assert skill_fm.get("allowed-tools")
+
+
+def test_claude_code_pretooluse_hook_enforces_vaaet_boundaries() -> None:
+    """Run synthetic Claude Code PreToolUse payloads against protect_vaaet_boundaries.py."""
+    hook_path = str(WORKSPACE_ROOT / ".claude/hooks/protect_vaaet_boundaries.py")
+    cases: list[tuple[dict[str, Any], int]] = [
+        ({"tool_name": "Read", "tool_input": {"file_path": ".env.example"}}, 0),
+        ({"tool_name": "Read", "tool_input": {"file_path": "vaaet-core/src/vaaet/settings.py"}}, 0),
+        ({"tool_name": "Edit", "tool_input": {"file_path": "vaaet-core/src/vaaet/settings.py"}}, 0),
+        ({"tool_name": "Edit", "tool_input": {"file_path": "vaaet-app/README.md"}}, 0),
+        ({"tool_name": "Bash", "tool_input": {"command": "git status --short"}}, 0),
+        ({"tool_name": "Read", "tool_input": {"file_path": ".env"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": "./.env"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": ".env.custom"}}, 2),
+        ({"tool_name": "Write", "tool_input": {"file_path": "secrets/db.txt"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": ".dvc/config.local"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": "vaaet-ml/data/private/cam.json"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": "cam1.vaaet-view-plan.private.json"}}, 2),
+        ({"tool_name": "Read", "tool_input": {"file_path": "certs/client.key"}}, 2),
+        (
+            {
+                "tool_name": "Edit",
+                "tool_input": {
+                    "file_path": (
+                        "vaaet-persistence/src/vaaet_persistence/migrations/versions/"
+                        "20260920_0006_persistence_receipts.py"
+                    )
+                },
+            },
+            2,
+        ),
+        ({"tool_name": "Write", "tool_input": {"file_path": "vaaet-app/src/api.py"}}, 2),
+        ({"tool_name": "Bash", "tool_input": {"command": "git add model.pt"}}, 2),
+        (
+            {
+                "tool_name": "Bash",
+                "tool_input": {"command": 'sed -i "s/1/2/" vaaet-core/src/vaaet/settings.py'},
+            },
+            2,
+        ),
+        ({"tool_name": "Bash", "tool_input": {"command": "sudo ls"}}, 2),
+        ({"tool_name": "Bash", "tool_input": {"command": "rm -rf tmp"}}, 2),
+    ]
+
+    for payload, expected_rc in cases:
+        completed = subprocess.run(
+            [sys.executable, hook_path],
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert completed.returncode == expected_rc
+        if expected_rc == 2:
+            assert completed.stderr.strip()
+
+    malformed = subprocess.run(
+        [sys.executable, hook_path],
+        input="{malformed json",
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert malformed.returncode == 2
+    assert malformed.stderr.strip()

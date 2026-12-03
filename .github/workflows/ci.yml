@@ -16,7 +16,7 @@ on:
       - "vaaet-app/**"
       - "docs/**"
       - ".github/workflows/**"
-      - ".codex/skills/**"
+      - ".codex/**"
       - ".agents/**"
       - ".claude/**"
       - ".dvc/**"
@@ -44,7 +44,7 @@ on:
       - "vaaet-app/**"
       - "docs/**"
       - ".github/workflows/**"
-      - ".codex/skills/**"
+      - ".codex/**"
       - ".agents/**"
       - ".claude/**"
       - ".dvc/**"
@@ -201,7 +201,7 @@ jobs:
         run: ruff check notebooks --select F821
 
       - name: Auditar estructura e higiene de notebooks
-        run: python ../.codex/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py notebooks
+        run: python ../.agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py notebooks
 
       - name: Rechazar binarios ML versionados por Git
         run: |

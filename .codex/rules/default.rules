@@ -1,0 +1,152 @@
+# Reglas de ejecución de comandos para OpenAI Codex (.codex/rules/default.rules)
+# Precedencia cuando coinciden múltiples reglas: forbidden > prompt > allow.
+
+# --- Comandos seguros de inspección y validación (allow) ---
+
+prefix_rule(
+    pattern = ["git", ["status", "diff", "log", "branch"]],
+    decision = "allow",
+    justification = "Inspección Git de sólo lectura sobre estado, historial y diffs.",
+    match = ["git status --short", "git diff main...HEAD", "git log -n 5 --oneline", "git branch -vv"],
+    not_match = ["git push origin main", "git reset --hard HEAD"],
+)
+
+prefix_rule(
+    pattern = ["ruff", "check"],
+    decision = "allow",
+    justification = "Análisis estático de lint y complejidad C901 sin mutaciones destructivas.",
+    match = ["ruff check src tests", "ruff check notebooks --select F821"],
+    not_match = ["ruff format --check"],
+)
+
+prefix_rule(
+    pattern = ["pyright"],
+    decision = "allow",
+    justification = "Verificación estática de tipos compatibilizada con pyrightconfig.json.",
+    match = ["pyright src", "pyright --project ../pyrightconfig.json"],
+    not_match = ["pytest tests -v"],
+)
+
+prefix_rule(
+    pattern = ["pytest"],
+    decision = "allow",
+    justification = "Ejecución de suites de prueba locales del componente.",
+    match = ["pytest tests -v --tb=short -m 'not postgres'"],
+    not_match = ["python -m pip install pytest"],
+)
+
+prefix_rule(
+    pattern = [["python", "python3"], "-m", "compileall"],
+    decision = "allow",
+    justification = "Compilación de sintaxis bytecode Python de sólo verificación.",
+    match = ["python -m compileall -q src tests", "python3 -m compileall -q src"],
+    not_match = ["python -m pip install -e ."],
+)
+
+prefix_rule(
+    pattern = [["python", "python3"], "-m", "pip", "check"],
+    decision = "allow",
+    justification = "Verificación de consistencia de dependencias instaladas.",
+    match = ["python -m pip check", "python3 -m pip check"],
+    not_match = ["python -m pip install -e ."],
+)
+
+prefix_rule(
+    pattern = ["dvc", ["status", "doctor"]],
+    decision = "allow",
+    justification = "Diagnóstico local de DVC sin autenticarse ni transferir artefactos.",
+    match = ["dvc status", "dvc doctor"],
+    not_match = ["dvc push", "dvc remote list"],
+)
+
+# --- Acciones sensibles que requieren confirmación explícita (prompt) ---
+
+prefix_rule(
+    pattern = ["git", ["push", "commit"]],
+    decision = "prompt",
+    justification = "Crear commits o publicar cambios remotos requiere autorización explícita.",
+    match = ["git push origin main", "git commit -m 'chore: ejemplo'"],
+    not_match = ["git status", "git diff main"],
+)
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "prompt",
+    justification = "Restablecer el árbol con --hard descarta trabajo local y requiere confirmación.",
+    match = ["git reset --hard HEAD~1"],
+    not_match = ["git status --short"],
+)
+
+prefix_rule(
+    pattern = ["alembic"],
+    decision = "prompt",
+    justification = "Las migraciones y consultas Alembic requieren confirmación explícita (RN-12).",
+    match = ["alembic upgrade head", "alembic current"],
+    not_match = ["pytest tests -v"],
+)
+
+prefix_rule(
+    pattern = [["python", "python3"], "-m", "alembic"],
+    decision = "prompt",
+    justification = "Las migraciones vía python -m alembic requieren confirmación explícita (RN-12).",
+    match = ["python -m alembic upgrade head", "python3 -m alembic history"],
+    not_match = ["python -m pip check"],
+)
+
+prefix_rule(
+    pattern = ["dvc", ["push", "pull", "remote"]],
+    decision = "prompt",
+    justification = "Operaciones sobre remotos DVC requieren confirmación explícita.",
+    match = ["dvc push", "dvc pull", "dvc remote list"],
+    not_match = ["dvc status", "dvc doctor"],
+)
+
+prefix_rule(
+    pattern = [["python", "python3"], "-m", "pip", "install"],
+    decision = "prompt",
+    justification = "Instalar o modificar dependencias requiere confirmación explícita.",
+    match = ["python -m pip install -e ./vaaet-core", "python3 -m pip install ruff"],
+    not_match = ["python -m pip check"],
+)
+
+prefix_rule(
+    pattern = ["pip", "install"],
+    decision = "prompt",
+    justification = "Instalar paquetes con pip requiere confirmación explícita.",
+    match = ["pip install -e ."],
+    not_match = ["pip check"],
+)
+
+prefix_rule(
+    pattern = ["gh"],
+    decision = "prompt",
+    justification = "Interactuar con GitHub vía gh CLI requiere confirmación explícita.",
+    match = ["gh pr create --base main", "gh pr view 40"],
+    not_match = ["git log -n 5"],
+)
+
+# --- Comandos prohibidos en cualquier contexto (forbidden) ---
+
+prefix_rule(
+    pattern = ["sudo"],
+    decision = "forbidden",
+    justification = "Prohibido escalar privilegios con sudo dentro del proyecto.",
+    match = ["sudo ls", "sudo apt-get update"],
+    not_match = ["git status"],
+)
+
+prefix_rule(
+    pattern = ["rm", ["-rf", "-fr"]],
+    decision = "forbidden",
+    justification = "Borrado recursivo forzado prohibido. Eliminá archivos puntuales de forma explícita.",
+    match = ["rm -rf dist", "rm -fr tmp_dir"],
+    not_match = ["rm temp.txt"],
+)
+
+prefix_rule(
+    pattern = ["cat", [".env", "./.env"]],
+    decision = "forbidden",
+    justification = "Lectura directa de .env prohibida. Consultá únicamente la plantilla .env.example.",
+    match = ["cat .env", "cat ./.env"],
+    not_match = ["cat .env.example", "cat ./.env.example"],
+)

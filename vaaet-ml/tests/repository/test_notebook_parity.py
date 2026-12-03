@@ -26,7 +26,7 @@ EVALUATION_NOTEBOOK = REPO_ROOT / "notebooks/evaluation/evaluate_models_and_eda.
 ALL_NOTEBOOKS = {**NOTEBOOKS, "evaluation": EVALUATION_NOTEBOOK}
 NOTEBOOK_AUDITOR = (
     WORKSPACE_ROOT
-    / ".codex/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py"
+    / ".agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py"
 )
 WORKFLOW_CONFIG_MODULE = (ML_ROOT / "src/vaaet_ml/workflow_config.py").read_text(
     encoding="utf-8"

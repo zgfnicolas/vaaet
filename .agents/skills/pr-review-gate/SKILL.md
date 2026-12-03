@@ -2,13 +2,13 @@
 name: pr-review-gate
 description: >-
   Orquesta en paralelo los subagentes revisores de sólo lectura antes de abrir un PR o cerrar una fase.
-  Invocar únicamente a pedido explícito del usuario (/pr-review-gate o solicitud directa de auditoría pre-PR);
+  Invocar únicamente a pedido explícito del usuario (/pr-review-gate en Antigravity CLI o $pr-review-gate en OpenAI Codex);
   no activar automáticamente en tareas ordinarias de desarrollo.
 ---
 
-# Gate de revisión pre-PR (`/pr-review-gate`)
+# Gate de revisión pre-PR (`/pr-review-gate` / `$pr-review-gate`)
 
-Este skill es de **invocación manual explícita** y opera en **modo estrictamente de sólo lectura**: no creás, editás ni eliminás archivos, y no ejecutás `git commit` ni `git push`.
+Este skill es de **invocación manual explícita** (Antigravity CLI: `/pr-review-gate`; OpenAI Codex: `$pr-review-gate`, respaldado por `agents/openai.yaml`) y opera en **modo estrictamente de sólo lectura**: no creás, editás ni eliminás archivos, y no ejecutás `git commit` ni `git push`.
 
 ## Paso 1 — Determinar el alcance real del cambio
 
@@ -24,18 +24,18 @@ Si la rama aún no diverge de `main` o hay trabajo local sin commitear, combiná
 
 ## Paso 2 — Seleccionar subagentes aplicables
 
-Elegí qué subagentes lanzar en paralelo con `invoke_subagent` según las rutas afectadas (si el usuario pide una revisión integral, lanzá los cuatro):
+Elegí qué subagentes lanzar en paralelo (en Antigravity CLI vía `invoke_subagent`; en OpenAI Codex delegando en los subagentes TOML de `.codex/agents/`) según las rutas afectadas (si el usuario pide una revisión integral, lanzá los cuatro):
 
-| Rutas o temas en el diff | Subagente (`TypeName`) |
-|---|---|
-| `vaaet-core/**`, `vaaet-app/**`, `AGENTS.md`, reglas `RN-xx`, `bundle v3`, pipelines o licencias | `architecture-domain-reviewer` |
-| `vaaet-persistence/**`, migraciones Alembic, SQL, roles, secretos o flujos HITL/datasets en `vaaet-ml/**` | `persistence-hitl-reviewer` |
-| Cualquier archivo `.py`, `.ipynb`, tests, `pyproject.toml`, `pyrightconfig.json` o workflows CI | `code-qa-reviewer` |
-| `docs/**`, `*.md`, `.env.example`, `CHANGELOG.md`, ADRs, `.agents/**` o cambios de contratos/esquema/dependencias | `docs-sync-reviewer` |
+| Rutas o temas en el diff | Antigravity (`.agents/agents/`) | Codex (`.codex/agents/`) |
+|---|---|---|
+| `vaaet-core/**`, `vaaet-app/**`, `AGENTS.md`, reglas `RN-xx`, `bundle v3`, pipelines o licencias | `architecture-domain-reviewer` | `architecture_domain_reviewer` |
+| `vaaet-persistence/**`, migraciones Alembic, SQL, roles, secretos o flujos HITL/datasets en `vaaet-ml/**` | `persistence-hitl-reviewer` | `persistence_hitl_reviewer` |
+| Cualquier archivo `.py`, `.ipynb`, tests, `pyproject.toml`, `pyrightconfig.json` o workflows CI | `code-qa-reviewer` | `code_qa_reviewer` |
+| `docs/**`, `*.md`, `.env.example`, `CHANGELOG.md`, ADRs, `.agents/**`, `.codex/**` o cambios de contratos/esquema | `docs-sync-reviewer` | `docs_sync_reviewer` |
 
 ## Paso 3 — Delegar en paralelo con alcance concreto
 
-Lanzá en un mismo turno los subagentes seleccionados usando `invoke_subagent`. En cada prompt incluí:
+Lanzá en un mismo turno los subagentes seleccionados pasándoles:
 - La lista exacta de archivos modificados pertinentes a su especialidad.
 - El comando de diff aplicable (`git diff main...HEAD -- <rutas>` y/o `git diff -- <rutas>`).
 - La exigencia de citar únicamente evidencia observada (`archivo:línea`, símbolo o regla infringida) y no proponer ni aplicar ediciones.

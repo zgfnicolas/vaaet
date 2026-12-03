@@ -30,7 +30,7 @@ ruff check src tests && pyright src && pytest tests -v --tb=short -m "not postgr
 
 # Desde vaaet-ml/ (extras [training,visualization,database,dev]):
 ruff check src tests scripts migrations && pyright --project ../pyrightconfig.json && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests scripts migrations
-ruff check notebooks --select F821 && python ../.codex/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py notebooks
+ruff check notebooks --select F821 && python ../.agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py notebooks
 
 # Desde la raíz:
 git diff --check

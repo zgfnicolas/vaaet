@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .codex/hooks/protect_vaaet_boundaries.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -12,7 +12,7 @@ VAAET es un monorepo con `vaaet-core` (`vaaet`, 0.2.2),
 
 ## Inicio para agentes de código
 
-Leé las [instrucciones en `AGENTS.md`](../AGENTS.md) y los archivos locales del componente afectado ([`vaaet-core`](../vaaet-core/AGENTS.md), [`vaaet-persistence`](../vaaet-persistence/AGENTS.md), [`vaaet-ml`](../vaaet-ml/AGENTS.md)). Para una futura demo web con YOLO, leé [ADR-0022](adr/0022-agpl-public-demo-path.md) y el [checklist AGPL](governance/agpl-demo-release-checklist.md).
+Leé las [instrucciones en `AGENTS.md`](../AGENTS.md) y los archivos locales del componente afectado ([`vaaet-core`](../vaaet-core/AGENTS.md), [`vaaet-persistence`](../vaaet-persistence/AGENTS.md), [`vaaet-ml`](../vaaet-ml/AGENTS.md)). Para Antigravity CLI (`agy`), revisá [`GEMINI.md`](../GEMINI.md), la [plantilla de configuración personal](antigravity-settings.example.json) y las definiciones en `.agents/` (reglas modulares, 4 subagentes revisores de sólo lectura, [`/pr-review-gate`](../.agents/skills/pr-review-gate/SKILL.md) y [hook `PreToolUse`](../.agents/hooks.json)). Para una futura demo web con YOLO, leé [ADR-0022](adr/0022-agpl-public-demo-path.md) y el [checklist AGPL](governance/agpl-demo-release-checklist.md).
 
 ## Mapa por eje
 

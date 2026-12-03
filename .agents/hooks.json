@@ -1,0 +1,16 @@
+{
+  "vaaet-boundaries-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/protect_vaaet_boundaries.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

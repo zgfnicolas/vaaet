@@ -29,8 +29,11 @@ demo_*.mp4
 processed_*.mp4
 *.avi
 
-# Environment
+# Environment & secrets
 .env
+.env.*
+!.env.example
+secrets/
 .venv/
 env/
 venv/

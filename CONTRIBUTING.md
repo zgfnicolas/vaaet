@@ -18,12 +18,24 @@ Requisitos: Python 3.10–3.13 y PostgreSQL 17 (opcional, sólo para pruebas mar
 2. Para configurar PostgreSQL local, copiar `.env.example` a `.env` (fuera de Git) y completar los perfiles requeridos. Nunca usar credenciales reales ni secretos en notebooks.
 3. No crear repositorios Git o remotos DVC anidados ni agregar código a `vaaet-app/` sin alcance y contrato HTTP aprobados.
 
-## Flujo de trabajo (GitHub Flow)
+## Flujo de trabajo entre ramas (GitFlow adaptado)
 
-1. Crear rama desde `main`: `feat/descripcion`, `fix/descripcion`, `docs/descripcion` o `chore/descripcion`.
-2. Usar **Conventional Commits** en español rioplatense formal (`feat(core): ...`, `fix(persistence): ...`, `docs: ...`, `chore(config): ...`).
-3. Abrir un PR hacia `main` completando el [template de PR](.github/pull_request_template.md).
-4. Todos los jobs aplicables de GitHub Actions deben pasar en verde antes de fusionar.
+La rama por defecto del repositorio es **`develop`**. Tanto `main` como `develop` están protegidas por **GitHub Rulesets** (prohibido el push directo, *force-push* y borrado; todo cambio entra por Pull Request con CI en verde).
+
+1. **Tickets de desarrollo (`ticket → develop`)**:
+   - Creá una rama desde `develop` por cada ticket: `feat/t01-descripcion`, `fix/descripcion`, `docs/descripcion` o `chore/descripcion`.
+   - Usá **Conventional Commits** en español rioplatense formal (`feat(core): ...`, `fix(persistence): ...`, `docs: ...`, `chore(config): ...`).
+   - Abrí un PR hacia **`develop`** completando el [template de PR](.github/pull_request_template.md) e integralo con **Squash and merge** (un ticket = un commit atómico en `develop`).
+2. **Publicación a producción (`release/* → main → tag`)**:
+   - Cuando `develop` acumule los cambios listos para una versión, creá una rama `release/vX.Y.Z` desde `develop` para cerrar la sección `## [X.Y.Z]` en [`CHANGELOG.md`](CHANGELOG.md) y ajustar versiones si corresponde.
+   - Abrí un PR desde `release/vX.Y.Z` hacia **`main`** e integralo con **Create a merge commit** (conserva el ancestro común y evita conflictos falsos al sincronizar).
+   - Creá el tag inmutable `git tag -a vX.Y.Z -m "Release vX.Y.Z"` sobre `main` y subilo: el workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) verifica que el tag pertenezca a `main`, valida `CHANGELOG.md` y publica el GitHub Release.
+3. **Sincronización post-release (`main → develop`)**:
+   - Abrí un PR desde `main` hacia `develop` e integralo con **Create a merge commit** para devolver el `CHANGELOG.md` cerrado y el historial de release a `develop`.
+4. **Hotfixes urgentes (`hotfix/* → main + develop`)**:
+   - Creá `hotfix/vX.Y.Z` desde `main`, integrala en `main` con **Merge commit** (+ tag `vX.Y.Z`) y luego sincronizá hacia `develop` con **Merge commit**.
+5. **Protección de tags**: los tags `v*` (releases) y `model/prod-*` (modelos productivos) son inmutables por Ruleset (sin borrado ni sobrescritura).
+6. Todos los jobs aplicables de GitHub Actions deben pasar en verde antes de fusionar.
 
 ## Estándares de código y documentación interna
 

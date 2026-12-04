@@ -5,7 +5,7 @@ Fecha: 2026-12-03 · Rama: `chore/claude-code-setup` · Estado: En revisión (pe
 ## Objetivo
 
 Configurar el repositorio VAAET para uso profesional con **Claude Code** manteniendo
-a [`AGENTS.md`](../../AGENTS.md) como fuente común sin duplicación mediante `@AGENTS.md`,
+a [`AGENTS.md`](../../../AGENTS.md) como fuente común sin duplicación mediante `@AGENTS.md`,
 permisos versionados en `.claude/settings.json`, reglas modulares con `paths:` en
 `.claude/rules/`, cuatro subagentes revisores de sólo lectura en `.claude/agents/`,
 un skill manual `/pr-review-gate` (`disable-model-invocation: true`) y un hook
@@ -13,14 +13,14 @@ un skill manual `/pr-review-gate` (`disable-model-invocation: true`) y un hook
 
 ## Contexto que el agente debe leer
 
-- [`AGENTS.md`](../../AGENTS.md)
-- [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
-- [`docs/business-rules.md`](../business-rules.md)
-- [`docs/roles.md`](../roles.md)
-- [`docs/sad.md`](../sad.md)
-- [`docs/data-model.md`](../data-model.md)
-- [`docs/testing.md`](../testing.md)
-- [`docs/adr/README.md`](../adr/README.md)
+- [`AGENTS.md`](../../../AGENTS.md)
+- [`CONTRIBUTING.md`](../../../CONTRIBUTING.md)
+- [`docs/business-rules.md`](../../business-rules.md)
+- [`docs/roles.md`](../../roles.md)
+- [`docs/sad.md`](../../sad.md)
+- [`docs/data-model.md`](../../data-model.md)
+- [`docs/testing.md`](../../testing.md)
+- [`docs/adr/README.md`](../../adr/README.md)
 
 ---
 
@@ -31,7 +31,7 @@ un skill manual `/pr-review-gate` (`disable-model-invocation: true`) y un hook
 - [x] Agregar entradas de Claude Code en `.gitignore` (`CLAUDE.local.md`, `.claude/settings.local.json`, `.claude/worktrees/`).
 - [x] Actualizar `CLAUDE.md` manteniendo `@AGENTS.md` en la línea 1 y agregando únicamente directivas propias de Claude Code (plan mode, planes por fase, revisores, hooks y lectura bajo demanda sin `@` para docs largos), manteniendo la suma `AGENTS.md` + `CLAUDE.md` por debajo de `200` líneas.
 - [x] Crear `.claude/settings.json` con `permissions` (`allow`, `ask`, `deny`, `defaultMode: "default"`) usando sintaxis vigente `Bash(cmd *)` y `Edit(...)` sin bloquear `.env.example` ni `vaaet-app/README.md`.
-- [x] Actualizar en [`vaaet-ml/tests/repository/test_repository_structure.py`](../../vaaet-ml/tests/repository/test_repository_structure.py) la aserción sobre `CLAUDE.md` para validar `@AGENTS.md` y el presupuesto combinado `< 200` líneas.
+- [x] Actualizar en [`vaaet-ml/tests/repository/test_repository_structure.py`](../../../vaaet-ml/tests/repository/test_repository_structure.py) la aserción sobre `CLAUDE.md` para validar `@AGENTS.md` y el presupuesto combinado `< 200` líneas.
 
 **Criterio de salida**: JSON válido en `.claude/settings.json`, suma `< 200` líneas y tests de repositorio en verde.
 
@@ -68,9 +68,9 @@ Crear 5 reglas bajo `.claude/rules/` usando exclusivamente frontmatter `paths:` 
 
 ### Fase 5 — CI, tests de repositorio, `CHANGELOG.md` y verificación integral · Estado: Hecha (pendiente validación manual en Claude Code)
 
-- [x] Actualizar [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) agregando `".claude/**"` en `paths` de `push` y `pull_request`.
-- [x] Actualizar [`vaaet-ml/tests/repository/test_repository_structure.py`](../../vaaet-ml/tests/repository/test_repository_structure.py) con validaciones de `.claude/settings.json`, `.claude/rules/*.md`, `.claude/agents/*-reviewer.md`, `.claude/skills/pr-review-gate/SKILL.md` y casos unitarios `exit 0`/`exit 2` del hook.
-- [x] Actualizar [`CONTRIBUTING.md`](../../CONTRIBUTING.md), [`docs/index.md`](../index.md) y [`CHANGELOG.md`](../../CHANGELOG.md) bajo `## [Sin publicar]`.
+- [x] Actualizar [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) agregando `".claude/**"` en `paths` de `push` y `pull_request`.
+- [x] Actualizar [`vaaet-ml/tests/repository/test_repository_structure.py`](../../../vaaet-ml/tests/repository/test_repository_structure.py) con validaciones de `.claude/settings.json`, `.claude/rules/*.md`, `.claude/agents/*-reviewer.md`, `.claude/skills/pr-review-gate/SKILL.md` y casos unitarios `exit 0`/`exit 2` del hook.
+- [x] Actualizar [`CONTRIBUTING.md`](../../../CONTRIBUTING.md), [`docs/index.md`](../../index.md) y [`CHANGELOG.md`](../../../CHANGELOG.md) bajo `## [Sin publicar]`.
 - [x] Ejecutar `git diff --check`, verificador de enlaces Markdown internos, `py_compile` y suites de repositorio/licencias.
 - [ ] Validación manual posterior en sesión de Claude Code: verificar `/permissions`, `/hooks`, `/agents` y `/memory`.
 

@@ -17,11 +17,12 @@ ni autorización para publicar activos de terceros.
 
 - [ ] La API, worker, frontend, scripts de build y configuración de despliegue
       correspondientes están disponibles en el repositorio público.
-- [ ] El worker instala sólo `vaaet-core` y ejecuta
-      `vaaet.artifacts.validate_manifest()` antes de deserializar un bundle; la
-      web consume exclusivamente HTTP versionado.
-- [ ] `vaaet-ml`, DVC, Drive, PostgreSQL y paths de artefactos no se exponen a
-      la web ni se incorporan al runtime de serving.
+- [ ] El backend/worker instala únicamente `vaaet-core` y `vaaet-persistence`
+      (con identidad PostgreSQL propia, `ADR-0028`/`ADR-0037`), ejecuta
+      `vaaet.artifacts.validate_manifest()` antes de deserializar un bundle y la
+      web consume exclusivamente HTTP versionado (`/api/v1` + SSE).
+- [ ] `vaaet-ml`, DVC, R2, Drive y rutas de artefactos no se incorporan al
+      runtime de serving, y el navegador nunca accede directamente a PostgreSQL.
 - [ ] La versión de `ultralytics-opencv-headless`, su licencia upstream y su
       atribución están registradas en el release.
 

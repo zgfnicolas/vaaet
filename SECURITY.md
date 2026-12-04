@@ -18,8 +18,8 @@ datos HITL.
 ## Alcance
 
 - Exposición de secretos en código, notebooks, CI u outputs.
-- Vulnerabilidades en dependencias declaradas por `vaaet-core` o `vaaet-ml`.
-- Inyección SQL o acceso no autorizado en la persistencia de laboratorio.
+- Vulnerabilidades en dependencias declaradas por `vaaet-core`, `vaaet-persistence` o `vaaet-ml`.
+- Inyección SQL o acceso no autorizado en `vaaet-persistence` o en la persistencia del laboratorio.
 - Validación insuficiente del bundle antes de deserializarlo.
 
 Quedan fuera del alcance los servicios administrados de terceros y el contenido

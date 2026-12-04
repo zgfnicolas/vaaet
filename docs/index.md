@@ -25,7 +25,8 @@ Leé las [instrucciones en `AGENTS.md`](../AGENTS.md) y los archivos locales del
 ### Técnico y arquitectura
 - [Arquitectura de software — SAD (arc42 + C4)](sad.md)
 - [Stack tecnológico y entornos](stack.md)
-- [Diseño de aplicación web y ciclo HITL (`vaaet-app`)](web-app-design.md)
+- [Arquitectura de aplicación web y ciclo HITL (`vaaet-app`)](application-architecture.md)
+- [Sistema de diseño UX/UI — Estética Vercel (`design.md`)](design.md)
 - [Arquitectura analítica Medallón y minería (`postgres-olap`)](analytics-architecture.md)
 - [Catálogo de métricas y SLOs (`contracts/metrics.yml`)](../contracts/metrics.yml) · [Contrato de fuentes (`contracts/sources.yml`)](../contracts/sources.yml)
 - [Modelo de datos PostgreSQL (`vaaet-db-v3`)](data-model.md)

@@ -19,7 +19,7 @@ Este documento define quién opera cada flujo del laboratorio actual (`vaaet-ml`
 
 ## 2. Perfiles RBAC granulares aprobados para `vaaet-app` (6 roles)
 
-Definidos en [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) y [web-app-design.md](web-app-design.md):
+Definidos en [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) y [application-architecture.md](application-architecture.md):
 
 | Rol web | Responsabilidad | Alcance principal |
 |---|---|---|

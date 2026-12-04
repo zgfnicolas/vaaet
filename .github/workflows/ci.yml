@@ -2,18 +2,19 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # ─────────────────────────────────────────────────────────────
 # VAAET — Pipeline de Integración Continua
-# Se activa en cada push y pull request a main.
+# Se activa en cada push y pull request a main y develop.
 # ─────────────────────────────────────────────────────────────
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - "vaaet-ml/**"
       - "vaaet-core/**"
       - "vaaet-persistence/**"
       - "vaaet-app/**"
+      - "contracts/**"
       - "docs/**"
       - ".github/workflows/**"
       - ".codex/**"
@@ -26,6 +27,7 @@ on:
       - "AGENTS.md"
       - "CLAUDE.md"
       - "GEMINI.md"
+      - "GLOSSARY.md"
       - "CHANGELOG.md"
       - ".github/copilot-instructions.md"
       - ".github/pull_request_template.md"
@@ -36,12 +38,13 @@ on:
       - "SUPPORT.md"
       - "LICENSE"
   pull_request:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - "vaaet-ml/**"
       - "vaaet-core/**"
       - "vaaet-persistence/**"
       - "vaaet-app/**"
+      - "contracts/**"
       - "docs/**"
       - ".github/workflows/**"
       - ".codex/**"
@@ -54,6 +57,7 @@ on:
       - "AGENTS.md"
       - "CLAUDE.md"
       - "GEMINI.md"
+      - "GLOSSARY.md"
       - "CHANGELOG.md"
       - ".github/copilot-instructions.md"
       - ".github/pull_request_template.md"

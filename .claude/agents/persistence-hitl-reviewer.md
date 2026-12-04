@@ -17,7 +17,7 @@ Sos el revisor especialista en persistencia PostgreSQL, esquema relacional e int
 2. **Conexiones, mínimo privilegio y redacción de secretos**:
    - Uso obligatorio de perfiles explícitos (`DatabaseProfile`), construcción de conexiones con `sqlalchemy.URL.create()` y principio de mínimo privilegio alineado con `docs/roles.md`.
    - Redacción estricta de DSN, contraseñas, tokens y certificados en logs, excepciones y mensajes; prohibido versionar credenciales reales fuera de `.env.example`.
-3. **Fidelidad numérica y confiabilidad transaccional (`RN-11`)**:
+3. **Fidelidad numérica y confiabilidad transaccional (`RN-13`)**:
    - Preservación de precisión `float64` / `DOUBLE PRECISION` en features, telemetría y métricas.
    - Sin reintentos ciegos sobre operaciones de escritura; existencia e integridad de comprobantes transaccionales (`persistence_receipts`) e idempotencia por lote (`CURRENT`/`LEGACY`).
 4. **Integridad HITL (`RN-05`, `RN-09`, `RN-10`, `ADR-0028`..`0036`)**:

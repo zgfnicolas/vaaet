@@ -4,9 +4,9 @@ Los ADR aceptados son inmutables y nunca se renumeran. Para registrar una nueva
 decisión, copiá [`0000-template.md`](0000-template.md) usando el siguiente número
 consecutivo de 4 dígitos.
 
-Los ADR `0021` a `0036` prevalecen sobre la topología actual del monorepo,
-licenciamiento AGPL/Enterprise, DVC, PostgreSQL compartido, continuidad temporal e
-integridad HITL.
+Los ADR `0021` a `0038` prevalecen sobre la topología actual del monorepo,
+licenciamiento AGPL/Enterprise, DVC, PostgreSQL compartido, continuidad temporal,
+integridad HITL, frontera `vaaet-app` y analítica ROLAP.
 
 | ID | Título | Fecha | Estado |
 |---|---|---|---|
@@ -46,3 +46,5 @@ integridad HITL.
 | [0034](0034-uniform-review-audit-evidence.md) | Evidencia uniforme de auditoría HITL | 2026-09-24 | Aceptada |
 | [0035](0035-review-recovery-and-lossless-packages.md) | Recuperación vinculada a la sesión y paquetes sin pérdida | 2026-09-26 | Aceptada |
 | [0036](0036-coherent-hitl-sessions-and-typed-integers.md) | Sesiones HITL coherentes y enteros tipados preservados | 2026-09-26 | Aceptada |
+| [0037](0037-web-app-boundary-video-source-port-and-canvas-hud.md) | Frontera `vaaet-app`, `VideoSourcePort` sin scraping de YouTube y HUD desacoplado en `<canvas>` | 2026-12-04 | Aceptada |
+| [0038](0038-rolap-analytics-schema-on-single-postgresql.md) | Esquema analítico ROLAP (`vaaet_analytics`) sobre instancia única PostgreSQL | 2026-12-04 | Aceptada |

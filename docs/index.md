@@ -8,7 +8,7 @@ VAAET es un monorepo con `vaaet-core` (`vaaet`, 0.2.2),
 
 - **Normativo y vigente**: contratos, ADRs, negocio, arquitectura, modelo de datos, operación y pruebas describen el estado implementado.
 - **Archivo histórico / hipótesis futura**: los documentos en [`archive/`](archive/README.md) no prometen API, Web App, costos, plazos ni servicios disponibles.
-- Los ADRs (`0021` a `0036`) y contratos prevalecen sobre resúmenes, README y guías.
+- Los ADRs (`0021` a `0038`) y contratos prevalecen sobre resúmenes, README y guías.
 
 ## Inicio para agentes de código
 
@@ -17,15 +17,18 @@ Leé las [instrucciones en `AGENTS.md`](../AGENTS.md) y los archivos locales del
 ## Mapa por eje
 
 ### Negocio
+- [Glosario canónico del dominio (`GLOSSARY.md`)](../GLOSSARY.md)
 - [PRD — Requisitos del producto](prd.md)
 - [Roles y permisos](roles.md)
 - [Reglas de negocio (`RN-01`..`RN-14`)](business-rules.md)
 
 ### Técnico y arquitectura
 - [Arquitectura de software — SAD (arc42 + C4)](sad.md)
+- [Stack tecnológico y entornos](stack.md)
+- [Diseño de aplicación web y ciclo HITL (`vaaet-app`)](web-app-design.md)
 - [Modelo de datos PostgreSQL (`vaaet-db-v3`)](data-model.md)
 - [Linaje de datos](data-lineage.md)
-- [Índice de ADRs (`0001`–`0036`)](adr/README.md)
+- [Índice de ADRs (`0001`–`0038`)](adr/README.md)
 - [Índice de diagramas](diagrams/index.md)
 
 ### Machine Learning y MLOps

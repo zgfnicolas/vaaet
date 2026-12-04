@@ -1,5 +1,7 @@
 # ADR Format
 
+> **Regla normativa de VAAET**: en este repositorio prevalecen `docs/adr/README.md` y `docs/adr/0000-template.md`. Los ADRs se redactan en **español rioplatense formal** con la plantilla oficial y los ADRs aceptados son **inmutables**: nunca se borran ni se renumeran (si una decisión queda superada, se registra un nuevo ADR que indica a cuál reemplaza y se actualiza su estado en `docs/adr/README.md`).
+
 ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
 
 Create the `docs/adr/` directory lazily: only when the first ADR is needed.

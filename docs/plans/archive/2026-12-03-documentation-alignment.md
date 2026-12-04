@@ -12,11 +12,11 @@ estructura estándar en `docs/`: `prd.md`, `roles.md`, `business-rules.md`,
 
 ## Contexto que el agente debe leer
 
-- [`AGENTS.md`](../../AGENTS.md)
-- [`docs/index.md`](../index.md)
-- [`docs/adr/README.md`](../adr/README.md)
-- [`vaaet-ml/tests/repository/test_repository_structure.py`](../../vaaet-ml/tests/repository/test_repository_structure.py)
-- [`vaaet-ml/tests/repository/test_license_governance.py`](../../vaaet-ml/tests/repository/test_license_governance.py)
+- [`AGENTS.md`](../../../AGENTS.md)
+- [`docs/index.md`](../../index.md)
+- [`docs/adr/README.md`](../../adr/README.md)
+- [`vaaet-ml/tests/repository/test_repository_structure.py`](../../../vaaet-ml/tests/repository/test_repository_structure.py)
+- [`vaaet-ml/tests/repository/test_license_governance.py`](../../../vaaet-ml/tests/repository/test_license_governance.py)
 
 ## Fases
 

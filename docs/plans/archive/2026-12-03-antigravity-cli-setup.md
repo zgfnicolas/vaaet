@@ -13,14 +13,14 @@ monorepo.
 
 ## Contexto que el agente debe leer
 
-- [`AGENTS.md`](../../AGENTS.md)
-- [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
-- [`docs/business-rules.md`](../business-rules.md)
-- [`docs/roles.md`](../roles.md)
-- [`docs/sad.md`](../sad.md)
-- [`docs/data-model.md`](../data-model.md)
-- [`docs/testing.md`](../testing.md)
-- [`docs/adr/README.md`](../adr/README.md)
+- [`AGENTS.md`](../../../AGENTS.md)
+- [`CONTRIBUTING.md`](../../../CONTRIBUTING.md)
+- [`docs/business-rules.md`](../../business-rules.md)
+- [`docs/roles.md`](../../roles.md)
+- [`docs/sad.md`](../../sad.md)
+- [`docs/data-model.md`](../../data-model.md)
+- [`docs/testing.md`](../../testing.md)
+- [`docs/adr/README.md`](../../adr/README.md)
 
 ---
 
@@ -28,11 +28,11 @@ monorepo.
 
 ### Fase 1 — Base de repo, puente de skills y plantilla personal · Estado: Hecha
 
-- [x] Endurecer [`.gitignore`](../../.gitignore) agregando `.env.*`, `!.env.example` y `secrets/`.
+- [x] Endurecer [`.gitignore`](../../../.gitignore) agregando `.env.*`, `!.env.example` y `secrets/`.
 - [x] Crear `GEMINI.md` en la raíz (~12–15 líneas) únicamente con directivas propias de Antigravity CLI (`/plan` antes de cambios de arquitectura/schema, `research` para exploración, delegación a subagentes revisores antes de PR), sin duplicar ni contradecir `AGENTS.md`.
 - [x] Crear `.agents/skills.json` registrando `.codex/skills` en `entries` para reutilizar las 15 skills existentes sin duplicar archivos ni crear symlinks (preservando `.codex/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py` para CI).
 - [x] Crear `docs/antigravity-settings.example.json` como plantilla recomendada para `~/.gemini/antigravity-cli/settings.json` (`enableTerminalSandbox: true`, `allow` para `ruff`/`pyright`/`pytest`/`git status|diff|log`, `ask` para `git push`/`pip install`/`alembic`/`dvc push`, `deny` para `.env`, `.env.*`, `.dvc/config.local`, `*.pem`, `vaaet-ml/data/private/`, `.git/`, `sudo`, `rm -rf`).
-- [x] Referenciar `docs/antigravity-settings.example.json`, `/hooks` y `/agents` en una sección breve de [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+- [x] Referenciar `docs/antigravity-settings.example.json`, `/hooks` y `/agents` en una sección breve de [`CONTRIBUTING.md`](../../../CONTRIBUTING.md).
 
 **Criterio de salida**: JSON válido en `.agents/skills.json` y `docs/antigravity-settings.example.json`; `GEMINI.md` <= 20 líneas y sin solapamiento con `AGENTS.md`.
 
@@ -72,9 +72,9 @@ Crear 4 subagentes especializados en `.agents/agents/` (`subagent: true`, `mainA
 
 ### Fase 5 — CI, tests de repositorio, `CHANGELOG.md` y verificación integral · Estado: Hecha (pendiente validación manual en agy)
 
-- [x] Actualizar [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) agregando `.agents/**` y `GEMINI.md` en `paths` de `push` y `pull_request`.
-- [x] Actualizar [`vaaet-ml/tests/repository/test_repository_structure.py`](../../vaaet-ml/tests/repository/test_repository_structure.py) para validar: JSON válido en `.agents/hooks.json`, `.agents/skills.json` y `docs/antigravity-settings.example.json`; frontmatter `trigger` válido en `.agents/rules/*.md`; ausencia de `write_file`/`edit_file` en `.agents/agents/*-reviewer.md`; y casos unitarios del hook `protect_vaaet_boundaries.py`.
-- [x] Actualizar [`docs/index.md`](../index.md) y [`CHANGELOG.md`](../../CHANGELOG.md) bajo `## [Sin publicar]`.
+- [x] Actualizar [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) agregando `.agents/**` y `GEMINI.md` en `paths` de `push` y `pull_request`.
+- [x] Actualizar [`vaaet-ml/tests/repository/test_repository_structure.py`](../../../vaaet-ml/tests/repository/test_repository_structure.py) para validar: JSON válido en `.agents/hooks.json`, `.agents/skills.json` y `docs/antigravity-settings.example.json`; frontmatter `trigger` válido en `.agents/rules/*.md`; ausencia de `write_file`/`edit_file` en `.agents/agents/*-reviewer.md`; y casos unitarios del hook `protect_vaaet_boundaries.py`.
+- [x] Actualizar [`docs/index.md`](../../index.md) y [`CHANGELOG.md`](../../../CHANGELOG.md) bajo `## [Sin publicar]`.
 - [x] Ejecutar `git diff --check`, verificación de enlaces Markdown internos, compilación Python (`py_compile`) y tests de repositorio/licencias (`test_repository_structure.py`, `test_license_governance.py`).
 - [ ] Validación manual posterior en terminal `agy`: verificar carga con `/agents`, `/hooks` y `/skills reload`.
 
@@ -87,7 +87,7 @@ Crear 4 subagentes especializados en `.agents/agents/` (`subagent: true`, `mainA
 - Antigravity CLI **no lee `AGENTS.md` de subcarpetas** al iniciarse en la raíz; por eso las reglas específicas de `vaaet-core/`, `vaaet-persistence/` y `vaaet-ml/` se expresan en `.agents/rules/*.md` con `trigger: glob`.
 - El `cwd` de ejecución de los hooks en `.agents/hooks.json` es la carpeta que contiene `hooks.json` (`.agents/`), por lo que el comando debe apuntar a `./hooks/protect_vaaet_boundaries.py`.
 - El hook corre también con `read_file` y `run_command`: debe permitir `.env.example` y no bloquear comandos inocuos de lectura o inspección sobre archivos permitidos.
-- En [`vaaet-ml/tests/repository/test_license_governance.py`](../../vaaet-ml/tests/repository/test_license_governance.py), `protect_vaaet_boundaries.py` debe llevar cabecera SPDX `AGPL-3.0-only` si se ubica bajo un directorio auditado, y nunca debe agregarse la palabra `MIT` en `AGENTS.md`.
+- En [`vaaet-ml/tests/repository/test_license_governance.py`](../../../vaaet-ml/tests/repository/test_license_governance.py), `protect_vaaet_boundaries.py` debe llevar cabecera SPDX `AGPL-3.0-only` si se ubica bajo un directorio auditado, y nunca debe agregarse la palabra `MIT` en `AGENTS.md`.
 
 ## Notas de revisión
 

@@ -1,0 +1,57 @@
+# VAAET — Análisis Vehicular y Estados de Tráfico
+
+Contexto de visión artificial, aprendizaje automático y revisión humana para transformar video vehicular del Puente General Manuel Belgrano en telemetría por minuto, estados conservadores de circulación y evidencia auditable.
+
+## Monitoreo y video
+
+**Stream de monitoreo**:
+Secuencia continua de cuadros de video de un tramo vial utilizada para observación visual y extracción progresiva de movimiento vehicular.
+_Evitar_: Vivo crudo, feed en tiempo real, transmisión de inferencia
+
+**Superposición visual (HUD)**:
+Capa gráfica opcional que presenta detecciones vehiculares, métricas instantáneas y el último **Estado de circulación** sobre el **Stream de monitoreo** sin alterar la imagen original.
+_Evitar_: Etiquetas del video, video quemado, labels en pantalla
+
+**Ventana operativa**:
+Intervalo cerrado y continuo de sesenta segundos de observación homogénea sobre el cual se consolida la telemetría y se emite un **Estado de circulación**.
+_Evitar_: Frame clasificado, estado instantáneo, muestra suelta
+
+## Clasificación y supervisión humana (HITL)
+
+**Estado de circulación**:
+Condición macroscópica automática del flujo vehicular en una **Ventana operativa**, restringida exclusivamente a flujo normal, flujo reducido o congestión.
+_Evitar_: Predicción de accidente, clase cruda
+
+**Candidato de incidente**:
+Señal preventiva emitida sobre una **Ventana operativa** en congestión cuando persisten anomalías cinemáticas compatibles con una obstrucción, pendiente de revisión por una persona.
+_Evitar_: Posible accidente automático, alerta de choque
+
+**Etiqueta validada**:
+Juicio emitido por una persona revisora sobre una **Ventana operativa** que establece la verdad de referencia para auditoría y reentrenamiento supervisado.
+_Evitar_: Etiqueta automática, ground truth del modelo, feedback suelto
+
+**Accidente confirmado**:
+**Etiqueta validada** exclusiva de una persona revisora que certifica un siniestro o bloqueo vial tras inspeccionar el contexto temporal previo y posterior con justificación escrita.
+_Evitar_: Clase 3 del modelo, accidente detectado
+
+**Triage prioritario**:
+Modalidad de revisión humana que encola una **Ventana operativa** por baja certeza, abstención o **Candidato de incidente**, ocultando el juicio del modelo hasta que la persona registra su **Etiqueta validada**.
+_Evitar_: Confirmación guiada, revisión sesgada, cola de errores
+
+**Muestreo ciego**:
+Selección aleatoria de **Ventanas operativas** rutinarias revisadas sin exposición previa a la salida automática para auditar errores silenciosos y sostener el conjunto reservado de prueba.
+_Evitar_: Muestreo ad hoc, validación oportunista
+
+## Ciclo de vida del modelo y fiabilidad
+
+**Deriva de covariables**:
+Desplazamiento estadístico entre la distribución de las variables observadas en operación y la distribución con la que fue entrenado el modelo vigente.
+_Evitar_: Caída del modelo, ruido de cámara
+
+**Corte de reentrenamiento**:
+Hito deliberado registrado por ingeniería ante evidencia de **Deriva de covariables** o acumulación suficiente de **Etiquetas validadas** que congela las entradas para entrenar un nuevo candidato en el laboratorio.
+_Evitar_: Reentrenamiento continuo automático, corrida nocturna ciega
+
+**Promoción de modelo**:
+Decisión humana formal que habilita un candidato auditado para operar como referencia productiva tras superar todas las compuertas de calidad, seguridad y calibración sobre el conjunto reservado.
+_Evitar_: Auto-despliegue, actualización silenciosa de pesos

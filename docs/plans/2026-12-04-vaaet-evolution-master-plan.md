@@ -2,7 +2,7 @@
 
 - Fecha: 2026-12-04
 - Estado: Activo (ejecutar **una fase por vez** con revisión humana al cierre de cada fase)
-- Referencias normativas: [roadmap.md](../roadmap.md), [stack.md](../stack.md), [web-app-design.md](../web-app-design.md), [analytics-architecture.md](../analytics-architecture.md), [roles.md](../roles.md), [ADR-0037](../adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](../adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](../adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [GLOSSARY.md](../../GLOSSARY.md)
+- Referencias normativas: [roadmap.md](../roadmap.md), [stack.md](../stack.md), [application-architecture.md](../application-architecture.md), [design.md](../design.md), [analytics-architecture.md](../analytics-architecture.md), [roles.md](../roles.md), [ADR-0037](../adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](../adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](../adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [GLOSSARY.md](../../GLOSSARY.md)
 
 ---
 

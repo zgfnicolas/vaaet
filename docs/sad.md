@@ -2,7 +2,7 @@
 
 Estado: **Normativo y vigente** · Última actualización: 2026-12-04
 
-Este documento describe la arquitectura implementada y la frontera objetivo aprobada del monorepo VAAET usando la estructura reducida de **arc42** y diagramas **C4 (niveles 1 y 2)**. Las decisiones individuales viven en [`adr/README.md`](adr/README.md), el stack y entornos en [`stack.md`](stack.md), el diseño web en [`web-app-design.md`](web-app-design.md), la plataforma analítica Medallón en [`analytics-architecture.md`](analytics-architecture.md) y el vocabulario canónico en [`GLOSSARY.md`](../GLOSSARY.md).
+Este documento describe la arquitectura implementada y la frontera objetivo aprobada del monorepo VAAET usando la estructura reducida de **arc42** y diagramas **C4 (niveles 1 y 2)**. Las decisiones individuales viven en [`adr/README.md`](adr/README.md), el stack y entornos en [`stack.md`](stack.md), la arquitectura de aplicación en [`application-architecture.md`](application-architecture.md), el sistema de diseño UX/UI en [`design.md`](design.md), la plataforma analítica Medallón en [`analytics-architecture.md`](analytics-architecture.md) y el vocabulario canónico en [`GLOSSARY.md`](../GLOSSARY.md).
 
 ---
 
@@ -78,7 +78,7 @@ flowchart TB
 | `vaaet-ml` (`vaaet_ml`) | `vaaet-ml/src/vaaet_ml/` | Python, pandas, DVC | Datasets, snapshots, input locks, holdouts, entrenamiento, evaluación *read-only* $1..N$ y adaptadores Colab Web ↔ VS Code / R2. |
 | Notebooks | `vaaet-ml/notebooks/` | Jupyter / VS Code + Colab | Orquestación lineal delgada (< 15–20 celdas): 4 notebooks vigentes, evolucionando a 5 en Fase 0 (`ADR-0040`). |
 | Contratos | `contracts/` | YAML | `metrics.yml` y `sources.yml` como fuente única para FastAPI, dashboards y notebooks (`ADR-0039`). |
-| `vaaet-app` | `vaaet-app/` | Reservado (target: FastAPI + Next.js) | Sin código ni dependencias aún; diseño normativo en [web-app-design.md](web-app-design.md), `ADR-0037` y `ADR-0040`. |
+| `vaaet-app` | `vaaet-app/` | Reservado (target: FastAPI + Next.js) | Sin código ni dependencias aún; diseño normativo en [application-architecture.md](application-architecture.md), [design.md](design.md), `ADR-0037` y `ADR-0040`. |
 | Bases de datos | `postgres-oltp` / `postgres-olap` | PostgreSQL 14+ (2 contenedores en Compose) | OLTP transaccional aislado del almacén analítico Medallón (`ADR-0039`). |
 
 ### Pipeline interno de visión y vistas calibradas
@@ -102,4 +102,4 @@ Un `VideoViewPlan` opcional permite declarar tramos offline de cámara o zoom me
 - **Calibración manual offline**: los cambios de cámara/zoom no se detectan automáticamente y exigen `VideoViewPlan` local medido por el operador.
 - **Implementación de `postgres-olap` y `vaaet-app/`**: diseño aprobado en `ADR-0037`, `ADR-0039` y `ADR-0040`, pendiente de ejecución por fases según el [roadmap](roadmap.md) y cumplimiento previo del [checklist AGPL](governance/agpl-demo-release-checklist.md).
 
-Decisiones: [índice de ADRs](adr/README.md) · Stack: [stack.md](stack.md) · Diseño web: [web-app-design.md](web-app-design.md) · Analítica Medallón: [analytics-architecture.md](analytics-architecture.md) · Diagramas: [índice de diagramas](diagrams/index.md).
+Decisiones: [índice de ADRs](adr/README.md) · Stack: [stack.md](stack.md) · App: [application-architecture.md](application-architecture.md) · UX/UI: [design.md](design.md) · Analítica Medallón: [analytics-architecture.md](analytics-architecture.md) · Diagramas: [índice de diagramas](diagrams/index.md).

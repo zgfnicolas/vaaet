@@ -2,7 +2,7 @@
 
 Estado: **Normativo y vigente** · Última actualización: 2026-12-04
 
-Este documento fija el stack tecnológico canónico del monorepo VAAET, la topología de entornos, la estrategia Docker Compose y las decisiones explícitas contra la sobreingeniería (*KISS / YAGNI*). Para los diagramas C4 consultá [sad.md](sad.md), para la aplicación futura [web-app-design.md](web-app-design.md) y para el Data Warehouse Medallón [analytics-architecture.md](analytics-architecture.md).
+Este documento fija el stack tecnológico canónico del monorepo VAAET, la topología de entornos, la estrategia Docker Compose y las decisiones explícitas contra la sobreingeniería (*KISS / YAGNI*). Para los diagramas C4 consultá [sad.md](sad.md), para la arquitectura de la aplicación [application-architecture.md](application-architecture.md), para el sistema de diseño UX/UI [design.md](design.md) y para el Data Warehouse Medallón [analytics-architecture.md](analytics-architecture.md).
 
 ---
 

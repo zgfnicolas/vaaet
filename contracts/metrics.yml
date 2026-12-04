@@ -1,0 +1,226 @@
+# Catálogo canónico de métricas certificadas y SLOs de plataforma — VAAET
+# Fuente única de verdad para la capa semántica de FastAPI, dashboards Next.js y notebooks.
+# Regla: ningún dashboard recalcula fórmulas por su cuenta (ADR-0039).
+
+version: 1
+timezone: America/Argentina/Buenos_Aires
+
+slos:
+  - id: gold_freshness_minutes
+    label: "Frescura de capa Oro (gold)"
+    target_max: 60
+    unit: minutes
+    owner: data_engineer
+    trigger: "cron cada 30 min + evento al cierre de clip/lote HITL"
+  - id: partial_publications
+    label: "Publicaciones parciales o con calidad crítica fallida"
+    target_max: 0
+    unit: count
+    owner: data_engineer
+  - id: replay_duplicates
+    label: "Duplicados tras reejecución idempotente"
+    target_max: 0
+    unit: count
+    owner: data_engineer
+  - id: unexplained_reconciliation_diffs
+    label: "Diferencias de conciliación sin explicar (leídos vs. aceptados + cuarentena)"
+    target_max: 0
+    unit: count
+    owner: data_engineer
+
+dimensions:
+  - id: hour_of_day
+    column: dim_time.hour_of_day
+    label: "Hora local (0–23)"
+  - id: day_of_week
+    column: dim_time.day_of_week
+    label: "Día de la semana"
+  - id: is_weekend
+    column: dim_time.is_weekend
+    label: "Fin de semana"
+  - id: camera_view
+    column: dim_camera_view.continuity_id
+    label: "Segmento/vista de cámara (SCD2)"
+  - id: model_revision
+    column: dim_model_bundle.model_revision
+    label: "Revisión inmutable del bundle v3 (SCD2)"
+  - id: traffic_state
+    column: fct_model_evaluation_minute.traffic_state
+    label: "Estado de circulación automático (0–2)"
+
+metrics:
+  # --- Tránsito y calidad cinemática (owner: data_engineer) ---
+  - id: avg_speed_kmh
+    version: 1
+    label: "Velocidad media vehicular"
+    fact: gold.fct_traffic_minute
+    type: distribution
+    sql: "avg(f.avg_speed)"
+    companion_percentiles: ["p50", "p95"]
+    grain: [minute]
+    unit: km/h
+    favorable_direction: up
+    owner: data_engineer
+    okr:
+      objective: "Monitorear y diagnosticar la fluidez del Puente General Manuel Belgrano"
+      key_result: "Disponibilizar perfiles horarios con bandas IQR y detección STL sin brechas > 60 min"
+    guardrails: [measurement_quality_pct]
+    certified: true
+
+  - id: total_vehicles_per_min
+    version: 1
+    label: "Volumen vehicular por minuto"
+    fact: gold.fct_traffic_minute
+    type: additive
+    sql: "sum(f.total_vehicles)"
+    grain: [minute]
+    unit: vehicles
+    favorable_direction: neutral
+    owner: data_engineer
+    guardrails: [measurement_quality_pct]
+    certified: true
+
+  - id: heavy_vehicle_ratio
+    version: 1
+    label: "Proporción de vehículos pesados"
+    fact: gold.fct_traffic_minute
+    type: ratio
+    numerator: "sum(f.count_truck + f.count_bus)"
+    denominator: "nullif(sum(f.total_vehicles), 0)"
+    sql: "sum(f.count_truck + f.count_bus)::double precision / nullif(sum(f.total_vehicles), 0)"
+    grain: [minute]
+    unit: ratio
+    favorable_direction: neutral
+    owner: data_engineer
+    notes: "Medida no aditiva: siempre recalculada desde sumas, nunca promedio de ratios."
+    certified: true
+
+  - id: congestion_rate_pct
+    version: 1
+    label: "Tasa de congestión operativa"
+    fact: gold.fct_model_evaluation_minute
+    type: ratio
+    numerator: "count(*) filter (where f.traffic_state = 2)"
+    denominator: "nullif(count(*), 0)"
+    sql: "100.0 * count(*) filter (where f.traffic_state = 2)::double precision / nullif(count(*), 0)"
+    grain: [minute, model_revision]
+    unit: percent
+    favorable_direction: down
+    owner: data_engineer
+    guardrails: [measurement_quality_pct, abstention_rate_pct]
+    certified: true
+
+  - id: measurement_quality_pct
+    version: 1
+    label: "Cobertura de medición cinemática confiable"
+    fact: gold.fct_traffic_minute
+    type: ratio
+    numerator: "count(*) filter (where f.measurement_reliable is true)"
+    denominator: "nullif(count(*), 0)"
+    sql: "100.0 * count(*) filter (where f.measurement_reliable is true)::double precision / nullif(count(*), 0)"
+    grain: [minute]
+    unit: percent
+    favorable_direction: up
+    target: { min: 90.0 }
+    owner: data_engineer
+    certified: true
+
+  # --- Rendimiento, calibración, deriva y HITL del modelo (owner: ml_engineer) ---
+  - id: model_f1_macro_hitl
+    version: 1
+    label: "F1-macro sobre etiquetas validadas"
+    fact: gold.fct_model_evaluation_minute
+    type: python_metric
+    inclusions: "filas con validated_state in (0, 1, 2) proveniente de effective_human_labels verificadas"
+    exclusions: "predicciones sin revisión humana y registros con validated_state = 3 (Accident)"
+    grain: [model_revision]
+    unit: score
+    favorable_direction: up
+    target: { min: 0.88 }
+    owner: ml_engineer
+    okr:
+      objective: "Certificar un clasificador de estados de tránsito confiable en producción"
+      key_result: "Alcanzar F1-macro >= 0,88 sobre holdout humano congelado con IC 95 % coherente"
+    guardrails: [normal_congested_error_pct, model_ece, false_incident_per_100h]
+    certified: true
+
+  - id: normal_congested_error_pct
+    version: 1
+    label: "Error severo Normal <-> Congested"
+    fact: gold.fct_model_evaluation_minute
+    type: ratio
+    numerator: "count(*) filter (where (f.traffic_state = 0 and f.validated_state = 2) or (f.traffic_state = 2 and f.validated_state = 0))"
+    denominator: "nullif(count(*) filter (where f.validated_state in (0, 1, 2)), 0)"
+    sql: "100.0 * count(*) filter (where (f.traffic_state = 0 and f.validated_state = 2) or (f.traffic_state = 2 and f.validated_state = 0))::double precision / nullif(count(*) filter (where f.validated_state in (0, 1, 2)), 0)"
+    grain: [model_revision]
+    unit: percent
+    favorable_direction: down
+    target: { max: 1.0 }
+    owner: ml_engineer
+    certified: true
+
+  - id: model_ece
+    version: 1
+    label: "Error de calibración esperado (ECE)"
+    fact: gold.fct_model_evaluation_minute
+    type: python_metric
+    grain: [model_revision]
+    unit: score
+    favorable_direction: down
+    target: { max: 0.05 }
+    owner: ml_engineer
+    certified: true
+
+  - id: abstention_rate_pct
+    version: 1
+    label: "Tasa de abstención del clasificador"
+    fact: gold.fct_model_evaluation_minute
+    type: ratio
+    numerator: "count(*) filter (where f.decision_abstained is true)"
+    denominator: "nullif(count(*), 0)"
+    sql: "100.0 * count(*) filter (where f.decision_abstained is true)::double precision / nullif(count(*), 0)"
+    grain: [minute, model_revision]
+    unit: percent
+    favorable_direction: down
+    owner: ml_engineer
+    notes: "Indicador adelantado (leading) de pérdida de certeza o deriva operacional."
+    certified: true
+
+  - id: max_feature_psi
+    version: 1
+    label: "Máximo PSI de deriva de covariables (19 features)"
+    fact: gold.fct_traffic_minute
+    type: python_metric
+    grain: [model_revision]
+    unit: index
+    favorable_direction: down
+    target: { warn: 0.10, alert: 0.20 }
+    owner: ml_engineer
+    certified: true
+
+  - id: human_support_progress_pct
+    version: 1
+    label: "Avance de soporte humano hacia fin de memoria proxy (300/300/100)"
+    fact: gold.fct_model_evaluation_minute
+    type: python_metric
+    exclusions: "clips pertenecientes al holdout humano congelado"
+    grain: [model_revision]
+    unit: percent
+    favorable_direction: up
+    target: { value: 100.0 }
+    owner: ml_engineer
+    certified: true
+
+  - id: false_incident_per_100h
+    version: 1
+    label: "Falsos candidatos de incidente por cada 100 horas"
+    fact: gold.fct_model_evaluation_minute
+    type: ratio
+    numerator: "count(*) filter (where f.accident_rule_triggered is true and f.validated_state in (0, 1, 2))"
+    denominator: "nullif(count(*) filter (where f.validated_state in (0, 1, 2))::double precision / 6000.0, 0)"
+    grain: [model_revision]
+    unit: alerts_per_100h
+    favorable_direction: down
+    target: { max: 1.0 }
+    owner: ml_engineer
+    certified: true

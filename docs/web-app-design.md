@@ -2,134 +2,117 @@
 
 Estado: **Especificación aprobada para implementación por fases** (`vaaet-app/` permanece reservado sin código hasta iniciar la fase correspondiente) · Última actualización: 2026-12-04
 
-Este documento especifica el diseño funcional y técnico de la futura aplicación web (`vaaet-app/`), su módulo analítico ROLAP/estadístico y su integración bidireccional con el laboratorio de 4 notebooks (`vaaet-ml/`). Se rige por [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md), [ADR-0022](adr/0022-agpl-public-demo-path.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md), [ADR-0037](adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0038](adr/0038-rolap-analytics-schema-on-single-postgresql.md) y el vocabulario canónico de [GLOSSARY.md](../GLOSSARY.md).
+Este documento especifica el diseño funcional y técnico de la futura aplicación web (`vaaet-app/`), su integración con el almacén analítico Medallón ([analytics-architecture.md](analytics-architecture.md)) y su puente bidireccional con el laboratorio de 5 notebooks (`vaaet-ml/`). Se rige por [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md), [ADR-0022](adr/0022-agpl-public-demo-path.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md), [ADR-0037](adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](adr/0041-direct-postgres-ingestion-and-s3-model-registry.md) y [GLOSSARY.md](../GLOSSARY.md).
 
 ---
 
-## 1. Arquitectura lógica e interacción Laboratorio ↔ Web App
+## 1. Arquitectura lógica: Next.js Frontend + Backend único FastAPI ↔ Laboratorio
 
 ```mermaid
 flowchart LR
     subgraph WEB["vaaet-app (Docker Compose)"]
-        NEXT["Next.js Frontend\n(Monitoreo + Canvas HUD + HITL + ROLAP)"]
-        API["FastAPI Backend (/api/v1 + SSE)\nInstala vaaet-core + vaaet-persistence"]
-        WORKER["VideoSourcePort\nReplay 24/7 + Worker Clips"]
+        NEXT["Next.js Frontend / BFF liviano\n(UI, ECharts, Canvas HUD, HITL, Tableros)"]
+        API["FastAPI Backend Único (/api/v1 + SSE, RFC 9457)\nDominios: auth | streams | hitl | alerts | analytics | ml_ops\nInstala vaaet-core + vaaet-persistence[analytics]"]
+        SRC["VideoSourcePort\n1. Replay 24/7 | 2. Carga clips | 3. RTSP/HLS"]
     end
 
-    subgraph DATA["Persistencia y Artefactos"]
-        PG[("PostgreSQL 14+ (vaaet-db-v3)\nvaaet_raw | vaaet_ml | vaaet_feedback\nvaaet_ops | vaaet_analytics")]
+    subgraph DATA["Datos aislados y Artefactos"]
+        OLTP[("postgres-oltp\n(vaaet-db-v3)")]
+        OLAP[("postgres-olap\nMedallón: bronze -> silver+quarantine -> gold")]
         R2[("Cloudflare R2\nDVC vaaet-registry")]
     end
 
-    subgraph LAB["Laboratorio vaaet-ml (VS Code + Colab GPU)"]
-        NB1["1. Recolección (semilla / vistas)"]
-        NB2["2. Entrenamiento (SEED / HITL)"]
-        NB3["3. Inferencia batch laboratorio"]
-        NB4["4. Evaluación read-only (1..N)"]
+    subgraph LAB["Laboratorio vaaet-ml (5 Notebooks delgados · VS Code / Colab GPU)"]
+        NB1["1. collect_traffic_telemetry"]
+        NB2["2. train_seed_bootstrap (uso único)"]
+        NB3["3. retrain_hitl_classifier (principal)"]
+        NB4["4. analyze_traffic_video"]
+        NB5["5. evaluate_models_and_eda (read-only 1..N)"]
     end
 
     NEXT <-->|"REST /api/v1 + SSE"| API
-    API --> WORKER
-    WORKER -->|"vaaet-core (síncrono)"| API
-    API <-->|"roles de mínimo privilegio"| PG
+    API --> SRC
+    API <-->|"escrituras y HITL"| OLTP
+    OLTP -->|"extractor incremental\nREAD ONLY + watermark"| OLAP
+    API -->|"BEGIN READ ONLY\nallowlist contracts/metrics.yml"| OLAP
     R2 -. "bundle v3 validado\n(manifest-first)" .-> API
 
-    PG -->|"DOUBLE PRECISION -> float64\n(effective_human_labels)"| NB2
-    NB2 -->|"vaaet-registry push\n(tag Git inmutable)"| R2
-    R2 -. "descarga read-only\n(production + históricos)" .-> NB4
-    PG -. "lectura read-only" .-> NB4
+    OLAP -->|"Corte de reentrenamiento\nDOUBLE PRECISION -> float64"| NB3
+    NB3 -->|"vaaet-registry push\n(tag Git inmutable)"| R2
+    R2 -. "descarga read-only\n(production + históricos)" .-> NB5
+    OLAP -. "lectura read-only" .-> NB5
 ```
 
 **Reglas de frontera inviolables**:
-- Next.js consume **únicamente** `/api/v1/...` y `/api/v1/stream/...` (SSE). Nunca accede a PostgreSQL, DVC, R2, Drive ni módulos Python.
-- FastAPI importa únicamente `vaaet` (`vaaet-core`) y `vaaet_persistence`, nunca `vaaet_ml`.
-- El laboratorio y la Web App se desacoplan completamente a través de dos contratos inmutables: **PostgreSQL (`vaaet-db-v3`)** y **bundles v3 firmados en DVC/R2**.
+- **Next.js es sólo Frontend / BFF liviano de UI** (`ADR-0040`): maneja SSR, enrutado, gráficos ECharts/Vega-Lite, `<canvas>` HUD y cookies HTTP-only; nunca contiene lógica de negocio SQL ni accede a PostgreSQL, DVC, R2, Drive ni módulos Python.
+- **Todo el backend vive en un único servicio modular FastAPI**: instala únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`), valida todo bundle v3 *manifest-first* (`RN-06`) y estandariza errores en **RFC 9457**.
 
 ---
 
-## 2. Perfiles de acceso (RBAC) y autenticación
+## 2. Perfiles de acceso granulares (RBAC de 6 roles)
 
-Autenticación liviana propia sobre PostgreSQL (`Argon2` + JWT/sesión firmada, sin proveedores externos):
+Autenticación liviana propia en FastAPI sobre `postgres-oltp` (`Argon2` + JWT/sesión firmada HTTP-only). Matriz detallada en [roles.md](roles.md):
 
-| Perfil web | Capacidades permitidas | Rol PostgreSQL delegado por FastAPI |
+| Perfil web | Responsabilidad principal | Módulos habilitados |
 |---|---|---|
-| `operator` | Ver **Stream de monitoreo**, alternar **Superposición visual (HUD)** en `<canvas>`, consultar centro de alertas y configurar avisos propios | Rol de lectura operacional + escritura acotada de preferencias de alerta |
-| `hitl_reviewer` | Todo lo de `operator` + operar **Bandeja HITL** (**Triage prioritario** y **Muestreo ciego**) registrando **Etiquetas validadas** con pseudónimo `reviewer_id` | `vaaet_reviewer_role` (`append-only` en `human_validations` + comprobante `RN-10`) |
-| `data_ai_engineer` | Acceso al módulo de Estadística, ELT/ROLAP, minería clásica, panel de **Deriva de covariables** y registro de **Corte de reentrenamiento** | Rol de lectura sobre `vaaet_analytics`, `vaaet_ml`, `vaaet_raw` y `effective_human_labels` |
-| `admin` | Gestión de usuarios, carga/activación de bundle v3 validado, refresco manual ELT y apagado seguro | Rol administrativo acotado de aplicación (DDL siempre fuera de la app vía Alembic) |
+| `super_admin` | Gobierno global del sistema | Gestión de cuentas/roles, Gestor de Fuentes de Video, políticas de retención/seguridad, rollback OLAP y apagado seguro de demo |
+| `admin` | Operación diaria de plataforma | Reglas globales de alertas, activación de bundles v3 validados, administración de sesiones y supervisión operativa |
+| `operator` | Monitoreo en vivo del tránsito | **Stream de monitoreo**, control instantáneo de **Superposición visual (HUD)** en `<canvas>` y centro de alertas operativas |
+| `hitl_reviewer` | Supervisión humana del modelo | Todo lo de `operator` + **Bandeja HITL** (**Triage prioritario** y **Muestreo ciego**), emitiendo **Etiquetas validadas** y **Accidente confirmado** |
+| `data_engineer` | Ingeniería de datos, DWH y BI | Salud de pipelines Medallón (frescura, cuarentena, conciliación, rollback), cubos ROLAP y minería descriptiva/diagnóstica del tránsito |
+| `ml_engineer` | Rendimiento y ciclo de vida ML | Métricas de rendimiento/calibración del modelo (ECE, Kappa, F1, matrices), **Deriva de covariables** (PSI/KS), comparación histórica y registro de **Corte de reentrenamiento** |
 
 ---
 
-## 3. Módulo de monitoreo en vivo y `VideoSourcePort`
+## 3. Gestor de Fuentes de Video (`VideoSourcePort`) y `<canvas>` HUD
 
 1. **Desacoplamiento de video y HUD**:
-   - `vaaet-core` mantiene el pipeline síncrono (`RN-03`) y agrega exportación opcional de trazas por cuadro (`FrameOverlay`: `frame_idx`, `timestamp_ms`, bounding boxes, `track_id`, clase vehicular y velocidad estimada) sin quemar píxeles.
-   - El video se sirve en **H.264 limpio** (reproducible nativamente en `<video>` HTML5).
-   - FastAPI emite por **SSE** los eventos de cuadro y los cierres de **Ventana operativa** (cada 60 s con **Estado de circulación** `0..2`, confianza y bandera `accident_rule_triggered`).
-   - Next.js renderiza las cajas y el panel de estado en un `<canvas>` superpuesto: el botón **Mostrar / Ocultar Superposición visual (HUD)** actúa en el navegador con latencia cero y sin recargar el video.
-2. **Dos modos detrás de `VideoSourcePort` (`ADR-0037`)**:
-   - **Canal Replay 24/7 determinista** *(predeterminado en Demo AWS)*: reproduce en bucle clips aprobados/redaccionados sincronizados con sus `FrameOverlay` y estados pre-calculados, garantizando 30 FPS estables y cero bloqueos externos.
-   - **Worker asíncrono bajo demanda**: recibe clips cortos autorizados (máx. 1–2 min en demo según [runbook AWS](operations/aws-temporary-demo-runbook.md)) o segmentos cerrados RTSP/HLS de 60 s en entorno local autorizado, ejecuta `vaaet-core` y persiste telemetría + predicciones con comprobante transaccional (`RN-13`).
+   - `vaaet-core` mantiene su pipeline síncrono (`RN-03`) y agrega exportación opcional de trazas por cuadro (`FrameOverlay`: `frame_idx`, `timestamp_ms`, bounding boxes, `track_id`, clase vehicular y velocidad estimada) sin quemar píxeles.
+   - El video se sirve en **H.264 limpio** para `<video>` HTML5.
+   - FastAPI emite por **SSE** los `FrameOverlay` y cierres de **Ventana operativa** (cada 60 s con **Estado de circulación** `0..2`, confianza y `accident_rule_triggered`). Next.js dibuja la **Superposición visual (HUD)** sobre `<canvas>` con encendido/apagado de latencia cero.
+2. **Interfaz general con 3 conectores intercambiables (`super_admin` / `admin`)**:
+   - **Conector 1 — Replay de Clips Autorizados** *(predeterminado en Demo AWS)*: bucle continuo determinista a 30 FPS con trazas pre-calculadas por `vaaet-core`.
+   - **Conector 2 — Carga manual de Clips (`.mp4` / H.264 acotados)**: procesamiento asíncrono bajo demanda en Worker (máx. 1–2 min en demo según [runbook AWS](operations/aws-temporary-demo-runbook.md)) con salida persistida y comprobante transaccional (`RN-13`).
+   - **Conector 3 — Conexión RTSP / HLS autenticada**: ingesta segmentada en ventanas cerradas de 60 s con reconexión exponencial y rotación automática de `continuity_id` ante cortes > 90 s (`RN-02`) para cámaras autorizadas. Queda prohibido el scraping de YouTube en la nube (`ADR-0037`).
 
 ---
 
 ## 4. Centro de alertas configurables
 
-- **Reglas configurables en `JSONB`**: cada regla define condición (p. ej. **Candidato de incidente**, `Congested` sostenido $\ge K$ minutos, caída de calidad cinemática o **Deriva de covariables** `PSI > 0,20`), severidad y **ventana anti-spam (*cooldown*)** (p. ej. 15 minutos por condición).
-- **Canales de entrega**:
-  1. Notificación en tiempo real en la interfaz web mediante **SSE** + historial persistido.
-  2. **Webhook saliente opcional** (Telegram, Discord, Slack o correo SMTP) con carga útil redactada (sin URLs firmadas, secretos ni imágenes de video).
+- **Reglas configurables en `JSONB`**: cada regla define condición (p. ej. **Candidato de incidente**, `Congested` sostenido $\ge K$ min, frescura `gold` > 60 min o **Deriva de covariables** `PSI > 0,20`), severidad y **ventana anti-spam (*cooldown*)**.
+- **Entrega**: centro de notificaciones en vivo por **SSE** + **Webhook saliente opcional** (Telegram, Discord, Slack o SMTP) con carga útil redactada sin URLs firmadas, secretos ni imágenes de video.
 
 ---
 
-## 5. Ciclo HITL completo (sin sesgo de confirmación)
+## 5. Ciclo HITL sin sesgo y puente hacia los 5 Notebooks
 
-El flujo garantiza que ninguna salida automática se convierta en *ground truth* (`RN-09`) y resuelve la tensión entre alerta operativa y anotación ciega ([protocolo de anotación](ml/human-annotation-protocol.md)):
-
-1. **Ingreso a dos colas**:
-   - **Triage prioritario**: encola automáticamente toda **Ventana operativa** con `accident_rule_triggered = true`, `decision_abstained = true`, `confidence < umbral` configurable (p. ej. `0,70`) o transición abrupta.
-   - **Muestreo ciego (5–10 %)**: encola aleatoriamente ventanas rutinarias de alta confianza para medir falsos negativos silenciosos y nutrir el holdout humano.
-2. **Interfaz de revisión en Next.js (`hitl_reviewer`)**:
-   - Presenta el recorte de video con contexto temporal obligatorio (`t - 2 min` a `t + 2 min`) y la telemetría objetiva del minuto.
-   - Muestra únicamente el motivo neutro (*«Revisión prioritaria»* o *«Muestreo de auditoría»*) y **oculta la clase y probabilidades del MLP hasta que el revisor envía su decisión**.
-   - El revisor selecciona una **Etiqueta validada** (`0: Normal`, `1: Reduced`, `2: Congested` o `3: Accidente confirmado`). Si elige `3`, la interfaz y el backend exigen `notes` no vacía y confirmación explícita de contexto (`incident_context_reviewed = true`, `RN-05`).
-   - Tras persistir *append-only* en `vaaet_feedback.human_validations` junto con `persistence_receipts` (`RN-10`), la UI revela la predicción original del MLP para feedback visual inmediato sin alterar el voto ya guardado.
-3. **Empalme hacia el reentrenamiento (manual y controlado)**:
-   - No existe reentrenamiento automático por cron.
-   - Cuando el panel de fiabilidad detecta **Deriva de covariables** (`PSI > 0,20`, caída en Kappa de Cohen o aumento de abstenciones) o suficiente volumen nuevo de **Etiquetas validadas**, `data_ai_engineer` registra un **Corte de reentrenamiento**.
-   - Desde **VS Code + extensión Google Colab**, ejecuta `train_traffic_state_classifier.ipynb` en modo `HITL_RETRAINING` leyendo exclusivamente `vaaet_feedback.effective_human_labels` con auditoría verificada (`RN-09`, `RN-10`) y preservando `float64` hasta `StandardScaler` y Keras (nunca JSON).
-   - Luego ejecuta `evaluate_models_and_eda.ipynb` (*read-only*, `RN-08`) comparando el candidato contra el modelo `production` vigente y revisiones históricas recuperadas de **Cloudflare R2** sobre el mismo `vaaet-human-holdout-v2` congelado. Sólo si supera todos los gates de [model-card.md](ml/model-card.md), una persona promueve y etiqueta el bundle con `vaaet-registry` (`git tag model/mlp-vX.Y`).
+1. **Feedback humano centralizado en la Web App (`hitl_reviewer`)**:
+   - **Triage prioritario**: encola toda **Ventana operativa** con `accident_rule_triggered = true`, abstención o `confidence < umbral` configurable. Presenta video con contexto `±2 min` y telemetría objetiva bajo el rótulo neutro *«Revisión prioritaria»*, **ocultando la clase y probabilidades del MLP hasta que el revisor envía su Etiqueta validada**.
+   - **Muestreo ciego (5–10 %)**: encola ventanas rutinarias de alta certeza para auditar errores silenciosos y nutrir el **Conjunto reservado (Holdout)**.
+   - Para marcar `3: Accidente confirmado`, la UI y el backend exigen `notes` no vacía y confirmación de contexto temporal (`RN-05`). La escritura es *append-only* en `vaaet_feedback.human_validations` con comprobante transaccional (`RN-10`).
+2. **Disparo controlado del reentrenamiento (`ml_engineer` → Laboratorio)**:
+   - No hay reentrenamiento ni promoción automáticos. Cuando el panel de rendimiento/deriva de la web muestra degradación (`PSI > 0,20`, caída en Kappa/F1 o aumento de abstenciones) o suficiente soporte nuevo, `ml_engineer` registra un **Corte de reentrenamiento** (`cut_id` inmutable con timestamp y motivo).
+   - Al abrir `retrain_hitl_classifier.ipynb` (en **VS Code con extensión `Google.colab`** o en **Colab Web**), el notebook ya recibe el lote con las **Etiquetas validadas** resueltas —nunca interrumpe para pedir feedback humano—, aplica **Memoria proxy decreciente** por clase (`300/300/100`), preserva `float64` sin JSON intermedio (`RN-11`, `RN-13`), muestra un tablero claro de OKRs/KPIs + semáforo de gates y exporta el bundle `candidate`.
+   - Luego, `evaluate_models_and_eda.ipynb` (*read-only*, `RN-08`) audita el candidato frente al modelo `production` y versiones históricas $1..N$ desde **Cloudflare R2** sobre el mismo **Conjunto reservado (Holdout)** con *storytelling* comparativo y chequeo de Paradoja de Simpson. Sólo si aprueba todas las compuertas, una persona promueve el bundle mediante `vaaet-registry promote` hacia el tag inmutable `model/prod-vX.Y.Z` y FastAPI lo consume mediante `VAAET_MODEL_REVISION=model/prod-vX.Y.Z` (con rollback en 1 paso y sin usar `latest`, `ADR-0041`).
 
 ---
 
-## 6. Módulo de Estadística, ELT, ROLAP y Minería de Datos Clásica
+## 6. Módulos analíticos diferenciados (`data_engineer` vs. `ml_engineer`)
 
-Diseñado para perfiles analíticos (`data_ai_engineer`) sobre una única instancia PostgreSQL (`ADR-0038`):
+Respaldados por `postgres-olap`, `contracts/metrics.yml` y `vaaet-persistence[analytics]` ([analytics-architecture.md](analytics-architecture.md)):
 
-### 6.1 Pipeline ELT y esquema estrella (`vaaet_analytics`)
-- **Extract & Load**: las corridas normales ya persisten `vaaet_raw.traffic_data`, `vaaet_ml.telemetry_features`, `vaaet_ml.traffic_predictions` y `vaaet_feedback.human_validations`.
-- **Transform (intra-PostgreSQL)**: refresco controlado de vistas y vistas materializadas dimensionales en `vaaet_analytics`:
-  - `fact_traffic_minute`: métricas cinemáticas `float64`, conteos vehiculares, estado automático, certeza, abstención y **Etiqueta validada** efectiva (si existe).
-  - `dim_time`: fecha, hora local (`America/Argentina/Buenos_Aires`), día de semana, franja operativa y bandera laboral/fin de semana.
-  - `dim_view_segment`: `clip_id`, `continuity_id` y calidad de medición.
-  - `dim_model_bundle`: `model_version`, `model_revision` y etapa de ciclo de vida.
-- **ROLAP nativo**: consultas parametrizadas con `GROUP BY ROLLUP / CUBE` y funciones de ventana para *drill-down*, *roll-up* y *slice & dice* en el tablero web.
-
-### 6.2 Cuatro bloques de estadística y minería clásica (Python `float64`)
-1. **Patrones temporales y anomalías (STL + IQR)**: descomposición estacional por hora y día de semana con bandas intercuartílicas para detectar congestiones atípicas y degradación de velocidad.
-2. **Descubrimiento de regímenes viales (`K-Means` / `GMM` + PCA 2D)**: agrupamiento no supervisado sobre features continuas para contrastar regímenes empíricos del puente contra las 3 clases del MLP.
-3. **Dinámica de estados (Cadenas de Markov empíricas)**: matriz de transición `Normal ⇄ Reduced ⇄ Congested` y distribución empírica de duración de episodios de congestión.
-4. **Fiabilidad y deriva del modelo**: **PSI** y test **Kolmogorov–Smirnov (KS)** por feature, **ECE** (*Expected Calibration Error*), tasa de abstención y **Kappa de Cohen + F1 por clase** frente a **Etiquetas validadas**.
+- **Vista `data_engineer`**: tablero de salud de pipelines (versión `gold` publicada, frescura real, conteos en **Cuarentena de datos**, conciliación y rollback), cubos ROLAP interactivos (`ROLLUP`/`CUBE` desde *allowlist* certificada) y minería descriptiva/diagnóstica (EDA progresivo, STL+MAD, `Isolation Forest`, Clustering+ARI+PCA y Cadenas de Markov con separación explícita observado vs. estimado).
+- **Vista `ml_engineer`**: métricas certificadas del modelo (`model_f1_macro_hitl`, `normal_congested_error_pct`, `model_ece`, `abstention_rate_pct`, `false_incident_per_100h`), monitor de **Deriva de covariables** (PSI/KS por feature), análisis estratificado contra Paradoja de Simpson, progreso de **Memoria proxy decreciente** y registro de **Corte de reentrenamiento**.
 
 ---
 
-## 7. Contrato HTTP preliminar (`/api/v1`)
+## 7. Contrato HTTP preliminar (`/api/v1`, errores RFC 9457)
 
-| Grupo | Endpoints base | Propósito |
+| Dominio FastAPI | Endpoints base | Roles mínimos |
 |---|---|---|
-| **Auth** | `POST /api/v1/auth/login`, `GET /api/v1/auth/me` | Sesión y perfil RBAC |
-| **Monitoreo** | `GET /api/v1/streams`, `POST /api/v1/streams/{id}/control`, `GET /api/v1/streams/{id}/events` (SSE), `POST /api/v1/jobs/analyze-clip` | Control del canal Replay, stream de HUD/estados SSE y worker de clips cortos |
-| **Alertas** | `GET/PUT /api/v1/alerts/rules`, `GET /api/v1/alerts/history` | Configuración `JSONB` con *cooldown* e historial |
-| **HITL** | `GET /api/v1/hitl/queue?mode=priority|blind`, `POST /api/v1/hitl/validations` | Bandeja ciega hasta envío y escritura *append-only* con comprobante |
-| **Analítica** | `GET /api/v1/analytics/rolap`, `GET /api/v1/analytics/mining/{stl|clusters|markov|drift}`, `POST /api/v1/analytics/retraining-cuts` | Cubos ROLAP, 4 bloques estadísticos y registro de **Corte de reentrenamiento** |
-| **Gobernanza** | `GET /api/v1/health`, `GET /api/v1/meta/compliance` | Salud de BD/bundle vigente, tag público, licencia `AGPL-3.0-only` y atribución Ultralytics |
+| `auth` | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `CRUD /api/v1/users` | Público / `super_admin` |
+| `streams` | `GET/POST/PATCH /api/v1/sources`, `POST /api/v1/sources/{id}/control`, `GET /api/v1/sources/{id}/events` (SSE), `POST /api/v1/jobs/analyze-clip` | `operator` (lectura) / `super_admin`, `admin` (gestión) |
+| `alerts` | `GET/PUT /api/v1/alerts/rules`, `GET /api/v1/alerts/history` | `operator` / `admin` |
+| `hitl` | `GET /api/v1/hitl/queue?mode=priority|blind`, `POST /api/v1/hitl/validations` | `hitl_reviewer` |
+| `analytics` | `GET /api/v1/analytics/health`, `POST /api/v1/analytics/query` (*allowlist* `metrics.yml`), `GET /api/v1/analytics/mining/{eda|stl|outliers|clusters|markov}`, `POST /api/v1/analytics/runs`, `POST /api/v1/analytics/rollback` | `data_engineer` / `super_admin` |
+| `ml_ops` | `GET /api/v1/ml/performance`, `GET /api/v1/ml/drift`, `GET/POST /api/v1/ml/retraining-cuts`, `GET /api/v1/meta/compliance` | `ml_engineer` / público (`compliance`) |

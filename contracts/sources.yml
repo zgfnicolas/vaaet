@@ -1,0 +1,63 @@
+# Contrato de fuentes OLTP -> Capa Bronce (postgres-olap) — VAAET
+# Regla: extracción incremental READ ONLY REPEATABLE READ con watermark atómico (ADR-0039).
+
+version: 1
+extraction_policy:
+  isolation_level: "REPEATABLE READ, READ ONLY"
+  statement_timeout: "60s"
+  overlap_minutes: 10
+  safety_lag_minutes: 2
+  page_size: 5000
+  schedule_cron: "*/30 * * * *"
+  concurrency_guard: "pg_advisory_lock"
+
+sources:
+  - id: oltp.traffic_data
+    schema: vaaet_raw
+    table: traffic_data
+    owner: data_engineer
+    natural_key: [clip_id, record_time]
+    watermark_columns: [record_time, id]
+    target_bronze: bronze.traffic_data_raw
+    deletes_policy: "append_only_no_physical_deletes"
+    freshness:
+      warn_after_minutes: 45
+      error_after_minutes: 60
+    numeric_contract: "DOUBLE PRECISION (float64); numeric_representation explícito (RN-13)"
+
+  - id: oltp.telemetry_features
+    schema: vaaet_ml
+    table: telemetry_features
+    owner: data_engineer
+    natural_key: [pipeline_run_id, clip_id, record_time, feature_schema_version]
+    watermark_columns: [record_time, id]
+    target_bronze: bronze.telemetry_features_raw
+    deletes_policy: "append_only_immutable_snapshot"
+    freshness:
+      warn_after_minutes: 45
+      error_after_minutes: 60
+
+  - id: oltp.traffic_predictions
+    schema: vaaet_ml
+    table: traffic_predictions
+    owner: ml_engineer
+    natural_key: [telemetry_feature_id, model_revision]
+    watermark_columns: [id]
+    target_bronze: bronze.traffic_predictions_raw
+    deletes_policy: "append_only_per_model_revision"
+    freshness:
+      warn_after_minutes: 45
+      error_after_minutes: 60
+
+  - id: oltp.human_validations
+    schema: vaaet_feedback
+    table: human_validations
+    owner: ml_engineer
+    natural_key: [id]
+    watermark_columns: [reviewed_at, id]
+    target_bronze: bronze.human_validations_raw
+    deletes_policy: "append_only_supersedes_chain"
+    audit_gate: "Requiere comprobante verificado en vaaet_ops.persistence_receipts (RN-10)"
+    freshness:
+      warn_after_minutes: 60
+      error_after_minutes: 120

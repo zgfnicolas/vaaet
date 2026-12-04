@@ -2,7 +2,7 @@
 
 Estado: **Normativo y vigente** · Última actualización: 2026-12-04
 
-Este documento describe la arquitectura implementada y la frontera objetivo aprobada del monorepo VAAET usando la estructura reducida de **arc42** y diagramas **C4 (niveles 1 y 2)**. Las decisiones individuales viven en [`adr/README.md`](adr/README.md), el stack y entornos en [`stack.md`](stack.md), el diseño funcional web en [`web-app-design.md`](web-app-design.md) y el vocabulario canónico en [`GLOSSARY.md`](../GLOSSARY.md).
+Este documento describe la arquitectura implementada y la frontera objetivo aprobada del monorepo VAAET usando la estructura reducida de **arc42** y diagramas **C4 (niveles 1 y 2)**. Las decisiones individuales viven en [`adr/README.md`](adr/README.md), el stack y entornos en [`stack.md`](stack.md), el diseño web en [`web-app-design.md`](web-app-design.md), la plataforma analítica Medallón en [`analytics-architecture.md`](analytics-architecture.md) y el vocabulario canónico en [`GLOSSARY.md`](../GLOSSARY.md).
 
 ---
 
@@ -10,14 +10,14 @@ Este documento describe la arquitectura implementada y la frontera objetivo apro
 
 En orden de prioridad (ver [RNF en el PRD](prd.md)):
 
-1. **Integridad y conservadurismo operacional**: los datos numéricos preservan `float64`, la validación *manifest-first* precede toda deserialización de modelos y `Accident` nunca se publica automáticamente (`RN-05`, `RN-06`).
+1. **Integridad, aislamiento y conservadurismo operacional**: los datos numéricos preservan `float64`, la validación *manifest-first* precede toda deserialización de modelos, `Accident` nunca se publica automáticamente (`RN-05`, `RN-06`) y las cargas analíticas corren aisladas del OLTP primario con publicación atómica (`ADR-0039`).
 2. **Portabilidad y desacoplamiento**: `vaaet-core` es independiente de PostgreSQL, DVC, Drive, R2 y notebooks; `vaaet-persistence` depende sólo del core base (`ADR-0021`, `ADR-0028`).
-3. **Seguridad y mínimo privilegio**: secretos fuera de Git y celdas, perfiles SQL separados por workflow y credenciales administrativas fuera de Colab y de la futura API (`RN-12`).
-4. **Trazabilidad reproducible**: linaje completo entre raw, 19 features, predicciones, comprobantes transaccionales, revisiones HITL *append-only* y revisiones de bundle (`model_revision`).
+3. **Seguridad y mínimo privilegio**: secretos fuera de Git y celdas, 6 roles RBAC granulares en aplicación (`ADR-0040`), perfiles SQL separados por workflow y credenciales administrativas fuera de Colab y FastAPI (`RN-12`).
+4. **Trazabilidad reproducible**: linaje completo entre raw, 19 features, predicciones, comprobantes transaccionales, revisiones HITL *append-only*, *run ledger* Medallón y revisiones de bundle (`model_revision`).
 
 ## 2. Restricciones
 
-- **Runtime**: Python 3.10–3.13; ejecución del laboratorio en Google Colab (web o vía extensión oficial `Google.colab` en VS Code) con GPU gestionada y no garantizada.
+- **Runtime**: Python 3.10–3.13; ejecución del laboratorio por igual en Google Colab Web o en VS Code mediante la extensión oficial `Google.colab` con GPU gestionada y no garantizada.
 - **Pipeline de visión**: procesamiento finito *Pipe-and-Filter* síncrono y ordenado sin colas ni concurrencia implícita (`RN-03`).
 - **Frontera `vaaet-app/`**: reservada sin código ejecutable hasta iniciar la fase correspondiente del [roadmap](roadmap.md); el serving con Ultralytics YOLO exige cumplir la vía pública `AGPL-3.0-only` o licencia Enterprise (`RN-14`, `ADR-0022`).
 - **Activos privados y fuentes externas**: videos SISE, calibraciones locales, credenciales y binarios `.pt`/`.keras`/`.joblib` no se versionan en Git ni se exponen en demos públicas; queda descartado el scraping de YouTube en la nube (`ADR-0037`).
@@ -26,41 +26,47 @@ En orden de prioridad (ver [RNF en el PRD](prd.md)):
 
 ```mermaid
 flowchart LR
-    OP["Operador / Monitoreo"] --> APP["vaaet-app (Planificada:\nNext.js + FastAPI)"]
-    REV["Revisor HITL"] --> APP
-    ENG["Analista / Ing. Datos e IA"] --> APP
-    ENG --> LAB["Laboratorio vaaet-ml\n(4 Notebooks VS Code / Colab)"]
-    ADM["Administrador DB"] --> DB[("PostgreSQL 14+ (vaaet-db-v3)\nOLTP + vaaet_analytics ROLAP")]
+    OP["Operator / Admin / Super Admin"] --> APP["vaaet-app (Planificada:\nNext.js UI + FastAPI Backend Único)"]
+    REV["HITL Reviewer"] --> APP
+    DE["Data Engineer"] --> APP
+    MLE["AI/ML Engineer"] --> APP
+    MLE --> LAB["Laboratorio vaaet-ml\n(5 Notebooks · VS Code / Colab GPU)"]
+    ADM["Administrador DB"] --> OLTP[("postgres-oltp\n(vaaet-db-v3)")]
+    ADM --> OLAP[("postgres-olap\n(Medallón Bronce/Plata/Oro)")]
 
     LAB --> COLAB["Google Colab (Runtime GPU efímero)"]
     LAB --> HUB["Ultralytics Hub (Pesos YOLO en runtime)"]
-    LAB -. "opt-in por perfil" .-> DB
+    LAB -. "lectura OLAP / opt-in OLTP" .-> OLAP
     LAB -. "bundles v3 atómicos" .-> R2["Cloudflare R2 (DVC vaaet-registry)"]
-    APP -. "roles propios" .-> DB
+    APP -. "escrituras y HITL" .-> OLTP
+    APP -. "consultas ROLAP / allowlist" .-> OLAP
+    OLTP -. "extractor incremental\nREAD ONLY + watermark" .-> OLAP
     APP -. "bundle v3 validado" .-> R2
 ```
 
 ## 4. Estrategia de solución
 
-VAAET adopta un **monorepo de tres paquetes Python instalables y una frontera de aplicación planificada**:
+VAAET adopta un **monorepo de tres paquetes Python instalables, contratos declarativos en `contracts/` y una frontera de aplicación planificada**:
 
 - **Core portable (`vaaet-core` → `vaaet`)**: percepción, cinemática, telemetría por minuto, 19 `FEATURE_COLS`, política de estados, carga segura del bundle v3 y futura exportación síncrona de trazas por cuadro (`FrameOverlay`).
-- **Persistencia compartida (`vaaet-persistence` → `vaaet_persistence`)**: contratos de configuración, conexiones TLS, SQL cualificado, auditoría, comprobantes, migraciones Alembic y futuro esquema analítico `vaaet_analytics` (`ADR-0038`).
-- **Laboratorio MLOps (`vaaet-ml` → `vaaet_ml`)**: cuatro notebooks orquestadores (recolección, entrenamiento `SEED_BOOTSTRAP`/`HITL_RETRAINING`, inferencia y evaluación *read-only* $1..N$), datasets, catálogo HITL, módulos estadísticos clásicos y adaptadores Colab/DVC-R2.
-- **Frontera de aplicación (`vaaet-app/`, planificada según `ADR-0037`)**: backend FastAPI (`/api/v1` + SSE) que instala únicamente `vaaet-core` y `vaaet-persistence` (nunca `vaaet-ml`), más frontend Next.js con `<canvas>` HUD, Bandeja HITL sin sesgo y tablero ROLAP/estadístico.
+- **Persistencia, Medallón y minería compartida (`vaaet-persistence` → `vaaet_persistence` + `[analytics]`)**: contratos de configuración, conexiones TLS, SQL cualificado, auditoría, comprobantes, migraciones Alembic para `postgres-oltp` y `postgres-olap`, runner Medallón con publicación atómica y módulos compartidos de minería estadística clásica (`ADR-0028`, `ADR-0039`).
+- **Laboratorio MLOps (`vaaet-ml` → `vaaet_ml`)**: evolución hacia **5 notebooks pedagógicos delgados** (< 15–20 celdas: recolección, *bootstrap* semilla de única vez sobre PostgreSQL directo, reentrenamiento HITL recurrente, inferencia batch y evaluación *read-only* $1..N$), datasets, catálogo HITL, CLI `vaaet-registry` exclusivamente S3-compatible (Cloudflare R2 / AWS S3 / MinIO, sin Google Drive) y adaptadores Colab Web ↔ VS Code (`ADR-0040`, `ADR-0041`).
+- **Contratos declarativos (`contracts/`)**: `metrics.yml` (catálogo único de KPIs, OKRs, *guardrails* y SLOs) y `sources.yml` (contrato de extracción OLTP → Bronce).
+- **Frontera de aplicación (`vaaet-app/`, planificada según `ADR-0037` y `ADR-0040`)**: backend único modular en FastAPI (`/api/v1` + SSE, RFC 9457, RBAC de 6 roles) que instala únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`), más frontend Next.js con `<canvas>` HUD, Bandeja HITL sin sesgo y tableros diferenciados para `data_engineer` y `ml_engineer`.
 
 ## 5. Contenedores (C4 nivel 2)
 
 ```mermaid
 flowchart TB
-    NB["4 Notebooks (VS Code + Colab)"] --> ML["vaaet-ml (laboratorio Python)"]
+    NB["5 Notebooks (VS Code / Colab)"] --> ML["vaaet-ml (laboratorio Python)"]
     ML --> CORE["vaaet-core (percepción, 19 features, bundle v3)"]
-    ML --> PERS["vaaet-persistence (SQLAlchemy + Alembic)"]
+    ML --> PERS["vaaet-persistence[analytics]\n(SQLAlchemy + Alembic + Medallón + Minería)"]
     PERS --> CORE
-    PERS --> PG[("PostgreSQL 14+\nOLTP + vaaet_analytics")]
+    PERS --> OLTP[("postgres-oltp\nvaaet_raw | vaaet_ml\nvaaet_feedback | vaaet_ops")]
+    PERS --> OLAP[("postgres-olap\nbronze | silver+quarantine\ngold (swap atómico) | ops")]
     ML -. "DVC CLI" .-> R2[("Cloudflare R2\nvaaet-registry")]
 
-    NEXT["Next.js Web (Planificado)"] -. "/api/v1 + SSE" .-> API["FastAPI + VideoSourcePort (Planificado)"]
+    NEXT["Next.js Frontend/BFF (Planificado)"] -. "/api/v1 + SSE" .-> API["FastAPI Backend Único (Planificado)"]
     API -. "futuro" .-> CORE
     API -. "futuro" .-> PERS
 ```
@@ -68,11 +74,12 @@ flowchart TB
 | Contenedor / Paquete | Ruta | Tecnología | Responsabilidad y límites |
 |---|---|---|---|
 | `vaaet-core` (`vaaet`) | `vaaet-core/src/vaaet/` | Python, OpenCV, Ultralytics, TF/Keras, scikit-learn | Visión, telemetría, 19 features, política temporal e inferencia *manifest-first*. No importa `vaaet_ml`, DB, DVC, R2 ni Drive. |
-| `vaaet-persistence` (`vaaet_persistence`) | `vaaet-persistence/src/vaaet_persistence/` | SQLAlchemy, psycopg2, Alembic | Perfiles de mínimo privilegio, operaciones idempotentes, comprobantes y única autoridad DDL (incluyendo futuro `vaaet_analytics`). |
-| `vaaet-ml` (`vaaet_ml`) | `vaaet-ml/src/vaaet_ml/` | Python, pandas, SciPy, Statsmodels, DVC | Datasets, snapshots, input locks, holdouts, entrenamiento, evaluación *read-only* y adaptadores Colab/R2. |
-| Notebooks | `vaaet-ml/notebooks/` | Jupyter / VS Code + Colab | Orquestación lineal de exactamente 4 workflows (recolección, entrenamiento, inferencia, evaluación). |
-| `vaaet-app` | `vaaet-app/` | Reservado (target: FastAPI + Next.js) | Sin código ni dependencias aún; diseño normativo en [web-app-design.md](web-app-design.md) y `ADR-0037`. |
-| Base de datos | Esquemas `vaaet_*` | PostgreSQL 14+ (instancia única) | Raw, features, predicciones, validaciones HITL *append-only*, linaje operacional y futuro esquema ROLAP `vaaet_analytics` (`ADR-0038`). |
+| `vaaet-persistence` (`vaaet_persistence`) | `vaaet-persistence/src/vaaet_persistence/` | SQLAlchemy, psycopg2/psycopg, Alembic, SciPy, Statsmodels (`[analytics]`) | Perfiles de mínimo privilegio, comprobantes, única autoridad DDL (`postgres-oltp` y `postgres-olap`), runner Medallón con publicación atómica y minería estadística compartida. |
+| `vaaet-ml` (`vaaet_ml`) | `vaaet-ml/src/vaaet_ml/` | Python, pandas, DVC | Datasets, snapshots, input locks, holdouts, entrenamiento, evaluación *read-only* $1..N$ y adaptadores Colab Web ↔ VS Code / R2. |
+| Notebooks | `vaaet-ml/notebooks/` | Jupyter / VS Code + Colab | Orquestación lineal delgada (< 15–20 celdas): 4 notebooks vigentes, evolucionando a 5 en Fase 0 (`ADR-0040`). |
+| Contratos | `contracts/` | YAML | `metrics.yml` y `sources.yml` como fuente única para FastAPI, dashboards y notebooks (`ADR-0039`). |
+| `vaaet-app` | `vaaet-app/` | Reservado (target: FastAPI + Next.js) | Sin código ni dependencias aún; diseño normativo en [web-app-design.md](web-app-design.md), `ADR-0037` y `ADR-0040`. |
+| Bases de datos | `postgres-oltp` / `postgres-olap` | PostgreSQL 14+ (2 contenedores en Compose) | OLTP transaccional aislado del almacén analítico Medallón (`ADR-0039`). |
 
 ### Pipeline interno de visión y vistas calibradas
 
@@ -84,15 +91,15 @@ Un `VideoViewPlan` opcional permite declarar tramos offline de cámara o zoom me
 
 - **Carga segura de bundles (`manifest-first`)**: `TrafficStateEngine` y `load_traffic_bundle()` validan `model-manifest.json`, `input_policy` y checksums SHA-256 antes de deserializar binarios (`RN-06`).
 - **Continuidad e identidad inmutable**: `continuity_id` separa tramos físicos continuos y `model_revision` (SHA-256) identifica el bundle exacto (`ADR-0026`, `ADR-0027`).
-- **Persistencia verificable y analítica sin duplicar motores**: perfiles PostgreSQL separados con TLS `verify-full` recomendado, `pipeline_runs` redactado, comprobantes `persistence_receipts` en la misma transacción (`RN-12`, `RN-13`) y esquema analítico ROLAP `vaaet_analytics` intra-PostgreSQL (`ADR-0038`).
-- **Entrenamiento e HITL sin sesgo**: `SEED_BOOTSTRAP` y `HITL_RETRAINING` convergen registrando un *training input lock*; el pasaje OLTP → MLP conserva `float64` sin JSON intermedio (`typed-csv-v1` / Parquet); la futura bandeja web aplica **Triage prioritario** ciego hasta envío más **Muestreo ciego** (`RN-09`..`RN-11`).
-- **Calidad automatizada**: GitHub Actions valida Python 3.10–3.13 en los tres paquetes, `pip check`, Ruff, Pyright estricto, pytest (incluyendo integración PostgreSQL 17), compilación de los 4 notebooks, enlaces Markdown y ausencia de binarios ML en Git.
+- **Persistencia verificable y Medallón atómico**: perfiles PostgreSQL separados con TLS `verify-full`, comprobantes `persistence_receipts` en la misma transacción (`RN-12`, `RN-13`), aislamiento `postgres-oltp` / `postgres-olap`, cuarentena con causa, calidad bloqueante y swap atómico multi-tabla (`ADR-0039`).
+- **Entrenamiento e HITL sin sesgo**: *Bootstrap* semilla de única vez (`SEED_BOOTSTRAP`) separado del reentrenamiento recurrente (`HITL_RETRAINING`) —ambos conectados directamente a PostgreSQL sin conversión de backups ni CSVs manuales (`ADR-0041`)—, **Memoria proxy decreciente** por clase (`300/300/100`), pasaje `float64` sin JSON intermedio (`RN-11`, `RN-13`), **Instantánea inmutable de entrenamiento** en Parquet en R2/S3 para versiones certificadas y Bandeja HITL web con **Triage prioritario** ciego hasta envío + **Muestreo ciego** (`RN-09`, `RN-10`).
+- **Calidad automatizada**: GitHub Actions valida Python 3.10–3.13 en los tres paquetes, `pip check`, Ruff, Pyright estricto, pytest (incluyendo integración PostgreSQL 17), compilación de notebooks, enlaces Markdown y ausencia de binarios ML en Git.
 
 ## 7. Riesgos y deuda técnica
 
 - **Evidencia operacional pendiente**: los ~2.068 registros históricos son sólo para *bootstrap* piloto; falta holdout humano y *ground truth* de velocidad/detección para acreditar calidad productiva (ver [sesgos y limitaciones](ml/bias-and-limitations.md)).
 - **Dependencia de GPU efímera**: Colab Free/Pro no garantiza acelerador ni duración de sesión; clips extensos requieren particionado manual.
 - **Calibración manual offline**: los cambios de cámara/zoom no se detectan automáticamente y exigen `VideoViewPlan` local medido por el operador.
-- **Implementación de `vaaet-app/` y `vaaet_analytics`**: diseño aprobado en `ADR-0037` y `ADR-0038`, pendiente de ejecución por fases según el [roadmap](roadmap.md) y cumplimiento previo del [checklist AGPL](governance/agpl-demo-release-checklist.md).
+- **Implementación de `postgres-olap` y `vaaet-app/`**: diseño aprobado en `ADR-0037`, `ADR-0039` y `ADR-0040`, pendiente de ejecución por fases según el [roadmap](roadmap.md) y cumplimiento previo del [checklist AGPL](governance/agpl-demo-release-checklist.md).
 
-Decisiones históricas y vigentes: [índice de ADRs](adr/README.md) · Stack y entornos: [stack.md](stack.md) · Diseño web: [web-app-design.md](web-app-design.md) · Diagramas complementarios: [índice de diagramas](diagrams/index.md).
+Decisiones: [índice de ADRs](adr/README.md) · Stack: [stack.md](stack.md) · Diseño web: [web-app-design.md](web-app-design.md) · Analítica Medallón: [analytics-architecture.md](analytics-architecture.md) · Diagramas: [índice de diagramas](diagrams/index.md).

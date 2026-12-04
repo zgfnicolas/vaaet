@@ -4,9 +4,10 @@ Los ADR aceptados son inmutables y nunca se renumeran. Para registrar una nueva
 decisión, copiá [`0000-template.md`](0000-template.md) usando el siguiente número
 consecutivo de 4 dígitos.
 
-Los ADR `0021` a `0038` prevalecen sobre la topología actual del monorepo,
-licenciamiento AGPL/Enterprise, DVC, PostgreSQL compartido, continuidad temporal,
-integridad HITL, frontera `vaaet-app` y analítica ROLAP.
+Los ADR `0021` a `0041` prevalecen sobre la topología actual del monorepo,
+licenciamiento AGPL/Enterprise, Registro de Modelos S3/R2, PostgreSQL compartido,
+continuidad temporal, integridad HITL, frontera `vaaet-app`, almacén OLAP Medallón
+y laboratorio de 5 notebooks.
 
 | ID | Título | Fecha | Estado |
 |---|---|---|---|
@@ -32,7 +33,7 @@ integridad HITL, frontera `vaaet-app` y analítica ROLAP.
 | [0020](0020-single-git-monorepo-and-application-boundary.md) | Monorepo Git único y límite de aplicación | 2026-08-25 | Aceptada (actualizada por ADR-0021) |
 | [0021](0021-portable-core-and-ml-laboratory-boundary.md) | Core portable y laboratorio ML separados | 2026-08-27 | Aceptada (actualizada por ADR-0028) |
 | [0022](0022-agpl-public-demo-path.md) | Vía AGPL-3.0 para demo web pública | 2026-08-27 | Aceptada |
-| [0023](0023-provider-neutral-dvc-registry.md) | Registro DVC portable por configuración local | 2026-08-30 | Aceptada (actualizada por ADR-0027) |
+| [0023](0023-provider-neutral-dvc-registry.md) | Registro DVC portable por configuración local | 2026-08-30 | Aceptada (actualizada por ADR-0027 y ADR-0041) |
 | [0024](0024-provider-neutral-postgresql-and-schema-as-code.md) | PostgreSQL portable y migraciones como código | 2026-08-30 | Aceptada (actualizada por ADR-0028/0029) |
 | [0025](0025-calibrated-multi-view-video-segments.md) | Segmentos multi-vista con calibración explícita | 2026-08-30 | Aceptada (actualizada por ADR-0026) |
 | [0026](0026-temporal-continuity-and-immutable-model-revisions.md) | Continuidad temporal y revisiones inmutables del modelo | 2026-09-05 | Aceptada (actualizada por ADR-0027) |
@@ -47,4 +48,7 @@ integridad HITL, frontera `vaaet-app` y analítica ROLAP.
 | [0035](0035-review-recovery-and-lossless-packages.md) | Recuperación vinculada a la sesión y paquetes sin pérdida | 2026-09-26 | Aceptada |
 | [0036](0036-coherent-hitl-sessions-and-typed-integers.md) | Sesiones HITL coherentes y enteros tipados preservados | 2026-09-26 | Aceptada |
 | [0037](0037-web-app-boundary-video-source-port-and-canvas-hud.md) | Frontera `vaaet-app`, `VideoSourcePort` sin scraping de YouTube y HUD desacoplado en `<canvas>` | 2026-12-04 | Aceptada |
-| [0038](0038-rolap-analytics-schema-on-single-postgresql.md) | Esquema analítico ROLAP (`vaaet_analytics`) sobre instancia única PostgreSQL | 2026-12-04 | Aceptada |
+| [0038](0038-rolap-analytics-schema-on-single-postgresql.md) | Esquema analítico ROLAP (`vaaet_analytics`) sobre instancia única PostgreSQL | 2026-12-04 | Reemplazada por ADR-0039 |
+| [0039](0039-isolated-postgres-olap-medallion-atomic-publication.md) | Almacén OLAP aislado (`postgres-olap`), Capa Medallón, publicación atómica y catálogo `contracts/metrics.yml` | 2026-12-04 | Aceptada |
+| [0040](0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) | Backend único modular en FastAPI, RBAC de 6 roles y laboratorio de 5 notebooks pedagógicos | 2026-12-04 | Aceptada |
+| [0041](0041-direct-postgres-ingestion-and-s3-model-registry.md) | Estandarización de ingesta directa desde PostgreSQL y Registro de Modelos profesional sobre almacenamiento S3-compatible | 2026-12-04 | Aceptada |

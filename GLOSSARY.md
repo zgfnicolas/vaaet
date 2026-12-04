@@ -55,3 +55,37 @@ _Evitar_: Reentrenamiento continuo automático, corrida nocturna ciega
 **Promoción de modelo**:
 Decisión humana formal que habilita un candidato auditado para operar como referencia productiva tras superar todas las compuertas de calidad, seguridad y calibración sobre el conjunto reservado.
 _Evitar_: Auto-despliegue, actualización silenciosa de pesos
+
+**Conjunto reservado (Holdout)**:
+Subconjunto inmutable y versionado de clips reales completos con **Etiquetas validadas**, excluido estrictamente del entrenamiento para comparar modelos en igualdad de condiciones.
+_Evitar_: Test suelto, partición reciclada, validación mezclada
+
+**Memoria proxy decreciente**:
+Mecanismo de transición supervisada que reduce progresivamente por clase el peso de las etiquetas automáticas iniciales a medida que se incorporan **Etiquetas validadas** en entrenamiento.
+_Evitar_: Mezcla fija de reglas, pseudo-etiquetado permanente
+
+**Registro de modelos**:
+Catálogo inmutable y versionado que gobierna el ciclo de vida, verificación, auditoría y **Promoción de modelo** entre etapas piloto, candidato y producción sobre almacenamiento de objetos estándar.
+_Evitar_: Carpeta de Drive con pesos, archivo `latest`, respaldo manual de modelos
+
+**Instantánea inmutable de entrenamiento**:
+Fotografía congelada y verificable de las observaciones usadas para entrenar una versión certificada, archivada con huella criptográfica para garantizar reproducibilidad exacta sin reconvertir copias operacionales.
+_Evitar_: Backup convertido a CSV, export manual de tablas
+
+## Analítica, Data Warehousing y calidad de datos
+
+**Capa Medallón**:
+Organización progresiva de la calidad analítica en tres niveles: ingesta cruda inmutable (Bronce), datos limpios y conciliados (Plata) y modelo dimensional certificado para consumo (Oro).
+_Evitar_: Tablas sueltas de BI, vistas ad hoc sobre OLTP
+
+**Cuarentena de datos**:
+Registro aislado donde se desvían con causa explícita los registros que violan reglas de validez o integridad, separando errores técnicos de valores extremos reales del tránsito.
+_Evitar_: Borrado silencioso, limpieza destructiva
+
+**Publicación atómica**:
+Mecanismo de intercambio en una única transacción que expone simultáneamente todas las tablas de consumo de una versión validada sólo después de aprobar las compuertas críticas de calidad.
+_Evitar_: Actualización parcial, carga en caliente sobre tableros
+
+**Catálogo de métricas**:
+Fuente única y versionada que define la fórmula, unidad, grano, responsable, meta y dirección favorable de cada indicador consumido por tableros y reportes.
+_Evitar_: Fórmulas repetidas en frontend, KPIs sin dueño

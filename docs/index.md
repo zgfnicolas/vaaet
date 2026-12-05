@@ -20,7 +20,7 @@ Leé las [instrucciones en `AGENTS.md`](../AGENTS.md) y los archivos locales del
 - [Glosario canónico del dominio (`GLOSSARY.md`)](../GLOSSARY.md)
 - [PRD — Requisitos del producto](prd.md)
 - [Roles y permisos](roles.md)
-- [Reglas de negocio (`RN-01`..`RN-14`)](business-rules.md)
+- [Reglas de negocio (`RN-01`..`RN-15`)](business-rules.md)
 
 ### Técnico y arquitectura
 - [Arquitectura de software — SAD (arc42 + C4)](sad.md)
@@ -31,7 +31,7 @@ Leé las [instrucciones en `AGENTS.md`](../AGENTS.md) y los archivos locales del
 - [Catálogo de métricas y SLOs (`contracts/metrics.yml`)](../contracts/metrics.yml) · [Contrato de fuentes (`contracts/sources.yml`)](../contracts/sources.yml)
 - [Modelo de datos PostgreSQL (`vaaet-db-v3`)](data-model.md)
 - [Linaje de datos](data-lineage.md)
-- [Índice de ADRs (`0001`–`0041`)](adr/README.md)
+- [Índice de ADRs (`0001`–`0043`)](adr/README.md)
 - [Índice de diagramas](diagrams/index.md)
 
 ### Machine Learning y MLOps

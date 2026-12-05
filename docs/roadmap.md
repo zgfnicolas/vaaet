@@ -24,7 +24,7 @@ Este roadmap organiza la evolución del proyecto en fases secuenciales con crite
 
 ## Fase 1 — Extensión síncrona `FrameOverlay` (`vaaet-core`) y Data Warehouse Medallón (`vaaet-persistence[analytics]`)
 
-**Objetivo**: construir los cimientos de visión limpia, almacén analítico aislado (`postgres-olap`) y minería estadística compartida sin romper `RN-01`..`RN-14` (`ADR-0037`, `ADR-0039`).
+**Objetivo**: construir los cimientos de visión limpia, almacén analítico aislado (`postgres-olap`) y minería estadística compartida sin romper `RN-01`..`RN-15` (`ADR-0037`, `ADR-0039`).
 
 - Extender `vaaet-core` de forma estrictamente síncrona (`RN-03`) para emitir trazas opcionales por cuadro (`FrameOverlay`) sin quemar píxeles.
 - Implementar en `vaaet-persistence[analytics]` las migraciones Alembic de `postgres-olap` (`bronze`, `silver`, `quarantine.telemetry_rejections`, esquema estrella `gold` con `fct_traffic_minute`, `fct_model_evaluation_minute`, `dim_time`, `dim_camera_view` SCD2, `dim_model_bundle` SCD2 y plano de control `ops.*`).
@@ -66,10 +66,10 @@ Este roadmap organiza la evolución del proyecto en fases secuenciales con crite
 **Objetivo**: desplegar una demostración reproducible y acotada para la cátedra LSI sin costos sorpresivos ni riesgos legales.
 
 - Completar íntegramente el [checklist de demo pública AGPL-3.0](governance/agpl-demo-release-checklist.md) sin filas `Pendiente` y cero material privado SISE.
-- Aprovisionar en AWS la instancia dimensionada con créditos Free Tier siguiendo [aws-temporary-demo-runbook.md](operations/aws-temporary-demo-runbook.md) (mismo `docker-compose.yml`, alertas de facturación y apagado fuera de horario).
+- Aprovisionar en AWS, sobre una cuenta nueva en plan Free (sin cargos), el stack CloudFormation de `infra/aws/` siguiendo [aws-temporary-demo-runbook.md](operations/aws-temporary-demo-runbook.md) (mismo `docker-compose.yml`, encendido manual por presentación; `ADR-0043`, `SPEC-13`).
 - Ejecutar el cierre y destrucción de recursos al finalizar la ventana registrando evidencia de limpieza.
 
-**Criterio de salida**: demostración ejecutada con éxito, recursos AWS eliminados y facturación verificada sin cargos remanentes.
+**Criterio de salida**: demostración ejecutada con éxito, recursos AWS eliminados y verificados por barrido de tags, y cuenta AWS cerrada.
 
 ---
 

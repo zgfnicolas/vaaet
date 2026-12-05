@@ -1,6 +1,6 @@
 # Reglas de negocio — VAAET
 
-Estado: **Normativo y vigente** · Última actualización: 2026-12-03
+Estado: **Normativo y vigente** · Última actualización: 2026-12-05
 
 Cada regla lleva un identificador único (`RN-xx`), su origen normativo y el
 módulo donde se aplica. Las reglas prevalecen sobre resúmenes y notebooks.
@@ -106,3 +106,13 @@ Las columnas continuas se almacenan como `DOUBLE PRECISION` con procedencia `num
 Cualquier ejecución o futuro serving que incorpore `vaaet-core[vision]` con Ultralytics YOLO sólo puede publicarse como demo pública bajo `AGPL-3.0-only` con activos aprobados y el [checklist de publicación](governance/agpl-demo-release-checklist.md) completo, o bajo una licencia comercial Ultralytics Enterprise verificada fuera de Git.
 - **Origen**: [ADR-0022](adr/0022-agpl-public-demo-path.md), [registro de licencias de terceros](governance/third-party-licenses.md)
 - **Se aplica en**: Gobernanza del repositorio y futura frontera `vaaet-app/`
+
+---
+
+## Detector y perfiles de ejecución
+
+### RN-15 — Variante de referencia y perfiles de ejecución del detector *(aceptada, pendiente de implementación)*
+Una vez implementada, la telemetría se produce con la **Variante de referencia del detector** (`yolo11m`); cualquier otra variante exige una excepción explícita registrada junto con el **Perfil de ejecución** de la corrida, y la duración del clip nunca selecciona la variante. Un perfil sólo cambia el motor de inferencia (backend, precisión y dispositivo), se valida contra el hardware sin recurrir a otro perfil en silencio y se adopta únicamente tras superar el **Control de equivalencia** contra la referencia FP32.
+- **Estado**: aceptada; implementación pendiente en `SPEC-12` (hasta entonces el core conserva la selección por duración).
+- **Origen**: [ADR-0042](adr/0042-detector-execution-profiles-and-reference-variant.md)
+- **Se aplica en**: `vaaet-core/src/vaaet/vision/detector.py`, `vaaet-core/src/vaaet/settings.py`

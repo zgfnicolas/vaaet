@@ -7,6 +7,9 @@ credenciales ni información comercial.
 | Componente | Uso VAAET | Licencia upstream | Vías de despliegue |
 | --- | --- | --- | --- |
 | `ultralytics-opencv-headless` | Extra `vaaet-core[vision]` para YOLO | AGPL-3.0 o Enterprise | Demo pública AGPL-3.0 con checklist completo, o Enterprise para aplicación privada/comercial. |
+| `openvino` *(propuesto, pendiente de aprobación)* | Perfil `demo-cpu` del detector (ADR-0042) | Apache-2.0 | Sin restricciones adicionales; los modelos exportados derivan de pesos Ultralytics, siguen el gate de serving Ultralytics y deben figurar entre los activos aprobados de la demo. |
+| `boto3` *(propuesto, pendiente de aprobación)* | Scripts de aprovisionamiento de la demo en `infra/aws/` (ADR-0043); no forma parte de los paquetes VAAET | Apache-2.0 | Sin restricciones adicionales. |
+| Caddy | Proxy inverso TLS del perfil `demo` de Docker Compose (`SPEC-11`, ADR-0043) | Apache-2.0 | Sin restricciones adicionales; se ejecuta como imagen oficial sin modificaciones. |
 
 ## Gate de serving Ultralytics
 

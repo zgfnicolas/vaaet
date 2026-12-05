@@ -8,7 +8,7 @@
 
 ## Regla de ejecución
 
-Cada fase se ejecuta en su propia rama/PR, preserva intactas las reglas `RN-01`..`RN-14` y exige validación completa (`ruff`, `pyright`, `pytest`, `compileall`, auditoría de notebooks y `git diff --check`) antes de avanzar a la fase siguiente.
+Cada fase se ejecuta en su propia rama/PR, preserva intactas las reglas `RN-01`..`RN-15` y exige validación completa (`ruff`, `pyright`, `pytest`, `compileall`, auditoría de notebooks y `git diff --check`) antes de avanzar a la fase siguiente.
 
 ---
 
@@ -34,6 +34,8 @@ Cada fase se ejecuta en su propia rama/PR, preserva intactas las reglas `RN-01`.
 - Incorporar en `vaaet-persistence[analytics]` las migraciones Alembic para **`postgres-olap`** (`bronze`, `silver`, `quarantine.telemetry_rejections`, esquema estrella `gold` con `fct_traffic_minute`, `fct_model_evaluation_minute`, `dim_time`, `dim_camera_view` SCD2, `dim_model_bundle` SCD2, plano de control `ops.*` y roles `vaaet_olap_reader_role` / `vaaet_olap_runner_role`, `ADR-0039`).
 - Implementar el runner Medallón idempotente (extracción `READ ONLY REPEATABLE READ`, *watermark* compuesto atómico con *overlap* y *safety lag*, `pg_advisory_lock`, calidad bloqueante, **Publicación atómica** multi-tabla y rollback) consumiendo [`contracts/sources.yml`](../../contracts/sources.yml) y [`contracts/metrics.yml`](../../contracts/metrics.yml).
 - Implementar en `vaaet-persistence[analytics]` los módulos compartidos de minería clásica `float64` (EDA progresivo + Paradoja de Simpson, STL+MAD, `Isolation Forest`, Clustering+ARI+PCA, Cadenas de Markov y PSI/KS+ECE+Kappa).
+
+- Las optimizaciones del detector, los perfiles de ejecución y el perfil de video se ejecutan en el [plan de eficiencia del detector](2026-12-05-detector-efficiency-plan.md) (`ADR-0042`, `RN-15`); su `T41` debe mergearse antes de la emisión de `FrameOverlay`, porque ambos tocan `pipeline.py`.
 
 **Criterio de cierre**: pruebas unitarias e integración en PostgreSQL 17 verificando idempotencia, crash entre escritura y watermark, equivalencia incremental vs. full refresh, SCD2 sin solapes, publicación atómica/rollback y minería clásica; cero dependencias web en `vaaet-core` y `vaaet-persistence`.
 
@@ -69,7 +71,8 @@ Cada fase se ejecuta en su propia rama/PR, preserva intactas las reglas `RN-01`.
 
 **Alcance**:
 - Completar todas las filas del [checklist AGPL](../governance/agpl-demo-release-checklist.md) sin estados `Pendiente` y cero material privado SISE.
-- Desplegar `docker-compose.yml` en una instancia AWS dimensionada con créditos Free Tier siguiendo [aws-temporary-demo-runbook.md](../operations/aws-temporary-demo-runbook.md) (alertas de facturación y apagado fuera de horario).
-- Ejecutar el cierre y destrucción de recursos al finalizar la semana registrando evidencia de limpieza.
+- Desplegar `docker-compose.yml` sobre una cuenta nueva en plan Free (sin cargos) con el stack CloudFormation y los scripts de `infra/aws/`, siguiendo [aws-temporary-demo-runbook.md](../operations/aws-temporary-demo-runbook.md) y el [plan de despliegue AWS](2026-12-05-aws-demo-deployment-plan.md) (encendido manual por presentación; `ADR-0043`).
+- Ejecutar el cierre y destrucción de recursos al finalizar la ventana de demo registrando evidencia de limpieza y cerrando la cuenta AWS.
+- Usar el perfil de ejecución `demo-cpu` en una instancia x86 Intel elegible según el [plan de eficiencia del detector](2026-12-05-detector-efficiency-plan.md) (`ADR-0042`).
 
-**Criterio de cierre**: checklist de cierre del runbook AWS completo y facturación verificada en cero recursos activos.
+**Criterio de cierre**: checklist de cierre del runbook AWS completo, barrido por tag sin recursos activos y cuenta AWS cerrada.

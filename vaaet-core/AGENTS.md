@@ -27,6 +27,13 @@ persistencia ni rutas remotas.
 - `continuity_id` reinicia features, estados e incidentes por cambio de vista o
   hueco superior a 90 segundos. `model_revision` identifica el bundle exacto;
   `model_version` sigue siendo una etiqueta semántica.
+- Detector (decisión aceptada, implementación pendiente en `SPEC-12`): la
+  variante de referencia y los perfiles de ejecución de `RN-15` todavía no
+  existen en el código, que conserva la selección por duración. Al implementar
+  `SPEC-12`, un perfil sólo cambia backend, precisión y dispositivo; no cambiar
+  variante, umbrales, `imgsz` ni clases por perfil, y no adoptar
+  optimizaciones sin control de equivalencia
+  ([ADR-0042](../docs/adr/0042-detector-execution-profiles-and-reference-variant.md)).
 
 ## Comentarios y docstrings
 

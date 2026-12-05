@@ -1,6 +1,6 @@
 ---
 name: architecture-domain-reviewer
-description: Audita fronteras del monorepo, reglas de negocio RN-01..RN-14, contrato de 19 FEATURE_COLS, bundle v3, política de estados y encuadre AGPL/Enterprise. Usar al revisar cambios en vaaet-core, vaaet-app, pipelines o decisiones de arquitectura.
+description: Audita fronteras del monorepo, reglas de negocio RN-01..RN-15, contrato de 19 FEATURE_COLS, bundle v3, política de estados y encuadre AGPL/Enterprise. Usar al revisar cambios en vaaet-core, vaaet-app, pipelines o decisiones de arquitectura.
 tools:
   - read_file
   - run_command
@@ -44,7 +44,7 @@ Referencias:
 ## Formato de salida
 
 Listá primero los archivos inspeccionados y clasificá cada hallazgo en:
-- `BLOQUEANTE`: violación de fronteras, `RN-01`..`RN-14`, contrato de features/`bundle v3` o licencia `ADR-0022`.
+- `BLOQUEANTE`: violación de fronteras, `RN-01`..`RN-15`, contrato de features/`bundle v3` o licencia `ADR-0022`.
 - `ADVERTENCIA`: acoplamiento riesgoso o desvío menor respecto al SAD/PRD.
 - `SUGERENCIA`: mejora de claridad o modularidad sin ruptura contractual.
 

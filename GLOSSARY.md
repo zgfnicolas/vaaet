@@ -16,6 +16,20 @@ _Evitar_: Etiquetas del video, video quemado, labels en pantalla
 Intervalo cerrado y continuo de sesenta segundos de observación homogénea sobre el cual se consolida la telemetría y se emite un **Estado de circulación**.
 _Evitar_: Frame clasificado, estado instantáneo, muestra suelta
 
+## Detección vehicular
+
+**Variante de referencia del detector**:
+Única configuración de modelo de detección vehicular autorizada por defecto para producir la telemetría de cualquier **Ventana operativa**, de modo que las observaciones resulten comparables entre clips, entornos y revisiones.
+_Evitar_: Modelo según duración, mejor modelo disponible, detector automático
+
+**Perfil de ejecución**:
+Forma de ejecutar el detector en un entorno de hardware determinado que modifica únicamente la velocidad y el consumo de recursos, nunca qué vehículos se detectan más allá de la tolerancia del **Control de equivalencia**.
+_Evitar_: Modo rápido, versión liviana del modelo, configuración del entorno
+
+**Control de equivalencia**:
+Comparación obligatoria entre una ejecución de referencia y una ejecución candidata sobre los mismos clips aprobados que demuestra que una optimización no altera detecciones, telemetría ni **Estados de circulación** fuera de tolerancias declaradas.
+_Evitar_: Prueba de velocidad, benchmark, validación a ojo
+
 ## Clasificación y supervisión humana (HITL)
 
 **Estado de circulación**:

@@ -32,6 +32,12 @@ runtime y el uso; no se garantiza un modelo de acelerador concreto. Consultá la
 la [FAQ de disponibilidad](https://research.google.com/colaboratory/faq.html) y
 la [instalación headless de Ultralytics](https://docs.ultralytics.com/quickstart/).
 
+## Perfil de ejecución del detector
+
+> Estado: decisión aceptada en [ADR-0042](../adr/0042-detector-execution-profiles-and-reference-variant.md) (`RN-15`); implementación pendiente en `SPEC-12`. Hasta entonces el core conserva la selección por duración.
+
+En Colab corresponde el perfil **`lab-gpu`**: PyTorch sobre CUDA con la variante de referencia `yolo11m`, en FP32 hasta que el control de equivalencia avale FP16. Si el runtime no expone GPU, el perfil falla explícitamente en lugar de continuar en CPU. Antes de procesar un clip largo, el workflow estima la duración total a partir de los primeros cuadros y avisa si supera la sesión disponible; en ese caso segmentá el clip o registrá una excepción explícita de variante. Esa evidencia se obtiene ejecutando manualmente el control de equivalencia en Colab.
+
 ## Orden recomendado
 
 1. Ejecutá adquisición sólo cuando necesites ampliar la telemetría inicial.
@@ -262,6 +268,7 @@ El cliente es una dependencia del sistema operativo y por eso no forma parte de 
 ## Checklist manual
 
 - Confirmar GPU y descarga automática de YOLO.
+- Con `SPEC-12` implementada, ejecutar el control de equivalencia FP32 vs. `lab-gpu` sobre los clips aprobados y adjuntar la evidencia al ticket correspondiente.
 - Procesar un clip real en adquisición y activar una vez la descarga explícita de CSV/video.
 - Aplicar Alembic fuera de Colab y verificar health check/rol sin secretos.
 - Activar una vez la persistencia y comprobar deduplicación en `vaaet_raw.traffic_data`.

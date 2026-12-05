@@ -52,6 +52,9 @@ privada.
       `git diff --check` correctos para el tag.
 - [ ] El código público reconstruye el runtime de demo sin secretos y el worker
       rechaza un bundle cuyo manifiesto no sea válido.
+- [ ] Las imágenes desplegadas se publicaron en GitHub Container Registry
+      público desde el tag público y se referencian por digest
+      ([ADR-0043](../adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md)).
 - [ ] La interfaz ofrece los avisos legales, enlace a fuente y enlace a licencia
       antes de que un usuario envíe un video.
 - [ ] El [runbook AWS temporal](../operations/aws-temporary-demo-runbook.md)

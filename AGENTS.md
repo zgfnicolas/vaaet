@@ -44,6 +44,7 @@ git diff --check
 | `vaaet-persistence/` | `vaaet_persistence` | Única autoridad PostgreSQL, auditoría, comprobantes y Alembic. Depende sólo del core base. Ver [`vaaet-persistence/AGENTS.md`](vaaet-persistence/AGENTS.md). |
 | `vaaet-ml/` | `vaaet_ml` | Cuatro notebooks Colab, datasets, entrenamiento, evaluación read-only, HITL y DVC. Ver [`vaaet-ml/AGENTS.md`](vaaet-ml/AGENTS.md). |
 | `vaaet-app/` | — | Reservado. Prohibido agregar API, frontend o dependencias sin alcance y contrato HTTP aprobados. |
+| `infra/aws/` *(planificado, `SPEC-13`)* | — | Sólo aprovisionamiento de la demo AWS (CloudFormation + boto3, [ADR-0043](docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md)); nunca importa paquetes VAAET ni es importado por ellos. |
 
 ## Dónde está cada cosa
 
@@ -56,7 +57,7 @@ git diff --check
 
 - **19 `FEATURE_COLS` e inferencia**: nombre, orden y semántica contractuales fijos; bundle v3 validado *manifest-first* antes de deserializar (`RN-04`, `RN-06`).
 - **Estados**: el MLP sólo aprende `Normal`, `Reduced` y `Congested`; `Accident` nunca es automático y exige validación humana con nota y contexto (`RN-05`).
-- **Visión y continuidad**: pipeline *Pipe-and-Filter* síncrono sin colas ni concurrencia implícita; `continuity_id` y `model_revision` inmutables; evaluación estrictamente *read-only* (`RN-02`, `RN-03`, `RN-08`).
+- **Visión y continuidad**: pipeline *Pipe-and-Filter* síncrono sin colas ni concurrencia implícita; `continuity_id` y `model_revision` inmutables; evaluación estrictamente *read-only*; detector con variante de referencia y perfiles de ejecución sujetos a control de equivalencia (`RN-02`, `RN-03`, `RN-08`, `RN-15`; esta última con implementación pendiente en `SPEC-12`).
 - **HITL y PostgreSQL**: sin auto-ground-truth; evidencia verificada obligatoria; Alembic como única autoridad DDL fuera de notebooks; fidelidad `float64` (`RN-09`..`RN-13`).
 - **Serving con YOLO (`vaaet-core[vision]`)**: sólo **demo pública AGPL-3.0** con activos aprobados y el [checklist](docs/governance/agpl-demo-release-checklist.md) completo, o licencia Ultralytics **Enterprise** verificada fuera de Git (`RN-14`, [ADR-0022](docs/adr/0022-agpl-public-demo-path.md)).
 

@@ -1,5 +1,5 @@
 name = "architecture_domain_reviewer"
-description = "Audita fronteras del monorepo, reglas de negocio RN-01..RN-14, contrato de 19 FEATURE_COLS, bundle v3, política de estados y encuadre AGPL/Enterprise."
+description = "Audita fronteras del monorepo, reglas de negocio RN-01..RN-15, contrato de 19 FEATURE_COLS, bundle v3, política de estados y encuadre AGPL/Enterprise."
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 

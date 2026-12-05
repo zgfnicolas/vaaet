@@ -51,11 +51,13 @@ evaluación es read-only y no crea `pipeline_run` ni persiste datos.
 | --- | --- | --- |
 | `vaaet-core` | Ruff, Pyright, pytest core y compileall | 19 features, bundle v3 manifest-first y `Accident` sólo humano |
 | Visión o `VideoViewPlan` | Suite core con fakes de detector, reloj y writer | orden, reinicio por transición y descarte de minutos mixtos |
+| Detector, perfil de ejecución o precisión | Suite core con modelo falso (salida idéntica) y control de equivalencia manual en Colab/AWS (`needs-human`) | `RN-15`: misma variante y umbrales; detecciones, 19 features y estados dentro de tolerancia |
 | `vaaet-ml/src` | Ruff, Pyright, pytest ML sin `postgres` y compileall | locks, snapshots, HITL, holdouts, gates humanos y diagnósticos redactados |
 | PostgreSQL/Alembic/roles | Suite de persistencia e integración `postgres` | migraciones, grants, mínimo privilegio e idempotencia en PostgreSQL 17 desechable |
 | DVC o `vaaet-registry` | Suite pertinente y job DVC | configuración neutral, manifiesto antes de DVC y ausencia de red en CI |
 | Notebook | Auditor, AST, Ruff `F821`, paridad y suite ML | Run All lineal, configuración única y sin outputs ni nombres ocultos |
 | CI, contexto o docs | Tests de repositorio, enlaces y diff check | límites core--ML--app y comandos vigentes |
+| `infra/aws/` *(planificado, `SPEC-13`)* | `cfn-lint` sobre la plantilla y pytest con clientes boto3 simulados (`botocore.stub.Stubber`), sin red ni credenciales; ejecución real en AWS manual (`needs-human`) | puerto 22 cerrado, IMDSv2, volumen cifrado, sin secretos en `user-data` y barrido de cierre sin remanentes |
 
 Los unitarios usan fixtures, `tmp_path`, `monkeypatch` y adaptadores falsos
 para filesystem, reloj, modelos, Drive, DVC, SQLAlchemy y widgets. Un mock

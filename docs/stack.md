@@ -1,6 +1,6 @@
 # Stack tecnológico y entornos — VAAET
 
-Estado: **Normativo y vigente** · Última actualización: 2026-12-04
+Estado: **Normativo y vigente** · Última actualización: 2026-12-05
 
 Este documento fija el stack tecnológico canónico del monorepo VAAET, la topología de entornos, la estrategia Docker Compose y las decisiones explícitas contra la sobreingeniería (*KISS / YAGNI*). Para los diagramas C4 consultá [sad.md](sad.md), para la arquitectura de la aplicación [application-architecture.md](application-architecture.md), para el sistema de diseño UX/UI [design.md](design.md) y para el Data Warehouse Medallón [analytics-architecture.md](analytics-architecture.md).
 
@@ -10,12 +10,13 @@ Este documento fija el stack tecnológico canónico del monorepo VAAET, la topol
 
 | Capa | Componente | Tecnología canónica | Rol y justificación |
 |---|---|---|---|
-| **Visión y core ML** | `vaaet-core` (`vaaet`) | Python 3.10–3.13, OpenCV, Ultralytics YOLO11 (`ultralytics-opencv-headless`), SORT, NumPy, pandas, scikit-learn, TensorFlow/Keras | Core portable sin dependencias de base de datos, red, DVC ni notebooks (`ADR-0021`). Procesamiento *Pipe-and-Filter* síncrono (`RN-03`), 19 `FEATURE_COLS` (`RN-04`) y carga *manifest-first* de bundles v3 (`RN-06`). |
+| **Visión y core ML** | `vaaet-core` (`vaaet`) | Python 3.10–3.13, OpenCV, Ultralytics YOLO11 (`ultralytics-opencv-headless`), SORT, NumPy, pandas, scikit-learn, TensorFlow/Keras | Core portable sin dependencias de base de datos, red, DVC ni notebooks (`ADR-0021`). Procesamiento *Pipe-and-Filter* síncrono (`RN-03`), 19 `FEATURE_COLS` (`RN-04`), carga *manifest-first* de bundles v3 (`RN-06`) y detector con variante de referencia `yolo11m` más perfiles de ejecución `lab-gpu` (CUDA) y `demo-cpu` (CPU Intel) sujetos a control de equivalencia (`RN-15`, `ADR-0042`; implementación pendiente en `SPEC-12`). |
 | **Persistencia, Medallón y minería** | `vaaet-persistence` (`vaaet_persistence` + extra `[analytics]`) | PostgreSQL 14+ (CI en PG 17), SQLAlchemy 2, psycopg2/psycopg, Alembic, SciPy, Statsmodels, scikit-learn | Única autoridad DDL (`RN-12`), perfiles de mínimo privilegio, comprobantes (`RN-13`), fidelidad `float64`, runner Medallón aislado (`postgres-olap`) con publicación atómica (`ADR-0039`) y módulos compartidos de minería estadística clásica. |
 | **Laboratorio MLOps** | `vaaet-ml` (`vaaet_ml`) | **5 notebooks** delgados (< 15–20 celdas), DVC (`dvc-s3`), **Cloudflare R2**, Matplotlib/Seaborn | Recolección, entrenamiento semilla de única vez (`train_seed_bootstrap`), reentrenamiento recurrente HITL (`retrain_hitl_classifier`), inferencia batch y evaluación *read-only* $1..N$ (`RN-08`, `ADR-0040`). |
 | **Backend único futuro** | `vaaet-app/api` *(planificado)* | **FastAPI**, Uvicorn, Pydantic v2, Argon2 + JWT, SSE, RFC 9457 | Único backend modular (`auth`, `streams`, `hitl`, `alerts`, `analytics`, `ml_ops`). Instala sólo `vaaet-core` y `vaaet-persistence[analytics]`, nunca `vaaet-ml` (`ADR-0037`, `ADR-0040`). |
 | **Frontend futuro** | `vaaet-app/web` *(planificado)* | **Next.js** (App Router, TypeScript), ECharts / Vega-Lite, HTML5 `<video>` + `<canvas>` | Exclusivamente Frontend / BFF liviano de UI (`ADR-0040`): `<canvas>` HUD, Bandeja HITL, alertas y tableros ROLAP/ML consumiendo únicamente `/api/v1` y SSE. |
 | **Contratos y calidad** | Monorepo | `contracts/metrics.yml`, `contracts/sources.yml`, Ruff (`C901 <= 10`), Pyright estricto, pytest (incl. PG 17), GitHub Actions | Catálogo único de KPIs/SLOs, validación Python 3.10–3.13, auditoría de notebooks, enlaces Markdown y bloqueo de binarios ML o secretos en Git. |
+| **Aprovisionamiento de la demo** | `infra/aws/` *(planificado, `SPEC-13`)* | AWS CLI ≥ 2.32 (`aws login`), CloudFormation, boto3, Session Manager, SSM Parameter Store, GHCR, Caddy + sslip.io | Crea, opera y destruye la demo sobre una cuenta en plan Free sin cargos. Nunca importa paquetes VAAET ni es importado por ellos (`ADR-0043`). |
 
 ---
 
@@ -26,12 +27,13 @@ Por criterio *KISS / YAGNI*, VAAET evita plataformas intermedias heterogéneas (
 | Entorno | Dónde corre | Qué ejecuta | Propósito |
 |---|---|---|---|
 | **`dev` (local + Colab GPU)** | Máquina del desarrollador + kernel remoto Google Colab | `docker-compose.yml` local (`postgres-oltp`, `postgres-olap`, FastAPI, Next.js); los **5 notebooks** se ejecutan por igual desde **VS Code (`Google.colab`)** o **Google Colab Web** usando GPU remota | Desarrollo diario, pruebas unitarias/integración, recolección, reentrenamiento HITL y evaluación $1..N$ sin requerir GPU local. |
-| **`demo` (AWS efímero, máx. 7 días)** | Instancia única EC2 en AWS bajo **vía pública `AGPL-3.0-only`** (`ADR-0022`) | Mismo `docker-compose.yml` con perfiles acotados: Canal Replay 24/7 determinista + Worker asíncrono para clips cortos (1–2 min) | Demostración académica frente a la cátedra LSI con apagado programado y limpieza obligatoria ([runbook AWS](operations/aws-temporary-demo-runbook.md)). |
+| **`demo` (AWS efímero, ventana máx. 7 días con encendido sólo por presentación; planificado)** | Instancia única EC2 en AWS bajo **vía pública `AGPL-3.0-only`** (`ADR-0022`) | Mismo `docker-compose.yml` con perfiles acotados: Canal Replay determinista en bucle continuo mientras la instancia está encendida + Worker asíncrono para clips cortos (1–2 min) | Demostración académica frente a la cátedra LSI sobre una cuenta en plan Free (sin cargos), stack CloudFormation desplegado con `infra/aws/`, encendido manual por presentación y limpieza obligatoria ([runbook AWS](operations/aws-temporary-demo-runbook.md), `ADR-0043`; implementación pendiente en `SPEC-13`). |
 
 ### Restricciones de hardware y ejecución dual Colab Web ↔ VS Code
 
 1. **Portabilidad Colab Web ↔ VS Code**: los notebooks nunca llaman directamente a `google.colab.userdata.get()`, `google.colab.files.upload()` ni `drive.mount()` obligatorio; un adaptador en `vaaet-ml/src/` resuelve variables `.env`/entorno, PostgreSQL y **Cloudflare R2** de forma uniforme en ambos clientes.
-2. **Dimensionamiento de AWS para la semana de demo**: una instancia `t2.micro`/`t3.micro` (1 vCPU, 1 GB RAM) sufre terminación *Out-Of-Memory* al importar PyTorch (YOLO11) y TensorFlow juntos. La demo temporal debe usar créditos Free Tier en una instancia dimensionada (mínimo 4–8 GB RAM, p. ej. `t3.medium`/`t3.large`) encendida únicamente durante ventanas de prueba/presentación, con alertas de facturación activas y el Canal Replay sirviendo video H.264 pre-analizado a 30 FPS sin saturar CPU.
+2. **Dimensionamiento de AWS para la ventana de demo** *(planificado, `ADR-0042`/`ADR-0043`)*: una instancia `t2.micro`/`t3.micro` (1 vCPU, 1 GB RAM) sufre terminación *Out-Of-Memory* al importar PyTorch (YOLO11) y TensorFlow juntos. La demo temporal debe usar créditos Free Tier en una instancia x86 Intel dimensionada (mínimo 4–8 GB RAM; tipo, elegibilidad y perfil `demo-cpu` según el [runbook AWS](operations/aws-temporary-demo-runbook.md) y `ADR-0042`). La instancia permanece apagada y se enciende manualmente sólo para cada presentación, sobre una cuenta en plan Free que no genera cargos (`ADR-0043`), con el Canal Replay sirviendo video H.264 pre-analizado a 30 FPS sin saturar CPU.
+3. **Perfil de producción GPU (sólo documentado)**: el perfil `prod-gpu` queda descripto en `ADR-0042` y no se implementa sin licencia Ultralytics Enterprise verificada ni hardware para el control de equivalencia.
 
 ---
 

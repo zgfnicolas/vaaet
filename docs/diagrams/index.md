@@ -2,7 +2,7 @@
 
 - [Pipeline completo](pipeline-flow.md)
 - [Entrenamiento e inteligencia](intelligence-pipeline.md)
-- [Selección adaptativa de YOLO](model-selection.md)
+- [Variante de referencia del detector y perfiles de ejecución](model-selection.md)
 - [Cálculo de velocidad](speed-calculation.md)
 - [Arquitectura general (C4 contexto y contenedores)](../sad.md)
 - [Modelo de datos PostgreSQL (diagrama ER y diccionario)](../data-model.md)

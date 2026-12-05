@@ -30,6 +30,15 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Cambiado
 
+- Decisión sobre el despliegue de la demo AWS (implementación pendiente en `SPEC-13`):
+  - [`ADR-0043`](docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md) fija una cuenta nueva en plan Free (sin cargos), un stack CloudFormation desplegado con AWS CLI, scripts boto3 en el futuro componente `infra/aws/`, encendido manual, Session Manager, Parameter Store, imágenes GHCR por digest y HTTPS con sslip.io + Caddy.
+  - Reescritura de [`docs/operations/aws-temporary-demo-runbook.md`](docs/operations/aws-temporary-demo-runbook.md) y plan por tickets en [`docs/plans/2026-12-05-aws-demo-deployment-plan.md`](docs/plans/2026-12-05-aws-demo-deployment-plan.md).
+  - Sincronización de [`docs/stack.md`](docs/stack.md), [`docs/sad.md`](docs/sad.md), [`docs/testing.md`](docs/testing.md), [`docs/roadmap.md`](docs/roadmap.md), el plan maestro, [`docs/governance/agpl-demo-release-checklist.md`](docs/governance/agpl-demo-release-checklist.md), [`docs/governance/third-party-licenses.md`](docs/governance/third-party-licenses.md) (`boto3` propuesto y Caddy), índices de ADR y [`AGENTS.md`](AGENTS.md).
+- Decisión sobre el detector YOLO (implementación pendiente en `SPEC-12`):
+  - [`ADR-0042`](docs/adr/0042-detector-execution-profiles-and-reference-variant.md) reemplaza la selección por duración de `ADR-0002` por una variante de referencia `yolo11m`, perfiles de ejecución (`lab-gpu`, `demo-cpu`; `prod-gpu` sólo documentado) y un control de equivalencia obligatorio.
+  - Nueva regla `RN-15` en [`docs/business-rules.md`](docs/business-rules.md) y rangos `RN-01`..`RN-15` en índices, planes y revisores de arquitectura.
+  - Tres términos nuevos en [`GLOSSARY.md`](GLOSSARY.md) y plan por tickets en [`docs/plans/2026-12-05-detector-efficiency-plan.md`](docs/plans/2026-12-05-detector-efficiency-plan.md).
+  - Sincronización de [`docs/stack.md`](docs/stack.md), [`docs/sad.md`](docs/sad.md), [`docs/diagrams/model-selection.md`](docs/diagrams/model-selection.md), [`docs/operations/colab-guide.md`](docs/operations/colab-guide.md), [`docs/operations/aws-temporary-demo-runbook.md`](docs/operations/aws-temporary-demo-runbook.md) (instancia x86 Intel y medición de RAM), [`docs/testing.md`](docs/testing.md), [`docs/governance/third-party-licenses.md`](docs/governance/third-party-licenses.md), [`AGENTS.md`](AGENTS.md) y [`vaaet-core/AGENTS.md`](vaaet-core/AGENTS.md).
 - Reubicación del auditor de notebooks desde `.agents/skills/vaaet-notebook-orchestration/scripts/audit_notebooks.py` hacia [`vaaet-ml/scripts/audit_notebooks.py`](vaaet-ml/scripts/audit_notebooks.py) (con cabecera SPDX `AGPL-3.0-only` y complejidad `C901 <= 10`) actualizando `AGENTS.md`, `CONTRIBUTING.md`, `docs/testing.md`, CI y pruebas de repositorio.
 - Reorganización documental siguiendo la guía estándar del monorepo: `docs/prd.md`, `docs/roles.md`, `docs/business-rules.md`, `docs/sad.md` (arc42 + C4), `docs/data-model.md`, `docs/testing.md`, `docs/roadmap.md`, `docs/adr/`, `docs/plans/`, `AGENTS.md` compacto con punteros y `CHANGELOG.md` + `.env.example` en la raíz.
 

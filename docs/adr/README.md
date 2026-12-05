@@ -4,15 +4,16 @@ Los ADR aceptados son inmutables y nunca se renumeran. Para registrar una nueva
 decisión, copiá [`0000-template.md`](0000-template.md) usando el siguiente número
 consecutivo de 4 dígitos.
 
-Los ADR `0021` a `0041` prevalecen sobre la topología actual del monorepo,
+Los ADR `0021` a `0043` prevalecen sobre la topología actual del monorepo,
 licenciamiento AGPL/Enterprise, Registro de Modelos S3/R2, PostgreSQL compartido,
-continuidad temporal, integridad HITL, frontera `vaaet-app`, almacén OLAP Medallón
-y laboratorio de 5 notebooks.
+continuidad temporal, integridad HITL, frontera `vaaet-app`, almacén OLAP Medallón,
+laboratorio de 5 notebooks, perfiles de ejecución del detector y
+aprovisionamiento de la demo AWS.
 
 | ID | Título | Fecha | Estado |
 |---|---|---|---|
 | [0001](0001-monolithic-notebook.md) | Notebook Monolítico sobre Módulos Python | 2026-03-06 | Reemplazada por ADR-0009 / ADR-0013 |
-| [0002](0002-adaptive-yolo11-model-selection.md) | YOLO 11 con Selección Adaptativa por Duración | 2026-03-06 | Reemplazada por ADR-0009 (YOLO 11 sigue vigente en core) |
+| [0002](0002-adaptive-yolo11-model-selection.md) | YOLO 11 con Selección Adaptativa por Duración | 2026-03-06 | Reemplazada por ADR-0009 / ADR-0042 (implementación pendiente) |
 | [0003](0003-sort-over-deepsort.md) | SORT sobre DeepSORT/ByteTrack | 2026-03-06 | Reemplazada por ADR-0009 (SORT sigue vigente en core) |
 | [0004](0004-mlp-speed-smoother.md) | MLP como Suavizador (No Estimador Primario) | 2026-03-06 | Reemplazada por ADR-0009 (suavizador sigue vigente en core) |
 | [0005](0005-postgresql-aws-rds.md) | PostgreSQL (AWS RDS) sobre SQLite/Local | 2026-03-06 | Reemplazada por ADR-0015 / ADR-0024 |
@@ -52,3 +53,5 @@ y laboratorio de 5 notebooks.
 | [0039](0039-isolated-postgres-olap-medallion-atomic-publication.md) | Almacén OLAP aislado (`postgres-olap`), Capa Medallón, publicación atómica y catálogo `contracts/metrics.yml` | 2026-12-04 | Aceptada |
 | [0040](0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) | Backend único modular en FastAPI, RBAC de 6 roles y laboratorio de 5 notebooks pedagógicos | 2026-12-04 | Aceptada |
 | [0041](0041-direct-postgres-ingestion-and-s3-model-registry.md) | Estandarización de ingesta directa desde PostgreSQL y Registro de Modelos profesional sobre almacenamiento S3-compatible | 2026-12-04 | Aceptada |
+| [0042](0042-detector-execution-profiles-and-reference-variant.md) | Perfiles de ejecución del detector, variante de referencia y control de equivalencia | 2026-12-05 | Aceptada |
+| [0043](0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md) | Aprovisionamiento de la demo AWS con AWS CLI + SDK sobre una cuenta en plan Free | 2026-12-05 | Aceptada (precisa para la demo los límites de facturación de ADR-0022) |

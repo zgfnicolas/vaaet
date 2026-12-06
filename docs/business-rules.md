@@ -20,9 +20,10 @@ Un cambio de vista declarado en `VideoViewPlan` o un hueco temporal superior a 9
 - **Se aplica en**: `vaaet-core/src/vaaet/vision/view_plan.py`, `vaaet-core/src/vaaet/vision/analysis.py`
 
 ### RN-03 — Pipeline de visión síncrono y ordenado
-El procesamiento de video ejecuta filtros *Pipe-and-Filter* síncronos y ordenados con una única sesión mutable por clip; no se introducen colas, *threads* ni *processes* sin mediciones comparables en Colab y aprobación explícita.
-- **Origen**: [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md)
-- **Se aplica en**: `vaaet-core/src/vaaet/vision/`
+El procesamiento de video ejecuta filtros *Pipe-and-Filter* síncronos y ordenados con una única sesión mutable por clip; dentro de `vaaet-core` (y de su uso desde notebooks) no se introducen colas, *threads* ni *processes* sin mediciones comparables en Colab y aprobación explícita.
+- **Alcance**: la regla rige el pipeline de `vaaet-core`. En `vaaet-app` (planificado, `SPEC-07`) se permite únicamente la cola de jobs persistida en PostgreSQL con concurrencia 1 que define [ADR-0044](adr/0044-internal-layered-modular-architecture.md): cada job ejecuta el pipeline síncrono completo, sin concurrencia interna.
+- **Origen**: [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md), [ADR-0044](adr/0044-internal-layered-modular-architecture.md)
+- **Se aplica en**: `vaaet-core/src/vaaet/vision/` y, a futuro, el worker de `vaaet-app/api`
 
 ---
 

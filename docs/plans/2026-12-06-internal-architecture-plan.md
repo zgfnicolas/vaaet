@@ -1,0 +1,33 @@
+# Plan — Arquitectura interna (ADR-0044)
+
+Estado: **Fase 1 completada; Fase 2 pendiente de aprobación** · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
+
+Se ejecuta una fase por vez, con revisión humana al terminar cada una.
+
+## Fase 1 — ADR y documentación (sin código)
+
+- Crear ADR-0044 y registrarlo en [`docs/adr/README.md`](../adr/README.md).
+- Sincronizar documentos normativos con las decisiones del ADR: [`business-rules.md`](../business-rules.md) (alcance de `RN-03`), [`prd.md`](../prd.md), [`roles.md`](../roles.md), [`data-model.md`](../data-model.md), [`application-architecture.md`](../application-architecture.md), [`analytics-architecture.md`](../analytics-architecture.md), [`sad.md`](../sad.md), [`stack.md`](../stack.md), [`roadmap.md`](../roadmap.md), [`testing.md`](../testing.md), [`index.md`](../index.md), `AGENTS.md` raíz y por componente, `.claude/rules/`, `CONTRIBUTING.md` y las skills de arquitectura, Python y TypeScript.
+- Actualizar `CHANGELOG.md`.
+
+Verificación: `git diff --check`, enlaces Markdown internos, revisores `docs-sync-reviewer` y `architecture-domain-reviewer`.
+
+## Fase 2 — Issues de GitHub
+
+- Editar SPECs y tickets afectados para citar ADR-0044: nombres canónicos (`VideoSourcePort`, notebooks `0N_`, roles SQL), reemplazo de referencias `SKL-*` inexistentes, dependencias (`blocked_by`) y fases del roadmap.
+- Crear `SPEC-14` (toolchain uv + pnpm) con `T55` (workspace uv y CI) y `T56` (bootstrap uv de notebooks), y un ticket bajo `SPEC-06` para retirar la revisión HITL en notebooks tras `T22`.
+- Se muestra el diff de cada issue antes de publicarlo.
+
+## Fase 3 — Refactor de `vaaet-core` y `vaaet-persistence`
+
+- `TrafficStatePrediction` a `vaaet/inference/types.py` (reexport en `vision.pipeline`); romper el ciclo `artifacts` ↔ `artifact_validation`.
+- Contratos `import-linter` (nueva dependencia de desarrollo) y paso `lint-imports` en CI.
+- Test de importación de `vaaet.inference` sin OpenCV.
+
+## Fase 4 — Refactor de `vaaet-ml`
+
+- `vaaet_ml.metrics`, `vaaet_ml.ui` y `vaaet_ml.workflows` (empezando por entrenamiento, con la lógica hoy escrita en celdas).
+- Eliminar `vaaet-ml/alembic.ini` y `vaaet-ml/migrations/`.
+- Contratos `import-linter`; el notebook de entrenamiento invoca las etapas del workflow. Renombrar y aplanar notebooks queda en `SPEC-02`.
+
+Verificación de fases 3–4: validación completa de cada componente, `lint-imports` en verde, revisores `code-qa-reviewer` y `architecture-domain-reviewer`.

@@ -41,7 +41,8 @@ remoto, videos privados ni credenciales personales.
 | Notebook | Flujo lineal, configuración y nombres entre celdas | auditor, `ast.parse()` y Ruff `F821` |
 | Sintaxis | Código Python de paquetes, scripts y migraciones | `compileall` |
 
-Los notebooks activos son adquisición, entrenamiento, inferencia y evaluación
+Los notebooks activos (vigentes hasta `SPEC-02`, que los reemplaza por los cinco
+notebooks `01_`..`05_` de ADR-0044) son adquisición, entrenamiento, inferencia y evaluación
 Champion--Challenger. Sólo los tres primeros son workflows operacionales;
 evaluación es read-only y no crea `pipeline_run` ni persiste datos.
 
@@ -57,6 +58,11 @@ evaluación es read-only y no crea `pipeline_run` ni persiste datos.
 | DVC o `vaaet-registry` | Suite pertinente y job DVC | configuración neutral, manifiesto antes de DVC y ausencia de red en CI |
 | Notebook | Auditor, AST, Ruff `F821`, paridad y suite ML | Run All lineal, configuración única y sin outputs ni nombres ocultos |
 | CI, contexto o docs | Tests de repositorio, enlaces y diff check | límites core--ML--app y comandos vigentes |
+| Capas e imports *(planificado, fases 3–4 del [plan](plans/2026-12-06-internal-architecture-plan.md))* | `lint-imports` por componente y test de `import vaaet.inference` sin OpenCV | contratos de capas de [ADR-0044](adr/0044-internal-layered-modular-architecture.md) |
+| `vaaet-app/api` *(planificado, `SPEC-06`..`SPEC-08`)* | Ruff, Pyright, pytest con `TestClient` y `dependency_overrides` sobre fakes; integración `postgres` contra PostgreSQL 17 desechable; `lint-imports` | RFC 9457 con mapeo exhaustivo de excepciones, pruebas negativas de los 6 roles, `manifest-first` al arrancar, `Accident` sólo humano y Bandeja HITL ciega |
+| Worker y SSE *(planificado, `SPEC-07`)* | pytest del worker con `vaaet-core` falso y PostgreSQL desechable | `FOR UPDATE SKIP LOCKED` sin doble toma, concurrencia 1, recuperación de jobs sin latido y reanudación SSE con `Last-Event-ID` |
+| Contrato OpenAPI *(planificado)* | Export `python -m vaaet_api.openapi_export` + regeneración del cliente TS en CI | sin *drift* entre `contracts/openapi/vaaet-api-v1.json`, el cliente generado y la API |
+| `vaaet-app/web` *(planificado, `SPEC-09`/`SPEC-10`)* | `pnpm lint` (ESLint con `no-restricted-imports`), `pnpm typecheck`, Vitest y Playwright (E2E + axe) | capas `app` → `features` → `components/ui`/`lib`, sin JWT en JavaScript, guardas de rol sólo como UX, HUD < 16 ms por frame |
 | `infra/aws/` *(planificado, `SPEC-13`)* | `cfn-lint` sobre la plantilla y pytest con clientes boto3 simulados (`botocore.stub.Stubber`), sin red ni credenciales; ejecución real en AWS manual (`needs-human`) | puerto 22 cerrado, IMDSv2, volumen cifrado, sin secretos en `user-data` y barrido de cierre sin remanentes |
 
 Los unitarios usan fixtures, `tmp_path`, `monkeypatch` y adaptadores falsos
@@ -67,6 +73,12 @@ aisla el borde externo; no reimplementa la lógica bajo prueba.
 
 Desde la raíz, instalar el core antes del laboratorio y elegir los extras del
 workflow. No existe un paquete instalable raíz.
+
+> **Vigente hasta `T55`** (`SPEC-14`). Después rige el workspace **uv** de
+> [ADR-0044](adr/0044-internal-layered-modular-architecture.md) §10:
+> `uv sync --locked --all-packages` más los extras, y cada comando con `uv run`
+> (`uv run ruff …`, `uv run pyright …`, `uv run pytest …`). El frontend usa
+> `pnpm install --frozen-lockfile` sobre Node 26 LTS.
 
 ```bash
 python -m pip install -e "./vaaet-core[vision,inference,dev]"

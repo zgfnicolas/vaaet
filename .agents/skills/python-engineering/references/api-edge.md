@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     database_url: SecretStr
 ```
 
-`pydantic-settings` es una dependencia nueva del ticket de SPEC-06. En `lifespan`: validar settings, rechazar `latest`, materializar el bundle y llamar a `validate_manifest()` antes de aceptar tráfico (`RN-06`); si falla, el proceso no arranca.
+`pydantic-settings` es una dependencia nueva del ticket de SPEC-06. En `lifespan`: validar settings, rechazar `latest` y llamar a `validate_manifest()` sobre el bundle que `model-init` ya materializó en el volumen de sólo lectura, antes de aceptar tráfico (`RN-06`, ADR-0044 §6); si falla, el proceso no arranca. La API nunca descarga el bundle.
 
 ## Pydantic sólo en el borde
 

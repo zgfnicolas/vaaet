@@ -56,8 +56,9 @@ permanente.
    Encrypt rechaza la emisión por su límite compartido, Caddy recurre a ZeroSSL
    con un correo de contacto genérico del proyecto. Registrar un dominio propio
    implica un gasto y exige decisión humana.
-8. Durante el ensayo, verificar que el worker materializó
-   `VAAET_MODEL_REVISION` desde el Registro de modelos y validó su manifiesto, y
+8. Durante el ensayo, verificar que `model-init` materializó
+   `VAAET_MODEL_REVISION` desde el Registro de modelos y que `api` y `worker`
+   validaron su manifiesto al arrancar ([ADR-0044](../adr/0044-internal-layered-modular-architecture.md) §6), y
    medir la RAM pico y el tiempo de procesamiento de un clip de duración
    máxima. Registrar la revisión, su huella y ambas mediciones como evidencia no
    sensible. Luego ejecutar `stop`.

@@ -6,7 +6,9 @@ Antes de editar código o notebooks, leé [`AGENTS.md`](AGENTS.md), el [PRD](doc
 
 Requisitos: Python 3.10–3.13 y PostgreSQL 17 (opcional, sólo para pruebas marcadas `postgres`).
 
-1. Crear entorno virtual e instalar los tres componentes en orden (no existe paquete instalable en la raíz):
+> **Toolchain decidida** ([ADR-0044](docs/adr/0044-internal-layered-modular-architecture.md) §10): **uv** reemplaza a `pip` y `venv` en todo lo Python (workspace en la raíz, `uv.lock` único, `uv sync --locked` y `uv run …`), y **pnpm** sobre **Node 26 LTS** es el único gestor para JavaScript/TypeScript (`pnpm install --frozen-lockfile`; no se usan npm ni yarn). La migración se implementa en `T55` (`SPEC-14`); hasta entonces rigen los pasos `pip` siguientes.
+
+1. Crear entorno virtual e instalar los tres componentes en orden (no existe paquete instalable en la raíz; vigente hasta `T55`):
    ```bash
    python -m venv .venv && source .venv/bin/activate
    python -m pip install --upgrade pip

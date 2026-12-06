@@ -1,8 +1,8 @@
 # Arquitectura analítica, Data Warehousing Medallón y minería de datos — VAAET
 
-Estado: **Normativo y vigente (especificación objetivo para implementación por fases)** · Última actualización: 2026-12-04
+Estado: **Normativo — objetivo** (*planificado* en `SPEC-04`/`SPEC-05`; nada de este documento está implementado todavía) · Última actualización: 2026-12-06
 
-Este documento detalla la plataforma analítica de VAAET gobernada por [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md) y alineada con el vocabulario de [GLOSSARY.md](../GLOSSARY.md). Las definiciones ejecutables viven en [`contracts/metrics.yml`](../contracts/metrics.yml) y [`contracts/sources.yml`](../contracts/sources.yml).
+Este documento detalla la plataforma analítica de VAAET gobernada por [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), con ubicación de código, contenedores y roles definidos en [ADR-0044](adr/0044-internal-layered-modular-architecture.md), y alineada con el vocabulario de [GLOSSARY.md](../GLOSSARY.md). Las definiciones ejecutables viven en [`contracts/metrics.yml`](../contracts/metrics.yml) y [`contracts/sources.yml`](../contracts/sources.yml).
 
 ---
 
@@ -83,15 +83,16 @@ Para respetar la regla de **no unir hechos de distinto grano sin control de card
 - **Protección de concurrencia**: `pg_advisory_lock` por dataset impide ejecuciones simultáneas sobre la misma salida.
 - **Disparadores soportados**:
   - **Horario (`schedule`)**: timer/cron cada **30 min** (garantiza el SLO de frescura $\le 60\text{ min}$);
-  - **Por evento (`event`)**: al finalizar un análisis de clip del Worker o un lote de validaciones HITL;
+  - **Por evento (`event`)**: al finalizar un análisis de clip del worker o un lote de validaciones HITL;
   - **Manual / Backfill (`manual | backfill`)**: invocado por `data_engineer` indicando explícitamente `logical_start` y `logical_end` (nunca `now()`).
+- **Ejecución** (ADR-0044): el runner vive en `vaaet_persistence.olap` y corre en el contenedor `olap-runner`. Extrae de `postgres-oltp` con `vaaet_olap_extractor_role` (`BEGIN READ ONLY`) y escribe en `postgres-olap` con `vaaet_olap_runner_role`. Los disparadores `event`, `manual`, `backfill` y los rollback llegan como filas en `ops.run_requests`, que inserta la API con `vaaet_olap_operator_role`; el runner las consume en cada ciclo. La API nunca ejecuta el pipeline.
 - **Resiliencia**: fallos transitorios de red/lock aplican reintento con *backoff* exponencial + *jitter*; datos inválidos van a cuarentena sin reintento; caídas a mitad de carga se recuperan por reejecución idempotente gracias al *overlap* + `ON CONFLICT DO NOTHING`.
 
 ---
 
 ## 4. Minería de datos clásica (`vaaet-persistence[analytics]`)
 
-Toda la analítica estadística corre en Python sobre `DataFrame float64` (compartida entre FastAPI y los 5 notebooks de `vaaet-ml`), cumpliendo `SKL-BI-001 §13`:
+Toda la analítica estadística corre en Python sobre `DataFrame float64` (módulo `vaaet_persistence.mining`, compartido entre FastAPI y los notebooks de `vaaet-ml`):
 
 1. **EDA progresivo obligatorio** (`univariado → bivariado → multivariado`):
    - *Univariado*: `n`, nulos, media, mediana, IQR, MAD, percentiles (`p01`, `p05`, `p50`, `p95`, `p99`), asimetría y proporción de ceros.
@@ -114,7 +115,7 @@ Toda la analítica estadística corre en Python sobre `DataFrame float64` (compa
 
 ## 5. Capa semántica con *allowlist* en FastAPI
 
-FastAPI carga al iniciar `contracts/metrics.yml` y valida cada consulta analítica contra la *allowlist* cerrada de métricas y dimensiones permitidas:
+FastAPI carga al iniciar `contracts/metrics.yml` (desde `VAAET_CONTRACTS_DIR`), construye el SQL con `vaaet_persistence.semantic` y valida cada consulta analítica contra la *allowlist* cerrada de métricas y dimensiones permitidas, y cachea resultados en un LRU en proceso con TTL de 300 s:
 - Cero SQL arbitrario desde la interfaz web.
 - Todas las consultas sobre `postgres-olap` corren en `BEGIN READ ONLY` con `SET LOCAL statement_timeout = '10s'`.
 - Toda respuesta HTTP incluye metadatos obligatorios: `data_version` (desde `ops.publication`), `published_at`, `staleness_seconds`, `quality_status`, `filters` y `metrics` (unidad y dirección favorable).

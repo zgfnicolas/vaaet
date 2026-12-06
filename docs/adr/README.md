@@ -4,11 +4,17 @@ Los ADR aceptados son inmutables y nunca se renumeran. Para registrar una nueva
 decisión, copiá [`0000-template.md`](0000-template.md) usando el siguiente número
 consecutivo de 4 dígitos.
 
-Los ADR `0021` a `0043` prevalecen sobre la topología actual del monorepo,
+**Este índice es la autoridad sobre el estado de cada ADR.** Como los ADR
+aceptados no se editan, la línea de estado dentro de un archivo antiguo puede
+quedar desactualizada (por ejemplo, ADR-0038 todavía dice «aceptada»); ante
+diferencias, rige la columna «Estado» de esta tabla.
+
+Los ADR `0021` a `0044` prevalecen sobre la topología actual del monorepo,
 licenciamiento AGPL/Enterprise, Registro de Modelos S3/R2, PostgreSQL compartido,
 continuidad temporal, integridad HITL, frontera `vaaet-app`, almacén OLAP Medallón,
 laboratorio de 5 notebooks, perfiles de ejecución del detector y
-aprovisionamiento de la demo AWS.
+aprovisionamiento de la demo AWS. [ADR-0044](0044-internal-layered-modular-architecture.md)
+fija la arquitectura interna de cada componente y la toolchain (uv + pnpm).
 
 | ID | Título | Fecha | Estado |
 |---|---|---|---|
@@ -19,7 +25,7 @@ aprovisionamiento de la demo AWS.
 | [0005](0005-postgresql-aws-rds.md) | PostgreSQL (AWS RDS) sobre SQLite/Local | 2026-03-06 | Reemplazada por ADR-0015 / ADR-0024 |
 | [0006](0006-conservative-stationary-detection.md) | Detección de Estacionarios Ultra-Conservadora | 2026-03-06 | Reemplazada por ADR-0009 (lógica preservada en core) |
 | [0007](0007-google-colab-runtime.md) | Google Colab como Entorno de Ejecución Principal | 2026-03-06 | Reemplazada por ADR-0009 (Colab sigue vigente) |
-| [0008](0008-keras-traffic-state-classifier.md) | TensorFlow/Keras para Clasificación de Estado de Tráfico | 2026-03-07 | Aceptada (actualizada por ADR-0021) |
+| [0008](0008-keras-traffic-state-classifier.md) | TensorFlow/Keras para Clasificación de Estado de Tráfico | 2026-03-07 | Aceptada (actualizada por ADR-0021; la API no instala `vaaet-ml` según ADR-0040/0044) |
 | [0009](0009-modular-three-stage-architecture.md) | Arquitectura Modular en Tres Etapas | 2026-03-10 | Aceptada (rutas actualizadas por ADR-0021) |
 | [0010](0010-mlops-pipeline-19-features.md) | Pipeline MLOps con 19 Features y Señales de Calidad | 2026-07-23 | Aceptada |
 | [0011](0011-dvc-model-registry.md) | DVC como Model Registry | 2026-07-30 | Aceptada (remotos sustituidos por ADR-0023) |
@@ -48,10 +54,11 @@ aprovisionamiento de la demo AWS.
 | [0034](0034-uniform-review-audit-evidence.md) | Evidencia uniforme de auditoría HITL | 2026-09-24 | Aceptada |
 | [0035](0035-review-recovery-and-lossless-packages.md) | Recuperación vinculada a la sesión y paquetes sin pérdida | 2026-09-26 | Aceptada |
 | [0036](0036-coherent-hitl-sessions-and-typed-integers.md) | Sesiones HITL coherentes y enteros tipados preservados | 2026-09-26 | Aceptada |
-| [0037](0037-web-app-boundary-video-source-port-and-canvas-hud.md) | Frontera `vaaet-app`, `VideoSourcePort` sin scraping de YouTube y HUD desacoplado en `<canvas>` | 2026-12-04 | Aceptada |
+| [0037](0037-web-app-boundary-video-source-port-and-canvas-hud.md) | Frontera `vaaet-app`, `VideoSourcePort` sin scraping de YouTube y HUD desacoplado en `<canvas>` | 2026-12-04 | Aceptada (conectores precisados por ADR-0040/0044) |
 | [0038](0038-rolap-analytics-schema-on-single-postgresql.md) | Esquema analítico ROLAP (`vaaet_analytics`) sobre instancia única PostgreSQL | 2026-12-04 | Reemplazada por ADR-0039 |
 | [0039](0039-isolated-postgres-olap-medallion-atomic-publication.md) | Almacén OLAP aislado (`postgres-olap`), Capa Medallón, publicación atómica y catálogo `contracts/metrics.yml` | 2026-12-04 | Aceptada |
-| [0040](0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) | Backend único modular en FastAPI, RBAC de 6 roles y laboratorio de 5 notebooks pedagógicos | 2026-12-04 | Aceptada |
-| [0041](0041-direct-postgres-ingestion-and-s3-model-registry.md) | Estandarización de ingesta directa desde PostgreSQL y Registro de Modelos profesional sobre almacenamiento S3-compatible | 2026-12-04 | Aceptada |
-| [0042](0042-detector-execution-profiles-and-reference-variant.md) | Perfiles de ejecución del detector, variante de referencia y control de equivalencia | 2026-12-05 | Aceptada |
-| [0043](0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md) | Aprovisionamiento de la demo AWS con AWS CLI + SDK sobre una cuenta en plan Free | 2026-12-05 | Aceptada (precisa para la demo los límites de facturación de ADR-0022) |
+| [0040](0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) | Backend único modular en FastAPI, RBAC de 6 roles y laboratorio de 5 notebooks pedagógicos | 2026-12-04 | Aceptada (rutas de notebooks y fuente de la semilla precisadas por ADR-0044) |
+| [0041](0041-direct-postgres-ingestion-and-s3-model-registry.md) | Estandarización de ingesta directa desde PostgreSQL y Registro de Modelos profesional sobre almacenamiento S3-compatible | 2026-12-04 | Aceptada (materialización del bundle precisada por ADR-0044) |
+| [0042](0042-detector-execution-profiles-and-reference-variant.md) | Perfiles de ejecución del detector, variante de referencia y control de equivalencia | 2026-12-05 | Aceptada (orquestación de jobs precisada por ADR-0044) |
+| [0043](0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md) | Aprovisionamiento de la demo AWS con AWS CLI + SDK sobre una cuenta en plan Free | 2026-12-05 | Aceptada (precisa para la demo los límites de facturación de ADR-0022; materialización precisada por ADR-0044) |
+| [0044](0044-internal-layered-modular-architecture.md) | Arquitectura interna por capas, monolito modular, Pipe-and-Filter y toolchain uv/pnpm | 2026-12-06 | Aceptada |

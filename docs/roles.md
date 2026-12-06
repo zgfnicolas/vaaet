@@ -1,6 +1,6 @@
 # Roles y permisos — VAAET
 
-Estado: **Normativo y vigente** · Última actualización: 2026-12-04
+Estado: **Normativo** (§1 y la parte vigente de §3 describen lo implementado; §2, §4 y los roles marcados *planificado* son objetivo de `SPEC-04`/`SPEC-06`) · Última actualización: 2026-12-06
 
 Este documento define quién opera cada flujo del laboratorio actual (`vaaet-ml`), los perfiles técnicos de PostgreSQL (`vaaet-persistence`) y la matriz RBAC granular de 6 roles aprobada para la futura aplicación web (`vaaet-app`, [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md)).
 
@@ -12,19 +12,19 @@ Este documento define quién opera cada flujo del laboratorio actual (`vaaet-ml`
 |---|---|---|
 | **Operador / analista de video** | Persona que procesa clips MP4 autorizados y revisa salidas | Notebooks de recolección e inferencia (Colab Web / VS Code) |
 | **Investigador ML** | Persona que prepara datasets, entrena modelos, evalúa deriva y compara bundles | Notebooks de entrenamiento y evaluación; CLI local `vaaet-registry` |
-| **Revisor HITL** | Persona designada para auditar predicciones y confirmar incidentes | Interfaz de revisión en notebook de inferencia o paquetes HITL |
+| **Revisor HITL** | Persona designada para auditar predicciones y confirmar incidentes | Interfaz de revisión en notebook de inferencia o paquetes HITL (vigente hasta que se publique la Bandeja HITL web, `T22`; luego la revisión ocurre sólo en la web, [ADR-0044](adr/0044-internal-layered-modular-architecture.md)) |
 | **Administrador PostgreSQL** | Responsable de infraestructura, schema y provisión de credenciales | CLI local o CI con identidad administrativa fuera de Colab |
 
 ---
 
 ## 2. Perfiles RBAC granulares aprobados para `vaaet-app` (6 roles)
 
-Definidos en [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) y [application-architecture.md](application-architecture.md):
+Definidos en [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) y precisados por [ADR-0044](adr/0044-internal-layered-modular-architecture.md). **Este documento es la única fuente de la matriz RBAC**; los demás documentos enlazan acá.
 
 | Rol web | Responsabilidad | Alcance principal |
 |---|---|---|
 | `super_admin` | Gobierno global de la plataforma | Gestión de cuentas y roles, Gestor de Fuentes de Video (`VideoSourcePort`), políticas de retención/seguridad, rollback OLAP y apagado seguro de demo |
-| `admin` | Administración operativa diaria | Reglas globales de alertas, activación de bundles v3 validados *manifest-first* y supervisión operativa |
+| `admin` | Administración operativa diaria | Reglas globales de alertas, Gestor de Fuentes de Video (`VideoSourcePort`), visualización de la revisión activa del modelo y supervisión operativa. Cambiar la revisión del modelo es una operación de despliegue (`VAAET_MODEL_REVISION` + reinicio), no una acción de la interfaz |
 | `operator` | Monitoreo de tránsito en vivo | Visualización del **Stream de monitoreo**, alternancia de **Superposición visual (HUD)** en `<canvas>` y alertas operativas |
 | `hitl_reviewer` | Validación humana sin sesgo | Todo lo de `operator` + **Bandeja HITL** (**Triage prioritario** y **Muestreo ciego**), persistiendo **Etiquetas validadas** y **Accidente confirmado** |
 | `data_engineer` | Ingeniería de datos, Medallón y BI | Salud de pipelines (`ops.pipeline_run`, frescura, **Cuarentena de datos**, conciliación, rollback), cubos ROLAP y minería descriptiva/diagnóstica del tránsito |
@@ -42,13 +42,18 @@ Definidos en `vaaet-persistence` ([ADR-0015](adr/0015-postgresql-namespaces-secu
 | `vaaet_inference_role` | `postgres-oltp` (inferencia / Worker) | `SELECT`/`INSERT` en `vaaet_ml.telemetry_features` y `vaaet_ml.traffic_predictions`; funciones controladas en `vaaet_ops` (sin `UPDATE`/`DELETE`) |
 | `vaaet_training_role` | `postgres-oltp` / `postgres-olap` (entrenamiento y evaluación) | `SELECT` en `vaaet_raw`, `vaaet_ml`, `vaaet_feedback.effective_human_labels`, vistas `gold.*` y lectura de auditoría en `vaaet_ops` |
 | `vaaet_reviewer_role` | `postgres-oltp` (revisión HITL web/notebook) | `SELECT` en `vaaet_feedback.review_queue` y conflictos; `INSERT` *append-only* en `vaaet_feedback.human_validations`; funciones de auditoría/recibo |
-| `vaaet_olap_reader_role` *(planificado, Fase 1)* | `postgres-olap` (FastAPI capa semántica) | `SELECT` exclusivamente sobre vistas publicadas `gold.*` y lectura de estado en `ops.publication` (`BEGIN READ ONLY`) |
-| `vaaet_olap_runner_role` *(planificado, Fase 1)* | `postgres-olap` (runner Medallón) | Extracción `READ ONLY` sobre `postgres-oltp` + escritura controlada sobre `bronze`, `silver`, `quarantine`, esquemas `gold_v*` y `ops.*` |
+| `vaaet_olap_reader_role` *(planificado, Fase 1)* | `postgres-olap` (FastAPI capa semántica) | `SELECT` sobre vistas publicadas `gold.*`, `ops.publication` y vistas de salud (`ops.pipeline_run`, conteos de cuarentena), siempre en `BEGIN READ ONLY` |
+| `vaaet_olap_runner_role` *(planificado, Fase 1)* | `postgres-olap` (runner Medallón) | Escritura controlada sobre `bronze`, `silver`, `quarantine`, esquemas `gold_v*` y `ops.*`; consumo de `ops.run_requests` |
+| `vaaet_olap_extractor_role` *(planificado, Fase 1)* | `postgres-oltp` (runner Medallón) | `SELECT` dentro de `BEGIN READ ONLY` sobre `vaaet_raw`, `vaaet_ml` y `vaaet_feedback`; sin escritura |
+| `vaaet_olap_operator_role` *(planificado, Fase 2)* | `postgres-olap` (FastAPI `analytics`) | `INSERT` en `ops.run_requests` (corrida o rollback) y cambio de estado en `quarantine`; sin DDL ni escritura de capas |
+| `vaaet_app_runtime_role` *(planificado, Fase 1)* | `postgres-oltp` (FastAPI y worker) | CRUD de las tablas de la aplicación (usuarios, fuentes, reglas y eventos de alertas, `analysis_jobs`, `retraining_cuts`); sin acceso de escritura a `vaaet_raw`, `vaaet_ml` ni `vaaet_feedback` |
 | Identidad administrativa (`alembic`) | `postgres-oltp` y `postgres-olap` | Única autorizada para `alembic upgrade head` y `provision-roles.sql` (nunca en notebooks ni en FastAPI) |
 
 ---
 
 ## 4. Matriz de permisos consolidada
+
+La API decide con qué rol SQL ejecuta cada acción (un engine por rol, [ADR-0044](adr/0044-internal-layered-modular-architecture.md) §8): tablas de la aplicación con `vaaet_app_runtime_role`, Bandeja HITL con `vaaet_reviewer_role`, consultas ROLAP con `vaaet_olap_reader_role` y pedidos de corrida o rollback con `vaaet_olap_operator_role`. El worker usa `vaaet_inference_role` y `vaaet_app_runtime_role`.
 
 | Acción | `operator` | `hitl_reviewer` | `data_engineer` | `ml_engineer` | `admin` | `super_admin` | Admin DB |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -58,8 +63,9 @@ Definidos en `vaaet-persistence` ([ADR-0015](adr/0015-postgresql-namespaces-secu
 | Disparar corrida Medallón / rollback `gold` | | | ✓ | | | ✓ | |
 | Auditar rendimiento/deriva ML y registrar **Corte de reentrenamiento** | | | | ✓ | | ✓ | |
 | Entrenar/evaluar en laboratorio y promover bundle DVC | | | | ✓ | | | |
-| Configurar alertas globales y activar bundle validado | | | | | ✓ | ✓ | |
-| Gestionar usuarios/roles, fuentes de video y apagado demo | | | | | | ✓ | |
+| Configurar alertas globales y ver la revisión activa del modelo | | | | | ✓ | ✓ | |
+| Gestionar fuentes de video (`VideoSourcePort`) | | | | | ✓ | ✓ | |
+| Gestionar usuarios/roles y apagado demo | | | | | | ✓ | |
 | Ejecutar migraciones DDL Alembic y provisionar roles DB | | | | | | | ✓ |
 
 ---

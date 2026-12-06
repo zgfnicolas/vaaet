@@ -8,7 +8,7 @@
 | Versión | 4.9.3 |
 | Runtime objetivo | Python 3.10–3.13; Google Colab |
 | Responsable | Facundo Nicolás González |
-| Última revisión | 2026-09-16 |
+| Última revisión | 2026-12-06 |
 
 ## Mandato
 
@@ -28,6 +28,12 @@ tests/                      pruebas unitarias, contractuales y de repositorio
 
 Adquisición, entrenamiento e inferencia son workflows operacionales. Evaluación
 no crea `pipeline_run` ni persiste datos.
+
+Esta estructura rige hasta `SPEC-02`, que la reemplaza por cinco notebooks
+planos en `notebooks/`: `01_collect_traffic_telemetry`,
+`02_train_seed_bootstrap`, `03_retrain_hitl_classifier`,
+`04_analyze_traffic_video` y `05_evaluate_models_and_eda`
+([ADR-0044](../docs/adr/0044-internal-layered-modular-architecture.md) §4).
 
 La lógica operativa reutilizable vive en `../vaaet-core/src/vaaet/` y el acceso
 PostgreSQL en `../vaaet-persistence/src/vaaet_persistence/`; este componente
@@ -53,13 +59,26 @@ ADR-0036 invalida sesiones alteradas y sincroniza el formulario con la recuperac
 
 ## Capas y reglas
 
+Arquitectura objetivo (ADR-0044 §4), de arriba hacia abajo: notebooks →
+`vaaet_ml.workflows` (un workflow Pipe-and-Filter batch por notebook, etapas
+`dataclass frozen` → `dataclass frozen`) → `training` · `evaluation` · `review`
+→ `data` · `features` · `metrics` → infraestructura (`runtime`,
+`dvc_registry`, fachadas DB). `vaaet_ml.ui` contiene widgets y sólo lo importan
+notebooks. Deuda conocida hasta la fase 4 del
+[plan](../docs/plans/2026-12-06-internal-architecture-plan.md): ciclo
+`training` ↔ `evaluation`, `data` importa `training.lifecycle`, widgets en
+`data/` y lógica de entrenamiento escrita en celdas. No agregues lógica nueva
+en celdas: ubicala en el paquete correspondiente.
+
 - `../vaaet-core/src/vaaet/`: contratos, umbrales algorítmicos, percepción,
   features, política de estados e inferencia portable.
 - `settings.py`: rutas y configuración exclusiva del laboratorio. DVC se
   configura desde la raíz mediante `vaaet-registry` y nunca desde settings.
 - `data/`: datasets, backups, adaptadores Colab y fachadas PostgreSQL 4.x.
 - `../vaaet-persistence/`: configuración, conexiones, SQL, escrituras,
-  auditoría, roles y única cadena Alembic.
+  auditoría, roles y migraciones Alembic. El entorno Alembic de
+  `vaaet-ml/alembic.ini` y `vaaet-ml/migrations/` está obsoleto, no lo usa CI y
+  se elimina en la fase 4; no lo uses.
 - `features/`: ingeniería, etiquetado y generación sintética de entrenamiento.
 - `evaluation/`: comparación, drift y reporting de laboratorio.
 
@@ -79,7 +98,7 @@ su estilo documental.
 
 ## Validación
 
-1. Instalar `../vaaet-core`, `../vaaet-persistence` y luego este componente local.
+1. Instalar `../vaaet-core`, `../vaaet-persistence` y luego este componente local (con `pip` hasta `T55`; luego `uv sync --locked`).
 2. `ruff check src tests scripts`
 3. `pyright --project ../pyrightconfig.json`
 4. `pytest tests/ -v --tb=short`

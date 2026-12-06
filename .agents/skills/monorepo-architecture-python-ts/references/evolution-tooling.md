@@ -1,6 +1,6 @@
 # Herramientas para la evolución del monorepo
 
-Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o el usuario pida comparar herramientas. Las versiones son orientativas: verificá la vigente al implementar.
+Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o el usuario pida comparar herramientas. uv (§3) y pnpm (§1) ya están decididos por ADR-0044 §10; Turborepo y Nx siguen siendo evolución con ADR nuevo. Las versiones son orientativas: verificá la vigente al implementar.
 
 ## Contenido
 
@@ -14,8 +14,8 @@ Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o
 
 ## 1. Primera app TS sin orquestador
 
-- `vaaet-app/web/package.json` con `"private": true`, lockfile versionado y `packageManager` fijado; instalación en CI con `npm ci` o `pnpm install --frozen-lockfile`.
-- Versión de Node fijada en `vaaet-app/web/.node-version` (o `engines`), no en la raíz mientras sea la única app TS.
+- `vaaet-app/web/package.json` con `"private": true`, lockfile versionado y `packageManager` fijado; instalación en CI con `pnpm install --frozen-lockfile` (pnpm es el único gestor JS, ADR-0044).
+- Node 26 LTS fijado en `vaaet-app/web/.nvmrc` y `engines`, no en la raíz mientras sea la única app TS.
 - Job de CI propio con `working-directory: vaaet-app/web`: `lint`, `tsc --noEmit`, tests, `next build`.
 - Vocabulario de scripts alineado con Python para que el día de mañana un orquestador los lea sin renombrar: `lint`, `typecheck`, `test`, `test:e2e`, `build`, `contracts:generate`.
 
@@ -24,10 +24,10 @@ Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o
 ```yaml
 # extracto de job de CI (propuesta)
 - name: Exportar OpenAPI desde FastAPI
-  run: python -m <paquete_api>.export_openapi ../../contracts/openapi/vaaet-api-v1.json
+  run: uv run python -m vaaet_api.openapi_export
   working-directory: vaaet-app/api
 - name: Generar cliente TS
-  run: npx openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/lib/api/schema.gen.ts
+  run: pnpm exec openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/lib/api/schema.gen.ts
   working-directory: vaaet-app/web
 - name: Sin drift
   run: git diff --exit-code contracts/openapi/ vaaet-app/web/src/lib/api/schema.gen.ts

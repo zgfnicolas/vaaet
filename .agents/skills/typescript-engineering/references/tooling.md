@@ -1,6 +1,6 @@
 # Tooling TypeScript (para el ticket de SPEC-09)
 
-Todo lo de este archivo es propuesta hasta que el ticket lo apruebe; cada paquete nuevo es una dependencia.
+Lo decidido por ADR-0044 (pnpm, Node 26 LTS, ESLint con `no-restricted-imports`, Vitest, Playwright, cliente OpenAPI, Zod) se aplica en `T30`; la configuración de reglas concreta de este archivo es recomendación, y cualquier paquete adicional es una dependencia que requiere aprobación.
 
 ## ESLint base
 

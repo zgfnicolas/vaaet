@@ -199,9 +199,10 @@ Estado actual: `vaaet_persistence/persistence.py` tiene ~1630 líneas y `vaaet_m
 | Ruff `E,F,I,UP,B,C901,N,A`, `line-length 100`, `E501` ignorado | **activo** | |
 | Pyright strict (`pyrightconfig.json`, con degradaciones a warning) | **activo** | el repo no usa mypy; no lo agregues |
 | pytest, `compileall`, auditoría de notebooks | **activo** | |
-| `pip install -e` en orden core → persistence → ml | **activo** | uv es una propuesta con ADR (skill de monorepo) |
+| `pip install -e` en orden core → persistence → ml | **activo hasta `T55`** | lo reemplaza el workspace uv (`uv sync --locked`, `uv run …`) decidido en ADR-0044 §10 |
 | Reglas Ruff extra (`SIM`, `RET`, `PERF`, `DTZ`, `PTH`, `TRY`, `BLE`, `ASYNC`, `PL`...) | **propuesta** | adopción por familia, un PR por familia, con la deuda corregida en el mismo PR; ver `references/ruff-adoption.md` |
-| `import-linter`, `deptry`, `vulture` | **propuesta** (dependencias nuevas) | contratos de import descritos en la skill de monorepo |
+| `import-linter` | **decidido** (ADR-0044 §12) | contratos de capas por componente; se incorpora en la fase 3 del plan de arquitectura interna |
+| `deptry`, `vulture` | **propuesta** (dependencias nuevas) | |
 
 Proponer no es aplicar: cambios de configuración de lint o de dependencias van en su propio PR con aprobación, nunca dentro de una feature.
 

@@ -72,7 +72,7 @@ Reglas transversales:
 | Hook `PreToolUse` (`.claude/hooks/`, `.agents/hooks/`, `.codex/hooks/`) | vigente | escrituras en zonas reservadas, secretos, migraciones publicadas |
 | `vaaet-ml/tests/repository/test_repository_structure.py` | vigente | estructura, config multi-agente, enlaces Markdown |
 | CI instalando cada componente aislado (`persistence` sin `vaaet-ml`) | vigente | dependencias no declaradas *hacia arriba* fallan al importar |
-| `import-linter` (contratos `layers`/`forbidden`/`independence`) | **decidido** (ADR-0044 §12); se incorpora en la fase 3 del plan de arquitectura interna | imports prohibidos estáticos, incluido código no ejecutado por tests |
+| `import-linter` (contratos `layers`/`forbidden`/`independence`) | **decidido** (ADR-0044 §12); vigente en `vaaet-core` y `vaaet-persistence` (`.importlinter`); `vaaet-ml` en la fase 4 | imports prohibidos estáticos, incluido código no ejecutado por tests |
 | `deptry` por componente | **propuesta** | imports usados y no declarados en `pyproject.toml` |
 
 Contratos mínimos decididos (ADR-0044 §12; borrador en `references/boundary-contracts.md`):

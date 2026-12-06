@@ -201,7 +201,7 @@ Estado actual: `vaaet_persistence/persistence.py` tiene ~1630 líneas y `vaaet_m
 | pytest, `compileall`, auditoría de notebooks | **activo** | |
 | `pip install -e` en orden core → persistence → ml | **activo hasta `T55`** | lo reemplaza el workspace uv (`uv sync --locked`, `uv run …`) decidido en ADR-0044 §10 |
 | Reglas Ruff extra (`SIM`, `RET`, `PERF`, `DTZ`, `PTH`, `TRY`, `BLE`, `ASYNC`, `PL`...) | **propuesta** | adopción por familia, un PR por familia, con la deuda corregida en el mismo PR; ver `references/ruff-adoption.md` |
-| `import-linter` | **decidido** (ADR-0044 §12) | contratos de capas por componente; se incorpora en la fase 3 del plan de arquitectura interna |
+| `import-linter` | **decidido** (ADR-0044 §12) | contratos de capas por componente; vigente en `vaaet-core` y `vaaet-persistence` (`.importlinter`); `vaaet-ml` en la fase 4 |
 | `deptry`, `vulture` | **propuesta** (dependencias nuevas) | |
 
 Proponer no es aplicar: cambios de configuración de lint o de dependencias van en su propio PR con aprobación, nunca dentro de una feature.

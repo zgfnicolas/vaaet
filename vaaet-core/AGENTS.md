@@ -16,18 +16,18 @@ persistencia ni rutas remotas.
 
 - APIs públicas: `vaaet.vision.analysis.analyze_video()` (`vaaet.vision` no
   reexporta nada para no cargar OpenCV al importarse), `VideoAnalysisResult`,
-  `TrafficStatePrediction` (hoy en `vaaet.vision.pipeline`; pasa a
-  `vaaet.inference.types` con reexport en la fase 3 del
-  [plan](../docs/plans/2026-12-06-internal-architecture-plan.md)),
+  `vaaet.inference.types.TrafficStatePrediction` (reexportado desde
+  `vaaet.vision.pipeline` y `vaaet.vision.analysis` por compatibilidad),
   `vaaet.inference.{load_traffic_bundle, TrafficStateEngine, LoadedTrafficBundle, BundleLoadPurpose}`
   y `vaaet.artifacts.validate_manifest()`.
-- Capas (ADR-0044 §2): dominio puro (`settings`, `contracts`, `features/*`,
+- Capas (ADR-0044 §2): dominio puro (`settings`, `contracts`, `artifact_contract`, `features/*`,
   `inference/policy`, `vision/{tracking,speed,telemetry,view_plan}`, …) sin I/O;
   infraestructura (`vision/{video,detector,optical_flow,hud}`,
   `inference/bundle`, `artifacts`); pipelines (`vision/pipeline`,
-  `vision/analysis`, `inference/engine`). El dominio no importa infraestructura.
-  Deuda conocida hasta la fase 3: `inference.engine` importa `vision.analysis`
-  y existe el ciclo `artifacts` ↔ `artifact_validation`.
+  `vision/analysis`, `inference/engine`). El dominio no importa infraestructura
+  y `vaaet.inference` no importa `vaaet.vision`. El contrato del bundle vive en
+  `artifact_contract`, del que dependen `artifacts` y `artifact_validation`.
+  Los contratos se verifican con `lint-imports` (`.importlinter`).
 - El bundle v3 se valida antes de deserializar; conserva 19 features, tres
   salidas aprendidas y cuatro estados públicos. `Accident` nunca es automático.
 - Visión procesa clips finitos con Pipe-and-Filter síncrono, ordenado y una
@@ -64,6 +64,7 @@ ADR-0044 §10):
 ```bash
 python -m pip install -e ".[vision,inference,dev]"
 ruff check src tests
+lint-imports
 pyright --project ../pyrightconfig.json
 pytest tests -v --tb=short
 python -m compileall -q src tests

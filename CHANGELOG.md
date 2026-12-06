@@ -17,6 +17,7 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Agregado
 
+- Verificación de capas con **import-linter** en `vaaet-core` y `vaaet-persistence` ([ADR-0044](docs/adr/0044-internal-layered-modular-architecture.md) §12): contratos en `.importlinter`, paso `lint-imports` en CI, dependencia de desarrollo nueva registrada en [`third-party-licenses.md`](docs/governance/third-party-licenses.md) y prueba que importa `vaaet.inference` con OpenCV, Ultralytics y torch bloqueados.
 - Arquitectura interna y toolchain en [`ADR-0044`](docs/adr/0044-internal-layered-modular-architecture.md), con plan por fases en [`docs/plans/2026-12-06-internal-architecture-plan.md`](docs/plans/2026-12-06-internal-architecture-plan.md):
   - Monolito modular por capas en cada componente, Pipe-and-Filter en visión, inferencia y los nuevos `vaaet_ml.workflows`, y contratos de imports con import-linter y ESLint.
   - Estructura de `vaaet-app/api` (`vaaet_api`, seis dominios `router` → `service` → `vaaet_persistence`, RFC 9457, engines por rol SQL) y de `vaaet-app/web` (`app` → `features` → `components/ui`/`lib`, ECharts, Vitest, Playwright, Zod, cliente OpenAPI sin drift, sesión JWT en cookie `HttpOnly`).
@@ -38,6 +39,8 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Cambiado
 
+- `TrafficStatePrediction` vive en `vaaet.inference.types` (reexportado desde `vaaet.vision.pipeline` y `vaaet.vision.analysis`); `vaaet.inference` ya no importa `vaaet.vision`, por lo que el extra `[inference]` no requiere OpenCV.
+- El contrato del bundle v3 (versiones, campos, archivos y revisión) pasa a `vaaet.artifact_contract`, eliminando el ciclo `artifacts` ↔ `artifact_validation`; `vaaet.artifacts` reexporta los mismos nombres.
 - Sincronización documental con `ADR-0044`:
   - `RN-03` limitado a `vaaet-core`; PRD con worker y RTSP planificados.
   - [`roles.md`](docs/roles.md) como fuente única del RBAC: fuentes de video para `admin`, revisión activa del modelo sólo lectura, Bandeja HITL sólo para `hitl_reviewer` y roles `vaaet_app_runtime_role`, `vaaet_olap_extractor_role` y `vaaet_olap_operator_role`.

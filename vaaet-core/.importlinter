@@ -1,0 +1,104 @@
+# Contratos de capas de vaaet-core (ADR-0044 §2 y §12). Se ejecutan con
+# `lint-imports` desde vaaet-core/. Vive fuera de pyproject.toml porque el test de
+# aislamiento exige que ese archivo no nombre dependencias de persistencia.
+[importlinter]
+root_package = vaaet
+include_external_packages = True
+
+[importlinter:contract:core-portable]
+name = El core no importa el laboratorio, la persistencia ni almacenamiento remoto
+type = forbidden
+source_modules =
+    vaaet
+forbidden_modules =
+    vaaet_ml
+    vaaet_persistence
+    sqlalchemy
+    psycopg
+    psycopg2
+    alembic
+    dvc
+    boto3
+
+[importlinter:contract:domain-pure]
+name = El dominio no importa infraestructura ni pipelines
+type = forbidden
+source_modules =
+    vaaet.settings
+    vaaet.artifact_contract
+    vaaet.contracts
+    vaaet.telemetry
+    vaaet.continuity
+    vaaet.timestamps
+    vaaet.calibration
+    vaaet.eligibility
+    vaaet.lifecycle
+    vaaet.features
+    vaaet.inference.policy
+    vaaet.inference.traffic_state
+    vaaet.inference.protocols
+    vaaet.inference.types
+    vaaet.vision.tracking
+    vaaet.vision.speed
+    vaaet.vision.telemetry
+    vaaet.vision.view_plan
+forbidden_modules =
+    vaaet.vision.video
+    vaaet.vision.detector
+    vaaet.vision.optical_flow
+    vaaet.vision.hud
+    vaaet.vision.pipeline
+    vaaet.vision.analysis
+    vaaet.inference.bundle
+    vaaet.inference.engine
+    vaaet.artifacts
+    vaaet.artifact_validation
+    cv2
+    ultralytics
+    torch
+    tensorflow
+    keras
+
+[importlinter:contract:infrastructure-below-pipelines]
+name = La infraestructura no importa los pipelines
+type = forbidden
+source_modules =
+    vaaet.vision.video
+    vaaet.vision.detector
+    vaaet.vision.optical_flow
+    vaaet.vision.hud
+    vaaet.inference.bundle
+    vaaet.artifacts
+    vaaet.artifact_validation
+forbidden_modules =
+    vaaet.vision.pipeline
+    vaaet.vision.analysis
+    vaaet.inference.engine
+
+[importlinter:contract:inference-without-vision]
+name = La inferencia no depende de visión (OpenCV)
+type = forbidden
+source_modules =
+    vaaet.inference
+forbidden_modules =
+    vaaet.vision
+    cv2
+    ultralytics
+    torch
+
+[importlinter:contract:artifact-contract-acyclic]
+name = El contrato del bundle no depende de su creación ni de su validación
+type = forbidden
+source_modules =
+    vaaet.artifact_contract
+    vaaet.artifact_validation
+forbidden_modules =
+    vaaet.artifacts
+
+[importlinter:contract:artifact-contract-leaf]
+name = El contrato del bundle no importa la validación
+type = forbidden
+source_modules =
+    vaaet.artifact_contract
+forbidden_modules =
+    vaaet.artifact_validation

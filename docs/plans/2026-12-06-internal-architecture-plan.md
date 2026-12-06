@@ -1,6 +1,6 @@
 # Plan — Arquitectura interna (ADR-0044)
 
-Estado: **Fases 1 y 2 completadas; Fase 3 en curso** · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
+Estado: **Fases 1, 2 y 3 completadas; Fase 4 pendiente** · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
 
 Se ejecuta una fase por vez, con revisión humana al terminar cada una.
 
@@ -24,6 +24,7 @@ Verificación: `git diff --check`, enlaces Markdown internos, revisores `docs-sy
 - `TrafficStatePrediction` a `vaaet/inference/types.py` (reexport en `vision.pipeline`); romper el ciclo `artifacts` ↔ `artifact_validation`.
 - Contratos `import-linter` (nueva dependencia de desarrollo) y paso `lint-imports` en CI.
 - Test de importación de `vaaet.inference` sin OpenCV.
+- Resultado (2026-12-06): contrato del bundle extraído a `vaaet.artifact_contract` (dominio, sin I/O), del que dependen `artifacts` y `artifact_validation`; `features.engineering` deja de importar `artifacts`; contratos en `vaaet-core/.importlinter` (6) y `vaaet-persistence/.importlinter` (3), verdes; pruebas de core (273), persistence (126) y vaaet-ml (593) verdes en Python 3.12.
 
 ## Fase 4 — Refactor de `vaaet-ml`
 

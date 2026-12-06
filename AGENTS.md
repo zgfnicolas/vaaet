@@ -26,10 +26,10 @@ Validación por componente antes de cerrar una tarea:
 
 ```bash
 # Desde vaaet-core/ (extras [vision,inference,dev]):
-ruff check src tests && pyright --project ../pyrightconfig.json && pytest tests -v --tb=short && python -m compileall -q src tests
+ruff check src tests && lint-imports && pyright --project ../pyrightconfig.json && pytest tests -v --tb=short && python -m compileall -q src tests
 
 # Desde vaaet-persistence/ (extras [admin,dev]):
-ruff check src tests && pyright src && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests
+ruff check src tests && lint-imports && pyright src && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests
 
 # Desde vaaet-ml/ (extras [training,visualization,database,dev]):
 ruff check src tests scripts migrations && pyright --project ../pyrightconfig.json && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests scripts migrations

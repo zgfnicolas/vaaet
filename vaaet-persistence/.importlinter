@@ -1,0 +1,56 @@
+# Contratos de capas de vaaet-persistence (ADR-0044 §3 y §12). Se ejecutan con
+# `lint-imports` desde vaaet-persistence/.
+[importlinter]
+root_packages =
+    vaaet_persistence
+    vaaet
+include_external_packages = True
+
+[importlinter:contract:persistence-boundary]
+name = La persistencia depende sólo del core base, nunca del laboratorio ni de modelos
+type = forbidden
+source_modules =
+    vaaet_persistence
+forbidden_modules =
+    vaaet_ml
+    vaaet.vision
+    vaaet.inference
+    tensorflow
+    ultralytics
+    cv2
+    dvc
+
+[importlinter:contract:domain-pure]
+name = El dominio de persistencia no importa repositorios, conexión ni SQLAlchemy
+type = forbidden
+source_modules =
+    vaaet_persistence.constants
+    vaaet_persistence.review_domain
+forbidden_modules =
+    vaaet_persistence.persistence
+    vaaet_persistence.queries
+    vaaet_persistence.review_persistence
+    vaaet_persistence.pipeline_runs
+    vaaet_persistence.run_preparation
+    vaaet_persistence.receipts
+    vaaet_persistence.connection
+    vaaet_persistence.settings
+    vaaet_persistence.audit
+    sqlalchemy
+    psycopg
+    psycopg2
+
+[importlinter:contract:repositories-below-entrypoints]
+name = Los repositorios no importan el entrypoint de auditoría
+type = forbidden
+source_modules =
+    vaaet_persistence.persistence
+    vaaet_persistence.queries
+    vaaet_persistence.review_persistence
+    vaaet_persistence.pipeline_runs
+    vaaet_persistence.run_preparation
+    vaaet_persistence.receipts
+    vaaet_persistence.connection
+    vaaet_persistence.settings
+forbidden_modules =
+    vaaet_persistence.audit

@@ -10,7 +10,7 @@ import pandas as pd
 
 from vaaet.inference.bundle import LoadedTrafficBundle
 from vaaet.inference.traffic_state import classify_raw_telemetry
-from vaaet.vision.analysis import TrafficStatePrediction
+from vaaet.inference.types import TrafficStatePrediction
 
 
 @dataclass(frozen=True)

@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
+from vaaet_ml.data.dataset_validation import validate_training_partitions
 from vaaet_ml.data.datasets import (
     build_group_ids,
     grouped_temporal_train_validation_test_split,
 )
 from vaaet_ml.data.ingestion import compose_supervised_dataset
-from vaaet_ml.evaluation.dataset_validation import validate_training_partitions
 from vaaet_ml.training.lifecycle import TrainingMode
 
 if TYPE_CHECKING:

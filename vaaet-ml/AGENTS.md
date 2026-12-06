@@ -64,11 +64,13 @@ Arquitectura objetivo (ADR-0044 §4), de arriba hacia abajo: notebooks →
 `dataclass frozen` → `dataclass frozen`) → `training` · `evaluation` · `review`
 → `data` · `features` · `metrics` → infraestructura (`runtime`,
 `dvc_registry`, fachadas DB). `vaaet_ml.ui` contiene widgets y sólo lo importan
-notebooks. Deuda conocida hasta la fase 4 del
-[plan](../docs/plans/2026-12-06-internal-architecture-plan.md): ciclo
-`training` ↔ `evaluation`, `data` importa `training.lifecycle`, widgets en
-`data/` y lógica de entrenamiento escrita en celdas. No agregues lógica nueva
-en celdas: ubicala en el paquete correspondiente.
+notebooks. `evaluation` puede leer `training` (holdouts, observabilidad), nunca
+a la inversa. `lint-imports` verifica estas reglas (`.importlinter`). Deuda
+pendiente (fase 4b del
+[plan](../docs/plans/2026-12-06-internal-architecture-plan.md)): todavía no
+existe `vaaet_ml.workflows` y parte de la lógica de entrenamiento sigue escrita
+en celdas. No agregues lógica nueva en celdas: ubicala en el paquete
+correspondiente.
 
 - `../vaaet-core/src/vaaet/`: contratos, umbrales algorítmicos, percepción,
   features, política de estados e inferencia portable.
@@ -76,11 +78,13 @@ en celdas: ubicala en el paquete correspondiente.
   configura desde la raíz mediante `vaaet-registry` y nunca desde settings.
 - `data/`: datasets, backups, adaptadores Colab y fachadas PostgreSQL 4.x.
 - `../vaaet-persistence/`: configuración, conexiones, SQL, escrituras,
-  auditoría, roles y migraciones Alembic. El entorno Alembic de
-  `vaaet-ml/alembic.ini` y `vaaet-ml/migrations/` está obsoleto, no lo usa CI y
-  se elimina en la fase 4; no lo uses.
+  auditoría, roles y migraciones Alembic (única configuración Alembic:
+  `vaaet-persistence/alembic.ini`).
 - `features/`: ingeniería, etiquetado y generación sintética de entrenamiento.
 - `evaluation/`: comparación, drift y reporting de laboratorio.
+- `metrics.py`: métricas y decisiones de evaluación compartidas por
+  `training` y `evaluation`.
+- `ui/`: widgets de notebook (ipywidgets); sólo lo importan notebooks.
 
 Los notebooks instalan `vaaet-core`, `vaaet-persistence` y luego `vaaet-ml`:
 importan `vaaet.*` para operaciones, `vaaet_persistence.*` para PostgreSQL y
@@ -99,7 +103,7 @@ su estilo documental.
 ## Validación
 
 1. Instalar `../vaaet-core`, `../vaaet-persistence` y luego este componente local (con `pip` hasta `T55`; luego `uv sync --locked`).
-2. `ruff check src tests scripts`
+2. `ruff check src tests scripts` y `lint-imports`
 3. `pyright --project ../pyrightconfig.json`
 4. `pytest tests/ -v --tb=short`
 5. `python -m compileall -q src tests scripts`

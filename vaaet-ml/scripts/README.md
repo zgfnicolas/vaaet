@@ -22,5 +22,4 @@ Requieren instalación editable del proyecto. No se admiten scripts temporales,
 parches ni modificaciones de `sys.path`.
 
 Las migraciones Alembic y `provision-roles.sql` canónicos viven en
-`vaaet-persistence/src/vaaet_persistence/migrations/`; `vaaet-ml/migrations/` es
-sólo un wrapper de compatibilidad 4.x y no contiene utilidades de notebook.
+`vaaet-persistence/src/vaaet_persistence/migrations/`.

@@ -33,7 +33,7 @@ CRITICAL_DOCSTRINGS = {
         "PipelineRunHandle",
     ),
     ML_SOURCE_ROOT / "data" / "pipeline_runs.py": ("PipelineRunMetadata",),
-    ML_SOURCE_ROOT / "evaluation" / "dataset_validation.py": (
+    ML_SOURCE_ROOT / "data" / "dataset_validation.py": (
         "DatasetAudit",
         "_build_audit_evidence",
     ),

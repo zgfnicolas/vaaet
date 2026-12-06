@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from pytest import LogCaptureFixture
 
-from vaaet_ml.data.review import HumanValidation, prepare_inference_review
+from vaaet_ml.data.review import HumanValidation
 from vaaet_ml.data.review_orchestration import (
     ManagedReviewSession,
     _review_context,
@@ -17,6 +17,7 @@ from vaaet_ml.data.review_orchestration import (
     recover_pending_review_validation,
 )
 from vaaet_ml.exceptions import ReviewSessionIntegrityError
+from vaaet_ml.ui.review import prepare_inference_review
 from vaaet_ml.workflow_state import StaleInferenceExecutionError
 
 

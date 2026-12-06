@@ -182,9 +182,11 @@ jobs:
           python -m pip check
           python -c "import vaaet, vaaet_persistence, vaaet_ml; import vaaet_ml.data.ingestion; import vaaet.inference"
       - name: Ejecutar Ruff
-        run: ruff check src tests scripts migrations
+        run: ruff check src tests scripts
+      - name: Verificar contratos de capas (ADR-0044)
+        run: lint-imports
       - name: Compilar módulos Python
-        run: python -m compileall -q src tests scripts migrations
+        run: python -m compileall -q src tests scripts
       - name: Ejecutar tests del laboratorio
         run: pytest -v --tb=short -x -m "not postgres"
 

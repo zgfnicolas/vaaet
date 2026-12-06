@@ -14,7 +14,7 @@ from sklearn.metrics import f1_score
 from vaaet.calibration import apply_temperature_scaling, fit_temperature
 from vaaet.inference.traffic_state import classify_telemetry_dataframe
 
-from vaaet_ml.evaluation.reporting import expected_confusion_cost, select_validation_decision_policy
+from vaaet_ml.metrics import expected_confusion_cost, select_validation_decision_policy
 from vaaet_ml.training.balancing import (
     BalanceCandidate,
     BalanceStrategy,

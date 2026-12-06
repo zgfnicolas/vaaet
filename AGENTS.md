@@ -32,7 +32,7 @@ ruff check src tests && lint-imports && pyright --project ../pyrightconfig.json 
 ruff check src tests && lint-imports && pyright src && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests
 
 # Desde vaaet-ml/ (extras [training,visualization,database,dev]):
-ruff check src tests scripts migrations && pyright --project ../pyrightconfig.json && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests scripts migrations
+ruff check src tests scripts && lint-imports && pyright --project ../pyrightconfig.json && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests scripts
 ruff check notebooks --select F821 && python scripts/audit_notebooks.py notebooks
 
 # Desde la raíz:

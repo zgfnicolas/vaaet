@@ -7,11 +7,11 @@ from collections.abc import Callable
 import pandas as pd
 import pytest
 
-from vaaet_ml.data.datasets import grouped_temporal_train_validation_test_split
-from vaaet_ml.evaluation.dataset_validation import (
+from vaaet_ml.data.dataset_validation import (
     audit_training_dataset,
     validate_training_partitions,
 )
+from vaaet_ml.data.datasets import grouped_temporal_train_validation_test_split
 
 
 def _labeled_groups(raw_telemetry_df: pd.DataFrame) -> pd.DataFrame:

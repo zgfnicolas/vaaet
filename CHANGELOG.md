@@ -17,6 +17,7 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Agregado
 
+- Contratos de capas de `vaaet-ml` en `vaaet-ml/.importlinter` (`evaluation` → `training` → `data`/`features`/`metrics`; `vaaet_ml.ui` sólo desde notebooks), `import-linter` como dependencia de desarrollo y paso `lint-imports` en el job `ml` de CI ([ADR-0044](docs/adr/0044-internal-layered-modular-architecture.md) §4).
 - Verificación de capas con **import-linter** en `vaaet-core` y `vaaet-persistence` ([ADR-0044](docs/adr/0044-internal-layered-modular-architecture.md) §12): contratos en `.importlinter`, paso `lint-imports` en CI, dependencia de desarrollo nueva registrada en [`third-party-licenses.md`](docs/governance/third-party-licenses.md) y prueba que importa `vaaet.inference` con OpenCV, Ultralytics y torch bloqueados.
 - Arquitectura interna y toolchain en [`ADR-0044`](docs/adr/0044-internal-layered-modular-architecture.md), con plan por fases en [`docs/plans/2026-12-06-internal-architecture-plan.md`](docs/plans/2026-12-06-internal-architecture-plan.md):
   - Monolito modular por capas en cada componente, Pipe-and-Filter en visión, inferencia y los nuevos `vaaet_ml.workflows`, y contratos de imports con import-linter y ESLint.
@@ -39,6 +40,7 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Cambiado
 
+- `vaaet-ml`: las métricas compartidas pasan de `evaluation.reporting_metrics` a `vaaet_ml.metrics`, `evaluation.dataset_validation` pasa a `data.dataset_validation`, y los widgets (`review_widgets` y `prepare_inference_review`) pasan a `vaaet_ml.ui`. Así se elimina el ciclo `training` ↔ `evaluation` y `data` deja de importar `training`.
 - `TrafficStatePrediction` vive en `vaaet.inference.types` (reexportado desde `vaaet.vision.pipeline` y `vaaet.vision.analysis`); `vaaet.inference` ya no importa `vaaet.vision`, por lo que el extra `[inference]` no requiere OpenCV.
 - El contrato del bundle v3 (versiones, campos, archivos y revisión) pasa a `vaaet.artifact_contract`, eliminando el ciclo `artifacts` ↔ `artifact_validation`; `vaaet.artifacts` reexporta los mismos nombres.
 - Sincronización documental con `ADR-0044`:
@@ -63,6 +65,7 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Eliminado
 
+- Entorno Alembic duplicado de `vaaet-ml` (`vaaet-ml/alembic.ini` y `vaaet-ml/migrations/`); la única configuración es `vaaet-persistence/alembic.ini`.
 - Eliminación de las 15 skills personalizadas con prefijo `vaaet-*` en `.agents/skills/` (se conserva [`/pr-review-gate`](.agents/skills/pr-review-gate/SKILL.md) como gate compartido).
 
 ### Corregido

@@ -5,7 +5,7 @@ description: Escribir, revisar y refactorizar el TypeScript de VAAET — el fron
 
 # Ingeniería TypeScript en VAAET
 
-Guía operativa para agentes. No reemplaza a `AGENTS.md`, ADR-0037, ADR-0040, `docs/application-architecture.md`, `docs/design.md` ni `docs/roles.md`: ante conflicto, mandan ellos. `SPEC-xx` y `Txx` son GitHub Issues (`gh issue view <n>`).
+Guía operativa para agentes. No reemplaza a `AGENTS.md`, ADR-0037, ADR-0040, `docs/application-architecture.md`, `docs/design.md` ni `docs/roles.md`; el stack canónico está en `docs/stack.md` y la estrategia de pruebas en `docs/testing.md`. Ante conflicto, mandan ellos. `SPEC-xx` y `Txx` son GitHub Issues (`gh issue view <n>`).
 
 Prioridades: correctitud → seguridad → legibilidad → simplicidad → mantenibilidad → rendimiento medido → concisión.
 
@@ -32,7 +32,7 @@ Consecuencias prácticas: el estado de circulación (`Normal`, `Reduced`, `Conge
 
 ## 2. tsconfig para un proyecto Next
 
-Next compila con su bundler (SWC/Turbopack), no con type stripping de Node. Base recomendada (se ajusta al `tsconfig` que genere la versión de Next elegida):
+Next compila con su bundler (SWC/Turbopack), no con type stripping de Node. Base recomendada, no decidida: exige TypeScript ≥ 5.8 (por `erasableSyntaxOnly`) y se ajusta al `tsconfig` que genere la versión de Next que fije el ticket de SPEC-09:
 
 ```jsonc
 {
@@ -190,7 +190,7 @@ vaaet-app/web/src/
 
 ## 10. Tests
 
-- E2E con Playwright (decidido en SPEC-09): login, guardas por rol, tema, teclado, responsive, `/compliance`, HUD con tecla `H`, HITL sin sesgo. Contra el backend real o un stub derivado del OpenAPI.
+- E2E con Playwright (elegido en el issue de SPEC-09, #54; todavía no figura en `docs/testing.md`, que se actualiza cuando el ticket lo implemente): login, guardas por rol, tema, teclado, responsive, `/compliance`, HUD con tecla `H`, HITL sin sesgo. Contra el backend real o un stub derivado del OpenAPI.
 - Lógica pura (formateo, mapeo de eventos, escalas del canvas) con tests unitarios sin DOM; el runner (Vitest u otro) se decide en el ticket.
 - Accesibilidad: axe en E2E sobre cada pantalla (ver skill `production-readiness-audit`).
 - No testear clases CSS internas; testear comportamiento observable.
@@ -199,8 +199,8 @@ vaaet-app/web/src/
 
 | Herramienta | Estado |
 |---|---|
-| Next.js App Router + TS estricto + Tailwind | decidido (SPEC-09, ADR-0040) |
-| Playwright | decidido (SPEC-09) |
+| Next.js App Router + TS estricto + Tailwind | decidido (`docs/stack.md`, ADR-0040; Tailwind en SPEC-09) |
+| Playwright | elegido en el issue de SPEC-09 (#54); pendiente de registrar en `docs/testing.md` |
 | ESLint con `typescript-eslint` `strictTypeChecked` | recomendado; config base en `references/tooling.md` |
 | Generador OpenAPI (`openapi-typescript` + `openapi-fetch`) | recomendado, a decidir en SPEC-09 |
 | Zod/Valibot para SSE y entradas no tipadas | a decidir (dependencia) |
@@ -213,6 +213,8 @@ vaaet-app/web/src/
 Código en `vaaet-app/` sin ticket · tipos de la API escritos a mano · lógica de estados, umbrales o features en el frontend · proponer `Accident` automáticamente · exponer la salida del MLP en la Bandeja HITL antes del `POST` · token en `localStorage` o accesible desde JS · confiar en las guardas de rol del frontend como seguridad · `setState` por frame de video · `find`/`includes` dentro del loop de dibujo · buffers SSE sin tope · `EventSource` o `fetch` sin cleanup · `any` o `as` para callar errores · `enum` · `switch` sin `never` · `forEach(async)` · promesas flotantes · barrels globales · `NEXT_PUBLIC_` con datos sensibles · fechas en la zona del navegador sin querer · gráficos sin unidad, definición ni separación observado/estimado · `console.log` en producción.
 
 ## 13. Definition of Done
+
+Complementa (no reemplaza) las convenciones y la validación de `AGENTS.md`.
 
 - `tsc --noEmit`, lint, tests unitarios y Playwright aplicables en verde; cliente regenerado sin drift.
 - 0 `any`; `as` localizados; uniones con `never`; tipos de API generados.

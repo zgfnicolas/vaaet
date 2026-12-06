@@ -5,7 +5,7 @@ description: Escribir, revisar y refactorizar código Python de VAAET (vaaet-cor
 
 # Ingeniería Python en VAAET
 
-Guía operativa para agentes. No reemplaza a `AGENTS.md`, los `AGENTS.md` por componente, `docs/business-rules.md` ni los ADR: ante conflicto, mandan ellos. Los identificadores `SPEC-xx` y `Txx` son GitHub Issues del repo (`gh issue view <n>`).
+Guía operativa para agentes. No reemplaza a `AGENTS.md`, los `AGENTS.md` por componente, `docs/business-rules.md`, `docs/stack.md`, `docs/testing.md` ni los ADR: ante conflicto, mandan ellos. Los identificadores `SPEC-xx` y `Txx` son GitHub Issues del repo (`gh issue view <n>`).
 
 Prioridades: correctitud → seguridad → legibilidad → simplicidad → mantenibilidad → rendimiento medido → concisión. Conciso significa menos conceptos y ramas, no one-liners crípticos.
 
@@ -30,7 +30,7 @@ Entrega esperada: código que pasa la validación del componente (`AGENTS.md` ra
 | `vaaet-core` (`vaaet`) | funciones puras + `@dataclass(frozen=True)`; pipeline Pipe-and-Filter síncrono con una sesión mutable por video | NumPy, pandas, OpenCV, Ultralytics, TF/Keras (según extra) | `vaaet_ml`, SQLAlchemy/PostgreSQL, DVC, Drive, Pydantic, `asyncio`, threads, colas, procesos (`RN-03`) |
 | `vaaet-persistence` | funciones sobre `Connection` de SQLAlchemy 2, transacciones explícitas, comprobantes | core base, SQLAlchemy, psycopg, Alembic | `vaaet_ml`, extras de visión; DDL fuera de Alembic (`RN-12`) |
 | `vaaet-ml` (`vaaet_ml`) | orquestación testeada que los notebooks sólo invocan | core, persistence, DVC, entrenamiento | lógica de negocio en celdas; escribir durante evaluación (`RN-08`) |
-| `vaaet-app/api` *(planificado, SPEC-06/07/08)* | FastAPI por dominios (`auth`, `streams`, `hitl`, `alerts`, `analytics`, `ml_ops`), Pydantic v2 en el borde | core, `persistence[analytics]` | `vaaet_ml`; código antes de que el ticket lo habilite (`.claude/rules/app-boundary.md`) |
+| `vaaet-app/api` *(planificado, SPEC-06/07/08)* | FastAPI por dominios (`auth`, `streams`, `hitl`, `alerts`, `analytics`, `ml_ops`), Pydantic v2 en el borde | core, `persistence[analytics]` (extra todavía inexistente; lo crea el ticket de SPEC-05/SPEC-08) | `vaaet_ml`; código antes de que el ticket lo habilite (`.claude/rules/app-boundary.md`) |
 | `infra/aws` *(planificado, SPEC-13)* | scripts boto3 | `boto3` | cualquier paquete VAAET (ver skill `aws-demo-cloudformation-boto3`) |
 
 Las fronteras entre componentes las cubre la skill `monorepo-architecture-python-ts`; acá importan sólo para no importar lo prohibido.
@@ -56,7 +56,7 @@ El repo valida Python 3.10–3.13 con `target-version = "py310"` y `pythonVersio
 | Validar y serializar en un borde HTTP | Pydantic v2 **sólo en `vaaet-app/api`**, convertido a dataclass del dominio antes de llamar al core |
 | Validar en borde fuera de la API (manifest, YAML, filas SQL, env) | función `parse_*`/`validate_*` que devuelve una dataclass o lanza el error tipado del componente; nada de Pydantic en core/persistence/ml sin ADR |
 | Forma de un dict existente (fila, JSON crudo de un manifest) | `TypedDict` (`NotRequired` existe desde 3.11: en 3.10 usá `total=False` en una subclase) |
-| Puerto que otros implementan (fuentes de video, repositorios, reloj) | `Protocol` chico declarado por el consumidor; hoy no hay ninguno: crealo cuando exista la segunda implementación o el fake de test, no antes (`VideoSourcePort` de SPEC-07 es el primer candidato real) |
+| Puerto que otros implementan (fuentes de video, repositorios, reloj) | `Protocol` chico declarado por el consumidor, como los que el core ya usa para aislar frameworks y E/S (`FrameCapture`, `FrameWriter`, `Detector` en `vision/pipeline.py`; `TrafficStateModel`, `FeatureScaler` en `inference/protocols.py`). Puertos nuevos de repositorio o fuente (`VideoSourcePort`, ADR-0037/SPEC-07) aparecen con la segunda implementación o el fake de test, no antes |
 | Conjunto cerrado de valores | `class X(str, Enum)` o `Literal[...]`; los 4 estados públicos (`STATE_LABELS`), las 3 salidas aprendidas (`MODEL_STATE_LABELS`) y `FEATURE_COLS` se importan de `vaaet.settings`, nunca se redefinen (y editar `settings.py` exige plan) |
 | IDs no intercambiables | `NewType` sólo si hay confusión real (p. ej. `continuity_id` vs `video_id` en la misma firma); no tipar cada string |
 | Matrices de features | `numpy.typing.NDArray[np.float64]` de forma `(N, 19)` en el orden de `FEATURE_COLS` |
@@ -159,6 +159,8 @@ Patrones y costos de la stdlib en `references/performance.md`.
 - Sin ciclos; un import local dentro de una función para romper un ciclo indica una división incorrecta.
 - Sin estado global mutable a nivel de módulo (salvo constantes y configuración inmutable).
 
+Sólo `C901 ≤ 10` es regla del repo (configurada en Ruff). El resto de la tabla es recomendación de esta skill, sin ADR ni gate: usala como criterio de revisión, no como regla de negocio.
+
 | Métrica | Objetivo | Límite | Cómo se verifica hoy |
 |---|---|---|---|
 | Complejidad ciclomática | ≤ 7 | 10 | Ruff `C901` (activo) |
@@ -208,6 +210,8 @@ Proponer no es aplicar: cambios de configuración de lint o de dependencias van 
 Sintaxis 3.11+ en paquetes con piso 3.10 · importar `typing_extensions` sin declararlo · Pydantic en core/persistence/ml · `asyncio` o threads en el pipeline de visión · `dict[str, Any]` cruzando funciones del dominio · redefinir estados o `FEATURE_COLS` en lugar de importarlos · `float32` o JSON en el camino de features · seleccionar columnas por posición · `except Exception` en código de dominio · excepción nueva que nadie captura por separado · `raise` sin `from` al traducir · loguear el mismo error en cada capa · `Protocol`/ABC con una sola implementación y sin fake · partir módulos grandes como efecto lateral · `# pyright: ignore` sin regla ni motivo · `datetime.now()` sin zona · `print` en código de librería · secretos o DSN en código, tests o logs.
 
 ## 13. Definition of Done
+
+Complementa (no reemplaza) las convenciones y los comandos de validación de `AGENTS.md`.
 
 - Pasa la validación completa del componente afectado (Ruff, Pyright, pytest con los marcadores correspondientes, `compileall`; en `vaaet-ml`, también notebooks).
 - Sintaxis compatible con el piso declarado; sin warnings nuevos de Pyright en lo tocado.

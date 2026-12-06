@@ -62,3 +62,4 @@ fija la arquitectura interna de cada componente y la toolchain (uv + pnpm).
 | [0042](0042-detector-execution-profiles-and-reference-variant.md) | Perfiles de ejecución del detector, variante de referencia y control de equivalencia | 2026-12-05 | Aceptada (orquestación de jobs precisada por ADR-0044) |
 | [0043](0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md) | Aprovisionamiento de la demo AWS con AWS CLI + SDK sobre una cuenta en plan Free | 2026-12-05 | Aceptada (precisa para la demo los límites de facturación de ADR-0022; materialización precisada por ADR-0044) |
 | [0044](0044-internal-layered-modular-architecture.md) | Arquitectura interna por capas, monolito modular, Pipe-and-Filter y toolchain uv/pnpm | 2026-12-06 | Aceptada |
+| [0045](0045-restore-migration-0003-bind-literal-correction.md) | Restitución de la corrección del literal `:legacy-` en la migración `0003` | 2026-12-06 | Aceptada |

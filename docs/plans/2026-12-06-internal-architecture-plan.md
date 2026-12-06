@@ -1,6 +1,6 @@
 # Plan — Arquitectura interna (ADR-0044)
 
-Estado: **Fase 1 completada; Fase 2 pendiente de aprobación** · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
+Estado: **Fases 1 y 2 completadas; Fase 3 en curso** · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
 
 Se ejecuta una fase por vez, con revisión humana al terminar cada una.
 
@@ -17,6 +17,7 @@ Verificación: `git diff --check`, enlaces Markdown internos, revisores `docs-sy
 - Editar SPECs y tickets afectados para citar ADR-0044: nombres canónicos (`VideoSourcePort`, notebooks `0N_`, roles SQL), reemplazo de referencias `SKL-*` inexistentes, dependencias (`blocked_by`) y fases del roadmap.
 - Crear `SPEC-14` (toolchain uv + pnpm) con `T55` (workspace uv y CI) y `T56` (bootstrap uv de notebooks), y un ticket bajo `SPEC-06` para retirar la revisión HITL en notebooks tras `T22`.
 - Se muestra el diff de cada issue antes de publicarlo.
+- Resultado (2026-12-06): 44 issues editados con la sección «Alineación con ADR-0044»; creados `SPEC-14` (#120), `T55` (#121), `T56` (#122) y `T57` (#123) con sus vínculos nativos; `T07` y `T08` movidos al milestone M1.
 
 ## Fase 3 — Refactor de `vaaet-core` y `vaaet-persistence`
 

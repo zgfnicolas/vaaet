@@ -68,6 +68,11 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 - Entorno Alembic duplicado de `vaaet-ml` (`vaaet-ml/alembic.ini` y `vaaet-ml/migrations/`); la única configuración es `vaaet-persistence/alembic.ini`.
 - Eliminación de las 15 skills personalizadas con prefijo `vaaet-*` en `.agents/skills/` (se conserva [`/pr-review-gate`](.agents/skills/pr-review-gate/SKILL.md) como gate compartido).
 
+### Corregido
+
+- Se restituye la corrección del literal `:legacy-` en la migración publicada `0003` ([ADR-0045](docs/adr/0045-restore-migration-0003-bind-literal-correction.md)), que se perdió del historial de `develop` junto con los PRs #31–#37. Vuelven también `test_migration_sql.py` y el hash congelado de la revisión, y el job `postgres-integration` vuelve a verde. Fijar SQLAlchemy no lo resolvía, porque 2.0 también falla.
+- Se reincorporan las demás correcciones del mismo PR #32 que tampoco estaban en `develop`: identidad del modelo y UUID en el catálogo HITL, tablas de evidencia reconocidas en backups, booleanos nullables al restaurar backups y los tests de integración de privilegios y de esquema.
+
 ## [4.9.3] - 2026-09-26
 
 ### Corregido

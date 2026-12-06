@@ -41,6 +41,7 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Cambiado
 
+- `roles.md`: `ml_engineer` recibe el permiso `model:view` (ver la revisión activa del modelo, sólo lectura), porque es quien promueve los bundles y audita la deriva contra el bundle activo. Cambiar la revisión sigue siendo una operación de despliegue.
 - `vaaet-ml`: las métricas compartidas pasan de `evaluation.reporting_metrics` a `vaaet_ml.metrics`, `evaluation.dataset_validation` pasa a `data.dataset_validation`, y los widgets (`review_widgets` y `prepare_inference_review`) pasan a `vaaet_ml.ui`. Así se elimina el ciclo `training` ↔ `evaluation` y `data` deja de importar `training`.
 - `TrafficStatePrediction` vive en `vaaet.inference.types` (reexportado desde `vaaet.vision.pipeline` y `vaaet.vision.analysis`); `vaaet.inference` ya no importa `vaaet.vision`, por lo que el extra `[inference]` no requiere OpenCV.
 - El contrato del bundle v3 (versiones, campos, archivos y revisión) pasa a `vaaet.artifact_contract`, eliminando el ciclo `artifacts` ↔ `artifact_validation`; `vaaet.artifacts` reexporta los mismos nombres.

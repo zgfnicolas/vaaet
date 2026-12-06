@@ -1,6 +1,6 @@
 ---
 name: production-readiness-audit
-description: Auditar si VAAET (vaaet-app/api FastAPI + vaaet-app/web Next.js + Docker Compose + demo AWS) está listo para exponerse — antes del ensayo y de cada presentación de la demo pública AGPL-3.0, al cerrar SPEC-11/SPEC-13, antes de un tag de release o en revisiones periódicas. Cubre inventario, gates automáticos en CI, reglas de negocio RN-xx como integridad de datos, seguridad (Argon2/JWT, RBAC de 6 roles, RFC 9457, secretos), licencia y activos (checklist AGPL, atribución Ultralytics, cero material SISE), privacidad de video, accesibilidad WCAG, performance del perfil demo-cpu, operación (teardown, costo cero, TLS sslip.io, SSE) y un informe con hallazgos P0–P3, evidencia, dueño y retest, más veredicto GO/NO GO. Usala siempre que se pregunte si algo "está listo", "se puede mostrar", "se puede taggear/desplegar", se pida revisar la demo, el checklist AGPL o el runbook AWS, aunque no se diga "auditoría".
+description: Auditar si VAAET (vaaet-app/api FastAPI + vaaet-app/web Next.js + Docker Compose + demo AWS) está listo para exponerse — antes del ensayo y de cada presentación de la demo pública AGPL-3.0, al cerrar SPEC-11/SPEC-13, antes de un tag de release o en revisiones periódicas. Cubre inventario, gates automáticos en CI, reglas de negocio RN-xx como integridad de datos, seguridad (Argon2id, sesiones con estado, permisos de 6 roles, RFC 9457, secretos), licencia y activos (checklist AGPL, atribución Ultralytics, cero material SISE), privacidad de video, accesibilidad WCAG, performance del perfil demo-cpu, operación (teardown, costo cero, TLS sslip.io, SSE) y un informe con hallazgos P0–P3, evidencia, dueño y retest, más veredicto GO/NO GO. Usala siempre que se pregunte si algo "está listo", "se puede mostrar", "se puede taggear/desplegar", se pida revisar la demo, el checklist AGPL o el runbook AWS, aunque no se diga "auditoría".
 ---
 
 # Auditoría de preparación para producción — VAAET
@@ -28,7 +28,7 @@ Determiná sólo lo que varía: **commit/tag auditado, entorno y gate** (`ensayo
 - Auditá un **commit o tag concreto** en un entorno equivalente al de la demo (mismo `docker-compose.yml` y perfil). Sin commit fijo, los resultados no son repetibles.
 - **Nunca reportes como ejecutado algo que no corriste.** Validaciones de Colab, GPU, AWS real, TLS, navegadores o lectores de pantalla quedan como `needs-human` con el procedimiento para hacerlas. Esto es regla del proyecto, no cortesía.
 - Todo lo automatizable termina como gate en CI; lo manual, como ítem del checklist con evidencia.
-- Un secreto filtrado está comprometido: se revoca y rota (SSM Parameter Store, JWT, roles SQL, credenciales R2), no sólo se borra del árbol. La historia de Git también cuenta.
+- Un secreto filtrado está comprometido: se revoca y rota (SSM Parameter Store, roles SQL, credenciales R2; para sesiones, revocar todas las filas de `sessions`), no sólo se borra del árbol. La historia de Git también cuenta.
 - La evidencia que guardes no lleva identificador de cuenta AWS, DSN, IP privadas, URLs firmadas, secretos ni contenido de video.
 - Dominios que no aplican se marcan **N/A con motivo** (p. ej. "pagos: no existen"), no se omiten en silencio ni se inflan con controles genéricos.
 
@@ -63,7 +63,7 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 
 | Gate | Qué atrapa | Severidad que previene |
 |---|---|---|
-| escaneo de secretos (gitleaks) en historia y en imágenes | claves, DSN, JWT | P0 |
+| escaneo de secretos (gitleaks) en historia y en imágenes | claves, DSN, tokens | P0 |
 | SCA (osv-scanner / pip-audit / `npm audit`) | CVEs en dependencias | P0–P1 |
 | secretos y source maps en `.next/static` | claves en el bundle del cliente | P0 |
 | matriz RBAC negativa generada desde el mapa ruta × rol | `401/403` faltantes | P1 |
@@ -75,7 +75,7 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 ## 5. Checklist por dominio
 
 ### 5.1 Seguridad
-- Contraseñas con **Argon2id**; JWT en cookie `HttpOnly`, `SameSite=Lax`, `Secure` en `demo`; logout invalida la sesión.
+- Contraseñas con **Argon2id** y bloqueo tras 5 fallos; sesión opaca con estado en cookie `HttpOnly`, `SameSite=Lax`, `Secure` en `demo` (ADR-0046); logout y cambio de rol revocan la sesión en el servidor de inmediato; vencimientos de 60 min de inactividad y 8 h absolutos.
 - RBAC de 6 roles con **fallo cerrado** (`403` por defecto) en cada endpoint; matriz positiva y negativa probada (SPEC-06). Autorización por objeto donde hay recursos por usuario.
 - Errores **RFC 9457** redactados: sin trazas, SQL, rutas internas ni nombres de tabla.
 - Cada operación usa el **rol SQL de mínimo privilegio** de [`docs/roles.md`](../../../docs/roles.md) (p. ej. `vaaet_reviewer_role` para HITL, `vaaet_inference_role` para el worker, `vaaet_olap_reader_role` para la capa semántica, o el rol que definan SPEC-04/SPEC-06 para auth y alertas); nunca superuser (`RN-12`).

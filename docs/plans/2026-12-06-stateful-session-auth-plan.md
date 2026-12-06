@@ -1,6 +1,6 @@
 # Plan — Sesiones con estado y permisos granulares (ADR-0046)
 
-Estado: **Fase 1 completada; Fase 2 pendiente** · Decisión: [ADR-0046](../adr/0046-stateful-opaque-sessions-and-permission-catalog.md) · Fecha: 2026-12-06
+Estado: **Completado (fases 1 y 2)** · Decisión: [ADR-0046](../adr/0046-stateful-opaque-sessions-and-permission-catalog.md) · Fecha: 2026-12-06
 
 Se ejecuta una fase por vez, con revisión humana al terminar cada una. Sólo cambia documentación e issues: `vaaet-app` todavía no existe y no se escribe código.
 

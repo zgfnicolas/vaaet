@@ -1,0 +1,3 @@
+interface:
+  display_name: "TypeScript Engineering (VAAET)"
+  short_description: "TypeScript estricto para el frontend Next.js/BFF"

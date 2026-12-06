@@ -1,0 +1,56 @@
+# Tooling TypeScript (para el ticket de SPEC-09)
+
+Todo lo de este archivo es propuesta hasta que el ticket lo apruebe; cada paquete nuevo es una dependencia.
+
+## ESLint base
+
+```js
+// eslint.config.mjs
+import tseslint from "typescript-eslint";
+import next from "@next/eslint-plugin-next";
+
+export default tseslint.config(
+  ...tseslint.configs.strictTypeChecked,
+  ...tseslint.configs.stylisticTypeChecked,
+  {
+    languageOptions: { parserOptions: { projectService: true } },
+    plugins: { "@next/next": next },
+    rules: {
+      ...next.configs["core-web-vitals"].rules,
+      "max-lines": ["error", { max: 1000, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["warn", { max: 80, skipBlankLines: true, skipComments: true }],
+      "max-params": ["error", 4],
+      "max-depth": ["error", 3],
+      "@typescript-eslint/consistent-type-definitions": ["error", "type"],
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/only-throw-error": "error",
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["**/generated/*"], message: "Importá el cliente desde lib/api, no los tipos generados sueltos." }],
+      }],
+    },
+  },
+  { ignores: ["src/lib/api/generated/**", ".next/**"] },
+);
+```
+
+La forma exacta depende de la versión de Next y de su integración con flat config; verificala al crear el proyecto. Complejidad cognitiva (`eslint-plugin-sonarjs`) sólo si se aprueba el plugin; mientras tanto, `max-depth` y revisión.
+
+## Scripts y CI
+
+```jsonc
+// package.json (extracto)
+{
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "<runner unitario elegido>",
+    "e2e": "playwright test",
+    "api:types": "openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/lib/api/generated/vaaet-api-v1.ts"
+  }
+}
+```
+
+Job de CI de `vaaet-app/web` (filtro de rutas propio, ver skill de monorepo): instalación congelada → `api:types` + `git diff --exit-code` (drift) → `typecheck` → `lint` → tests → `next build` → Playwright.

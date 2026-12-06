@@ -204,6 +204,25 @@ erDiagram
 - **Particionamiento**: no se particiona antes de 10 millones de filas o evidencia medida por tamaño/planes; llegado el caso se evaluará particionamiento mensual por `record_time`.
 - **Backups**: `pg_dump --format=custom --no-owner --no-acl --schema=vaaet_raw --schema=vaaet_ml --schema=vaaet_feedback --schema=vaaet_ops --file=vaaet-db-v3.backup`. La guía operativa completa vive en [`postgresql-guide.md`](operations/postgresql-guide.md).
 
+
+### Uso de `JSONB`
+
+No hay motor NoSQL: los datos semiestructurados acotados van en columnas `JSONB` de PostgreSQL. Así comparten transacción, roles SQL, backups y migraciones con las tablas relacionales.
+
+- **Usos permitidos**:
+  - conteos de los comprobantes (`vaaet_ops.persistence_receipts.processed_counts` e `inserted_counts`, vigente desde `0006`);
+  - reglas de alerta (*planificado*, `SPEC-04`/`SPEC-06`);
+  - parámetros de configuración de cada fuente de video (*planificado*, `SPEC-04`/`SPEC-07`);
+  - payload crudo en cuarentena del almacén OLAP (*planificado*, `SPEC-04`).
+- **Obligatorio**:
+  - `CHECK (jsonb_typeof(columna) = 'object')` en la tabla;
+  - en la aplicación, validación del contenido con un esquema tipado (Pydantic en la API) antes de escribir.
+- **Prohibido**:
+  - las 19 `FEATURE_COLS`, que siguen en `DOUBLE PRECISION` (`RN-13`);
+  - relaciones entre entidades, que van en columnas con FK;
+  - todo campo que se filtre, ordene o una con otras tablas de forma habitual, que va en una columna propia.
+- **Cuándo revisar la regla**: un uso nuevo de `JSONB` se agrega a esta lista en el mismo PR que lo introduce. Un motor NoSQL se decide con un ADR nuevo.
+
 ---
 
 ## 8. Tablas planificadas por ADR-0044 *(planificado)*

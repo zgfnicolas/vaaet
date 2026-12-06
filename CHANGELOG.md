@@ -41,6 +41,7 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Cambiado
 
+- `data-model.md`: nueva sección «Uso de `JSONB`» con los usos permitidos (comprobantes, reglas de alerta, parámetros de fuentes y payload en cuarentena), los obligatorios y los prohibidos; `stack.md` la enlaza al descartar un motor NoSQL.
 - `roles.md`: `ml_engineer` recibe el permiso `model:view` (ver la revisión activa del modelo, sólo lectura), porque es quien promueve los bundles y audita la deriva contra el bundle activo. Cambiar la revisión sigue siendo una operación de despliegue.
 - `vaaet-ml`: las métricas compartidas pasan de `evaluation.reporting_metrics` a `vaaet_ml.metrics`, `evaluation.dataset_validation` pasa a `data.dataset_validation`, y los widgets (`review_widgets` y `prepare_inference_review`) pasan a `vaaet_ml.ui`. Así se elimina el ciclo `training` ↔ `evaluation` y `data` deja de importar `training`.
 - `TrafficStatePrediction` vive en `vaaet.inference.types` (reexportado desde `vaaet.vision.pipeline` y `vaaet.vision.analysis`); `vaaet.inference` ya no importa `vaaet.vision`, por lo que el extra `[inference]` no requiere OpenCV.

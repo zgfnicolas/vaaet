@@ -71,7 +71,7 @@ Autenticación propia en FastAPI sobre `postgres-oltp` con **sesiones opacas con
 | `operator` | Monitoreo en vivo del tránsito | **Stream de monitoreo**, control instantáneo de **Superposición visual (HUD)** en `<canvas>` y centro de alertas operativas |
 | `hitl_reviewer` | Supervisión humana del modelo | Todo lo de `operator` + **Bandeja HITL** (**Triage prioritario** y **Muestreo ciego**), emitiendo **Etiquetas validadas** y **Accidente confirmado** |
 | `data_engineer` | Ingeniería de datos, DWH y BI | Salud de pipelines Medallón (frescura, cuarentena, conciliación, rollback), cubos ROLAP y minería descriptiva/diagnóstica del tránsito |
-| `ml_engineer` | Rendimiento y ciclo de vida ML | Métricas de rendimiento/calibración del modelo (ECE, Kappa, F1, matrices), **Deriva de covariables** (PSI/KS), comparación histórica y registro de **Corte de reentrenamiento** |
+| `ml_engineer` | Rendimiento y ciclo de vida ML | Métricas de rendimiento/calibración del modelo (ECE, Kappa, F1, matrices), **Deriva de covariables** (PSI/KS), comparación histórica, registro de **Corte de reentrenamiento** y visualización de la revisión activa del modelo |
 
 ---
 
@@ -126,5 +126,5 @@ Respaldados por `postgres-olap`, `contracts/metrics.yml` y `vaaet-persistence[an
 | `alerts` | `GET/PUT /api/v1/alerts/rules`, `GET /api/v1/alerts/history` | `operator` / `admin` |
 | `hitl` | `GET /api/v1/hitl/queue?mode=priority|blind`, `POST /api/v1/hitl/validations` | `hitl_reviewer` |
 | `analytics` | `GET /api/v1/analytics/health`, `POST /api/v1/analytics/query` (*allowlist* `metrics.yml`), `GET /api/v1/analytics/mining/{eda|stl|outliers|clusters|markov}`, `POST /api/v1/analytics/runs`, `POST /api/v1/analytics/rollback` (encolan en `ops.run_requests`; los ejecuta `olap-runner`) | Lectura: `data_engineer`, `ml_engineer`, `super_admin` · corridas/rollback: `data_engineer`, `super_admin` |
-| `ml_ops` | `GET /api/v1/ml/performance`, `GET /api/v1/ml/drift`, `GET/POST /api/v1/ml/retraining-cuts`, `GET /api/v1/ml/active-revision` | `ml_engineer` / `admin`, `super_admin` (revisión activa, sólo lectura) |
+| `ml_ops` | `GET /api/v1/ml/performance`, `GET /api/v1/ml/drift`, `GET/POST /api/v1/ml/retraining-cuts`, `GET /api/v1/ml/active-revision` | `ml_engineer`; revisión activa (sólo lectura): `ml_engineer`, `admin`, `super_admin` |
 | `platform` (en `core`, no es dominio) | `GET /health`, `GET /api/v1/meta/compliance` | Público |

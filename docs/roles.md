@@ -28,7 +28,7 @@ Definidos en [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-note
 | `operator` | Monitoreo de tránsito en vivo | Visualización del **Stream de monitoreo**, alternancia de **Superposición visual (HUD)** en `<canvas>` y alertas operativas |
 | `hitl_reviewer` | Validación humana sin sesgo | Todo lo de `operator` + **Bandeja HITL** (**Triage prioritario** y **Muestreo ciego**), persistiendo **Etiquetas validadas** y **Accidente confirmado** |
 | `data_engineer` | Ingeniería de datos, Medallón y BI | Salud de pipelines (`ops.pipeline_run`, frescura, **Cuarentena de datos**, conciliación, rollback), cubos ROLAP y minería descriptiva/diagnóstica del tránsito |
-| `ml_engineer` | Rendimiento, deriva y ciclo ML | Métricas de desempeño y calibración del clasificador (F1, ECE, Kappa), **Deriva de covariables** (PSI/KS), comparación histórica y registro de **Corte de reentrenamiento** |
+| `ml_engineer` | Rendimiento, deriva y ciclo ML | Métricas de desempeño y calibración del clasificador (F1, ECE, Kappa), **Deriva de covariables** (PSI/KS), comparación histórica, registro de **Corte de reentrenamiento** y visualización de la revisión activa del modelo |
 
 ---
 
@@ -63,7 +63,8 @@ La API decide con qué rol SQL ejecuta cada acción (un engine por rol, [ADR-004
 | Disparar corrida Medallón / rollback `gold` | | | ✓ | | | ✓ | |
 | Auditar rendimiento/deriva ML y registrar **Corte de reentrenamiento** | | | | ✓ | | ✓ | |
 | Entrenar/evaluar en laboratorio y promover bundle DVC | | | | ✓ | | | |
-| Configurar alertas globales y ver la revisión activa del modelo | | | | | ✓ | ✓ | |
+| Configurar alertas globales | | | | | ✓ | ✓ | |
+| Ver la revisión activa del modelo (sólo lectura) | | | | ✓ | ✓ | ✓ | |
 | Gestionar fuentes de video (`VideoSourcePort`) | | | | | ✓ | ✓ | |
 | Gestionar usuarios/roles y apagado demo | | | | | | ✓ | |
 | Ejecutar migraciones DDL Alembic y provisionar roles DB | | | | | | | ✓ |
@@ -82,7 +83,7 @@ Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-st
 | `medallion:operate` | Disparar corrida Medallón / rollback `gold` | | | ✓ | | | ✓ |
 | `ml:audit` | Auditar rendimiento/deriva ML y registrar Corte de reentrenamiento | | | | ✓ | | ✓ |
 | `alerts:configure` | Configurar alertas globales | | | | | ✓ | ✓ |
-| `model:view` | Ver la revisión activa del modelo | | | | | ✓ | ✓ |
+| `model:view` | Ver la revisión activa del modelo (sólo lectura) | | | | ✓ | ✓ | ✓ |
 | `sources:manage` | Gestionar fuentes de video (`VideoSourcePort`) | | | | | ✓ | ✓ |
 | `users:manage` | Gestionar usuarios y roles, y revocar sesiones de otras cuentas | | | | | | ✓ |
 | `demo:shutdown` | Apagado de la demo | | | | | | ✓ |

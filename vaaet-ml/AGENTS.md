@@ -66,8 +66,7 @@ Arquitectura objetivo (ADR-0044 §4), de arriba hacia abajo: notebooks →
 `dvc_registry`, fachadas DB). `vaaet_ml.ui` contiene widgets y sólo lo importan
 notebooks. `evaluation` puede leer `training` (holdouts, observabilidad), nunca
 a la inversa. `lint-imports` verifica estas reglas (`.importlinter`). Deuda
-pendiente (fase 4b del
-[plan](../docs/plans/2026-12-06-internal-architecture-plan.md)): todavía no
+pendiente (se corrige en `T06`/`T07`, `SPEC-02`): todavía no
 existe `vaaet_ml.workflows` y parte de la lógica de entrenamiento sigue escrita
 en celdas. No agregues lógica nueva en celdas: ubicala en el paquete
 correspondiente.

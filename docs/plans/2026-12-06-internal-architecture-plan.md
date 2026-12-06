@@ -1,6 +1,6 @@
 # Plan — Arquitectura interna (ADR-0044)
 
-Estado: **Fases 1, 2 y 3 completadas; Fase 4a completada, 4b pendiente** · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
+Estado: **Completado** (fases 1, 2, 3 y 4a; la 4b la absorben `T06`/`T07`) · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
 
 Se ejecuta una fase por vez, con revisión humana al terminar cada una.
 
@@ -32,6 +32,7 @@ Verificación: `git diff --check`, enlaces Markdown internos, revisores `docs-sy
 - Eliminar `vaaet-ml/alembic.ini` y `vaaet-ml/migrations/`.
 - Contratos `import-linter`; el notebook de entrenamiento invoca las etapas del workflow. Renombrar y aplanar notebooks queda en `SPEC-02`.
 - Se divide en **4a** (capas, `metrics`, `ui`, eliminación del Alembic duplicado y contratos) y **4b** (`vaaet_ml.workflows.training` y notebook de entrenamiento, con validación manual en Colab).
+- 4b no se ejecuta en este plan: `vaaet_ml.workflows.training` y la extracción de la lógica de las celdas del notebook de entrenamiento quedan dentro de `T06` y `T07` (`SPEC-02`), que reescriben ese notebook como `02_train_seed_bootstrap` y `03_retrain_hitl_classifier`. Hacerla antes duplicaría trabajo.
 - Resultado 4a (2026-12-06): `vaaet_ml.metrics` y `vaaet_ml.ui` creados, `dataset_validation` movido a `data`, sin ciclos entre `training` y `evaluation`; `vaaet-ml/.importlinter` con 3 contratos verdes; pruebas de `vaaet-ml` verdes en Python 3.12. `vaaet_ml.review` no se crea: la revisión en notebooks se retira con `T57`.
 - Precisiones de 4a sobre ADR-0044 §4 (sin modificar el ADR): (1) `evaluation` puede leer `training` (holdouts y observabilidad), nunca a la inversa; el contrato `layers` lo exige. (2) La revisión HITL no se mueve a `vaaet_ml.review`: queda en `data/review*.py` hasta que `T57` la retire, para no mover código que se va a eliminar.
 

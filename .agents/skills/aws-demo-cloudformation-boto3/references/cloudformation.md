@@ -200,4 +200,4 @@ def test_every_taggable_resource_has_project_tag():
         assert {"instance", "volume"} <= kinds
 ```
 
-Ajustá la regex de secretos para no producir falsos positivos con nombres de parámetros (p. ej. `JWT_SECRET_PARAM`), y agregá un test que verifique que el `Resource` de la política del rol contiene el prefijo y nunca `*`.
+Ajustá la regex de secretos para no producir falsos positivos con nombres de parámetros (p. ej. `DB_PASSWORD_PARAM`), y agregá un test que verifique que el `Resource` de la política del rol contiene el prefijo y nunca `*`.

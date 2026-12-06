@@ -29,8 +29,9 @@ export function apiFor(cookieHeader: string) {
 
 ## Sesión
 
-- El backend emite la cookie `HttpOnly`; el frontend nunca la lee desde JS.
-- `middleware.ts` puede verificar presencia de cookie para redirigir rápido; el rol para navegación se obtiene del endpoint de sesión del backend (p. ej. `/api/v1/auth/me`), no decodificando el JWT en el cliente.
+- El backend emite la cookie `HttpOnly` `vaaet_session` con un token opaco (sesión con estado, ADR-0046; no hay JWT). El frontend nunca la lee desde JS.
+- `middleware.ts` puede verificar la presencia de la cookie para redirigir rápido; el rol y los **permisos** para navegación salen de `GET /api/v1/auth/me`. Las guardas comparan permisos (`hitl:review`, `sources:manage`, …), no roles.
+- Un `401` significa sesión vencida o revocada: se redirige a `/login`. No hay refresh token ni reintento automático.
 
 ## SSE con reconexión y cleanup
 

@@ -55,7 +55,14 @@ flowchart LR
 
 ## 2. Perfiles de acceso granulares (RBAC de 6 roles)
 
-Autenticación liviana propia en FastAPI sobre `postgres-oltp` (`Argon2` + JWT HS256 en cookie `HttpOnly` `vaaet_session`, ADR-0044 §7). **La matriz de permisos vigente vive sólo en [roles.md](roles.md)**; esta tabla resume módulos:
+Autenticación propia en FastAPI sobre `postgres-oltp` con **sesiones opacas con estado** ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md)):
+
+- Contraseñas con `Argon2id` y bloqueo temporal por fallos.
+- Cookie `HttpOnly` `vaaet_session` con un token aleatorio, validado contra la tabla `sessions`, con revocación inmediata (vencimientos y valores en el ADR).
+- Los endpoints exigen **permisos** (`require(Permission.X)`), no roles.
+- Next.js nunca ve credenciales y obtiene rol y permisos de `GET /api/v1/auth/me`.
+
+**La matriz de permisos y el catálogo vigentes viven sólo en [roles.md](roles.md)**; esta tabla resume módulos:
 
 | Perfil web | Responsabilidad principal | Módulos habilitados |
 |---|---|---|

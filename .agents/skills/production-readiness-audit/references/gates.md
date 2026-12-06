@@ -22,7 +22,7 @@ Sobre imágenes ya construidas (T39/T53): escaneá el filesystem de la imagen (`
 
 ```bash
 cd vaaet-app/web && next build
-! grep -rEn "BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|postgres(ql)?://|JWT_SECRET|sk_live_" .next/static \
+! grep -rEn "BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|postgres(ql)?://|SECRET_KEY|sk_live_" .next/static \
   || { echo "Secreto en el bundle del cliente"; exit 1; }
 ! find .next/static -name '*.map' | grep -q . || { echo "Source maps públicos"; exit 1; }
 ```

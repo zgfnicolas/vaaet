@@ -1,6 +1,6 @@
 # Roles y permisos — VAAET
 
-Estado: **Normativo** (§1 y la parte vigente de §3 describen lo implementado; §2, §4 y los roles marcados *planificado* son objetivo de `SPEC-04`/`SPEC-06`) · Última actualización: 2026-12-06
+Estado: **Normativo** (§1 y la parte vigente de §3 describen lo implementado; §2, §4, §5 y los roles marcados *planificado* son objetivo de `SPEC-04`/`SPEC-06`) · Última actualización: 2026-12-06
 
 Este documento define quién opera cada flujo del laboratorio actual (`vaaet-ml`), los perfiles técnicos de PostgreSQL (`vaaet-persistence`) y la matriz RBAC granular de 6 roles aprobada para la futura aplicación web (`vaaet-app`, [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md)).
 
@@ -70,7 +70,30 @@ La API decide con qué rol SQL ejecuta cada acción (un engine por rol, [ADR-004
 
 ---
 
-## 5. Reglas inviolables
+## 5. Catálogo de permisos de `vaaet-app`
+
+Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md)). El `StrEnum` `Permission` de `vaaet_api.core.security` y su mapeo rol → permisos deben coincidir con esta tabla; un test lo verifica. Cada usuario tiene un único rol, y `GET /api/v1/auth/me` devuelve sus permisos efectivos.
+
+| Permiso | Acción de la matriz (§4) | `operator` | `hitl_reviewer` | `data_engineer` | `ml_engineer` | `admin` | `super_admin` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `monitor:view` | Ver monitoreo, alternar HUD y ver alertas | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `hitl:review` | Operar Bandeja HITL y confirmar `Accident` | | ✓ | | | | |
+| `analytics:read` | Consultar cubos ROLAP, cuarentena y minería vial | | | ✓ | ✓ | | ✓ |
+| `medallion:operate` | Disparar corrida Medallón / rollback `gold` | | | ✓ | | | ✓ |
+| `ml:audit` | Auditar rendimiento/deriva ML y registrar Corte de reentrenamiento | | | | ✓ | | ✓ |
+| `alerts:configure` | Configurar alertas globales | | | | | ✓ | ✓ |
+| `model:view` | Ver la revisión activa del modelo | | | | | ✓ | ✓ |
+| `sources:manage` | Gestionar fuentes de video (`VideoSourcePort`) | | | | | ✓ | ✓ |
+| `users:manage` | Gestionar usuarios y roles, y revocar sesiones de otras cuentas | | | | | | ✓ |
+| `demo:shutdown` | Apagado de la demo | | | | | | ✓ |
+
+Las filas «Entrenar/evaluar en laboratorio y promover bundle DVC» y «Ejecutar migraciones DDL» de §4 no son acciones de la aplicación web y no tienen permiso.
+
+Toda sesión válida puede ver y cerrar sus propias sesiones sin un permiso adicional.
+
+---
+
+## 6. Reglas inviolables
 
 - **Separación DDL**: ni notebooks ni FastAPI ejecutan `CREATE TABLE`/`ALTER TABLE` de esquema productivo ni cargan credenciales administrativas (`VAAET_ADMIN_DB_*`, `RN-12`).
 - **Confirmación de `Accident`**: ningún usuario ni rol automático puede publicar estado `3` sin validación humana explícita en `human_validations` con `notes` no vacía e `incident_context_reviewed = TRUE` (`RN-05`).

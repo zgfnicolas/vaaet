@@ -121,6 +121,9 @@ jobs:
       - name: Ejecutar Ruff
         run: ruff check src tests
 
+      - name: Verificar contratos de capas (ADR-0044)
+        run: lint-imports
+
       - name: Compilar módulos Python
         run: python -m compileall -q src tests
 
@@ -150,6 +153,7 @@ jobs:
           python -m pip check
           python -c "import vaaet, vaaet_persistence; assert vaaet.__version__ == '0.2.2'; assert vaaet_persistence.__version__ == '0.3.3'"
           ruff check src tests
+          lint-imports
           pyright src
           python -m compileall -q src tests
           pytest -v --tb=short -x -m "not postgres"

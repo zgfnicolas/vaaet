@@ -1,6 +1,6 @@
 # Plan — Arquitectura interna (ADR-0044)
 
-Estado: **Fase 1 completada; Fase 2 pendiente de aprobación** · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
+Estado: **Fases 1, 2 y 3 completadas; Fase 4 pendiente** · Decisión: [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) · Fecha: 2026-12-06
 
 Se ejecuta una fase por vez, con revisión humana al terminar cada una.
 
@@ -17,12 +17,14 @@ Verificación: `git diff --check`, enlaces Markdown internos, revisores `docs-sy
 - Editar SPECs y tickets afectados para citar ADR-0044: nombres canónicos (`VideoSourcePort`, notebooks `0N_`, roles SQL), reemplazo de referencias `SKL-*` inexistentes, dependencias (`blocked_by`) y fases del roadmap.
 - Crear `SPEC-14` (toolchain uv + pnpm) con `T55` (workspace uv y CI) y `T56` (bootstrap uv de notebooks), y un ticket bajo `SPEC-06` para retirar la revisión HITL en notebooks tras `T22`.
 - Se muestra el diff de cada issue antes de publicarlo.
+- Resultado (2026-12-06): 44 issues editados con la sección «Alineación con ADR-0044»; creados `SPEC-14` (#120), `T55` (#121), `T56` (#122) y `T57` (#123) con sus vínculos nativos; `T07` y `T08` movidos al milestone M1.
 
 ## Fase 3 — Refactor de `vaaet-core` y `vaaet-persistence`
 
 - `TrafficStatePrediction` a `vaaet/inference/types.py` (reexport en `vision.pipeline`); romper el ciclo `artifacts` ↔ `artifact_validation`.
 - Contratos `import-linter` (nueva dependencia de desarrollo) y paso `lint-imports` en CI.
 - Test de importación de `vaaet.inference` sin OpenCV.
+- Resultado (2026-12-06): contrato del bundle extraído a `vaaet.artifact_contract` (dominio, sin I/O), del que dependen `artifacts` y `artifact_validation`; `features.engineering` deja de importar `artifacts`; contratos en `vaaet-core/.importlinter` (6) y `vaaet-persistence/.importlinter` (3), verdes; pruebas de core (273), persistence (126) y vaaet-ml (593) verdes en Python 3.12.
 
 ## Fase 4 — Refactor de `vaaet-ml`
 

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from collections.abc import Mapping
@@ -11,8 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
-from vaaet.artifacts import (
-    _SHA256_PATTERN,
+from vaaet.artifact_contract import (
     CONTRACT_VERSION,
     FEATURE_SCHEMA_VERSION,
     LEGACY_CONTRACT_VERSION,
@@ -20,20 +20,25 @@ from vaaet.artifacts import (
     LEGACY_MODEL_REVISION_ALGORITHM,
     MANIFEST_FILE,
     MODEL_REVISION_ALGORITHM,
-    MODEL_VERSION,
     REQUIRED_DEPENDENCIES,
     REQUIRED_FIELDS,
     REQUIRED_FILES,
     REQUIRED_POLICY_FIELDS,
     REQUIRED_PROVENANCE_FIELDS,
+    SHA256_PATTERN,
     TrafficBundleManifest,
-    _sha256,
     calculate_model_revision,
 )
 from vaaet.eligibility import production_evidence_errors
 from vaaet.exceptions import ArtifactNotFoundError, ArtifactValidationError
 from vaaet.lifecycle import ModelInputPolicy, TrainingMode
-from vaaet.settings import FEATURE_COLS, MODEL_STATE_LABELS, STATE_LABELS
+from vaaet.settings import FEATURE_COLS, MODEL_STATE_LABELS, MODEL_VERSION, STATE_LABELS
+
+
+def file_sha256(path: Path) -> str:
+    """Calcula el SHA-256 hexadecimal de un archivo del bundle."""
+
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def validate_manifest(
@@ -155,7 +160,7 @@ def _validate_versions(manifest: Mapping[str, object]) -> None:
         raise ArtifactValidationError("Artifact model version is incompatible with VAAET.")
     revision = manifest.get("model_revision")
     if contract == CONTRACT_VERSION and (
-        not isinstance(revision, str) or not _SHA256_PATTERN.fullmatch(revision)
+        not isinstance(revision, str) or not SHA256_PATTERN.fullmatch(revision)
     ):
         raise ArtifactValidationError("Bundle v3 requires a SHA-256 model_revision.")
 
@@ -414,7 +419,7 @@ def _validate_uuid(value: object, label: str) -> None:
 
 
 def _validate_fingerprint(value: object, label: str) -> None:
-    if not isinstance(value, str) or not _SHA256_PATTERN.fullmatch(value):
+    if not isinstance(value, str) or not SHA256_PATTERN.fullmatch(value):
         raise ArtifactValidationError(f"{label} must be SHA-256.")
 
 
@@ -464,9 +469,9 @@ def _validate_files(
         expected = file_entry.get("sha256")
         if not path.is_file():
             raise ArtifactNotFoundError(f"Missing artifact file: {name}")
-        if not isinstance(expected, str) or not _SHA256_PATTERN.fullmatch(expected):
+        if not isinstance(expected, str) or not SHA256_PATTERN.fullmatch(expected):
             raise ArtifactValidationError(f"Invalid SHA-256 entry for artifact file: {name}")
-        if _sha256(path) != expected:
+        if file_sha256(path) != expected:
             raise ArtifactValidationError(f"Checksum mismatch for artifact file: {name}")
     manifest = _load_manifest(directory)
     if manifest["contract_version"] == CONTRACT_VERSION and not historical_revision:

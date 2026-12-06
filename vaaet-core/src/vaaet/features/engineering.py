@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from vaaet.artifacts import FEATURE_SCHEMA_VERSION
+from vaaet.artifact_contract import FEATURE_SCHEMA_VERSION
 from vaaet.continuity import CONTINUITY_COLUMN, normalize_continuity_frame
 from vaaet.settings import FEATURE_COLS, LABELING_THRESHOLDS
 from vaaet.timestamps import traffic_local_hour

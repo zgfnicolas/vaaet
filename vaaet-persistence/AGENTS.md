@@ -59,6 +59,7 @@ Ejecutá desde este directorio (comandos vigentes hasta `T55`; luego `uv run …
 
 ```bash
 ruff check src tests
+lint-imports
 pyright src
 pytest
 python -m compileall -q src

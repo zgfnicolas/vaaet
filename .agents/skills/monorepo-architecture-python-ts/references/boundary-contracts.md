@@ -1,6 +1,6 @@
 # Borrador de contratos de fronteras verificables
 
-> `import-linter` está decidido por ADR-0044 §12 (se agrega como dependencia de desarrollo en la fase 3 del plan de arquitectura interna). `deptry` sigue siendo propuesta y requiere aprobación.
+> `import-linter` está decidido por ADR-0044 §12 y vigente en `vaaet-core` y `vaaet-persistence` (archivos `.importlinter`, paso `lint-imports` en CI); `vaaet-ml` lo incorpora en la fase 4. `deptry` sigue siendo propuesta y requiere aprobación.
 
 ## import-linter
 

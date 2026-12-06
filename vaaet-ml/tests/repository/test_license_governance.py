@@ -50,7 +50,6 @@ def test_executable_sources_and_notebooks_carry_agpl_notices() -> None:
         ML_ROOT / "src",
         ML_ROOT / "tests",
         ML_ROOT / "scripts",
-        ML_ROOT / "migrations",
         WORKSPACE_ROOT / ".github/workflows",
     )
     executable_files = [

@@ -15,7 +15,7 @@ from vaaet_ml.data.review_orchestration import (
     ReviewSubmissionResult,
     ReviewSubmissionStatus,
 )
-from vaaet_ml.data.review_widgets import build_review_widget
+from vaaet_ml.ui.review_widgets import build_review_widget
 
 
 class _Control:

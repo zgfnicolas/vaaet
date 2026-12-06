@@ -91,14 +91,14 @@ def test_database_review_and_reporting_keep_presentation_at_the_edge() -> None:
         "review_persistence.py",
         "review_export.py",
         "review_orchestration.py",
-        "review_widgets.py",
     ):
         assert data_root.joinpath(module).is_file()
-    for module in ("reporting_metrics.py", "reporting_summaries.py", "reporting_visuals.py"):
+    for module in ("reporting_summaries.py", "reporting_visuals.py"):
         assert evaluation_root.joinpath(module).is_file()
+    assert evaluation_root.parent.joinpath("metrics.py").is_file()
 
     review_service = data_root.joinpath("review_orchestration.py").read_text(encoding="utf-8")
-    review_widgets = data_root.joinpath("review_widgets.py").read_text(encoding="utf-8")
+    review_widgets = data_root.parent.joinpath("ui", "review_widgets.py").read_text(encoding="utf-8")
     database_facade = data_root.joinpath("database.py").read_text(encoding="utf-8")
     assert "ipywidgets" not in review_service
     assert "ipywidgets" in review_widgets

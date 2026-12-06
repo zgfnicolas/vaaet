@@ -21,7 +21,8 @@ Requiere Python 3.10–3.13. Instalar en orden desde `vaaet-ml/`:
 python -m pip install -e "../vaaet-core[vision,inference,dev]"
 python -m pip install -e "../vaaet-persistence[admin,dev]"
 python -m pip install -e ".[training,evaluation,visualization,database,dev]"
-ruff check src tests scripts migrations
+ruff check src tests scripts
+lint-imports
 pyright --project ../pyrightconfig.json
 pytest tests -v --tb=short -m "not postgres"
 ```

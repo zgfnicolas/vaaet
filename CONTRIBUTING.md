@@ -64,10 +64,11 @@ pytest tests -v --tb=short -m "not postgres"
 python -m compileall -q src tests
 
 # vaaet-ml/
-ruff check src tests scripts migrations
+ruff check src tests scripts
+lint-imports
 pyright --project ../pyrightconfig.json
 pytest tests -v --tb=short -m "not postgres"
-python -m compileall -q src tests scripts migrations
+python -m compileall -q src tests scripts
 ruff check notebooks --select F821
 python scripts/audit_notebooks.py notebooks
 ```

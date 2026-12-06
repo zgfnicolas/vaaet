@@ -1,0 +1,53 @@
+# Contratos de capas de vaaet-ml (ADR-0044 §4). Se verifican con `lint-imports`.
+
+[importlinter]
+root_package = vaaet_ml
+include_external_packages = True
+
+[importlinter:contract:lab-layers]
+name = Laboratorio por capas: evaluation lee training; training lee datos, features y métricas
+type = layers
+layers =
+    vaaet_ml.evaluation
+    vaaet_ml.training
+    vaaet_ml.data | vaaet_ml.features | vaaet_ml.metrics
+
+[importlinter:contract:ui-only-from-notebooks]
+name = Los widgets de notebook (vaaet_ml.ui) no los importa ningún otro módulo
+type = forbidden
+source_modules =
+    vaaet_ml.data
+    vaaet_ml.features
+    vaaet_ml.metrics
+    vaaet_ml.training
+    vaaet_ml.evaluation
+    vaaet_ml.dvc_registry
+    vaaet_ml.runtime
+    vaaet_ml.settings
+    vaaet_ml.exceptions
+    vaaet_ml.notebook_io
+    vaaet_ml.view_plan
+    vaaet_ml.workflow_config
+    vaaet_ml.workflow_presets
+    vaaet_ml.workflow_state
+forbidden_modules =
+    vaaet_ml.ui
+
+[importlinter:contract:widgets-only-in-ui]
+name = Sólo vaaet_ml.ui usa ipywidgets
+type = forbidden
+source_modules =
+    vaaet_ml.data
+    vaaet_ml.features
+    vaaet_ml.metrics
+    vaaet_ml.training
+    vaaet_ml.evaluation
+    vaaet_ml.dvc_registry
+    vaaet_ml.runtime
+    vaaet_ml.notebook_io
+    vaaet_ml.workflow_config
+    vaaet_ml.workflow_presets
+    vaaet_ml.workflow_state
+forbidden_modules =
+    ipywidgets
+allow_indirect_imports = True

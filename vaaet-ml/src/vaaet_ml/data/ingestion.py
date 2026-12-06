@@ -15,6 +15,7 @@ from typing import cast
 import pandas as pd
 from vaaet.artifacts import FEATURE_SCHEMA_VERSION
 from vaaet.continuity import CONTINUITY_COLUMN, normalize_continuity_frame
+from vaaet.lifecycle import TrainingMode
 from vaaet.settings import FEATURE_COLS
 from vaaet.timestamps import (
     count_naive_timestamps,
@@ -53,7 +54,6 @@ from vaaet_ml.data.review_audit import (
     validate_review_audit_manifest,
     verify_backup_review_audit,
 )
-from vaaet_ml.training.lifecycle import TrainingMode
 
 _BACKUP_BOOLEAN_COLUMNS = {
     "is_human_validated",

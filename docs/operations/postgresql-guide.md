@@ -121,7 +121,6 @@ requiere ensayo sobre una restauración y una ventana administrativa para subir
 a `0006`; `public.alembic_version` conserva la revisión exacta. `0005` corrige
 la serialización append-only del reviewer sin exigir privilegio `UPDATE` y
 `0006` agrega comprobantes inmutables y reconciliaciones enlazadas.
-La configuración histórica de ML delega temporalmente con advertencia.
 Los cuatro roles de workflow reciben sólo `SELECT` sobre esa tabla de control:
 es el permiso mínimo necesario para bloquear escrituras cuando la revisión no
 coincide con la requerida por el consumidor.

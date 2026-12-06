@@ -9,7 +9,7 @@ import pandas as pd
 from vaaet.features.engineering import engineer_features
 from vaaet.timestamps import normalize_timestamp_series, traffic_local_hour
 
-from vaaet_ml.evaluation.dataset_validation import audit_training_dataset
+from vaaet_ml.data.dataset_validation import audit_training_dataset
 from vaaet_ml.features.synthetic import (
     SYNTHETIC_ID_OFFSET,
     augment_with_synthetic,

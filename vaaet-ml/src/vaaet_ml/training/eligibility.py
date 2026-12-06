@@ -13,7 +13,7 @@ import pandas as pd
 from vaaet import eligibility as core_eligibility
 
 from vaaet_ml.data.datasets import build_group_ids
-from vaaet_ml.evaluation.reporting_metrics import false_alert_rate_upper_bound
+from vaaet_ml.metrics import false_alert_rate_upper_bound
 from vaaet_ml.training.lifecycle import TrainingMode
 
 __all__ = ["CandidateEligibility", "evaluate_candidate_eligibility"]

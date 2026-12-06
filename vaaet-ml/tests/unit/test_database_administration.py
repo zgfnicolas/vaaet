@@ -204,8 +204,8 @@ def test_alembic_environment_uses_typed_admin_settings_and_injected_connections(
     assert 'config.attributes.get("connection")' in source
     assert "create_admin_engine" in source
     assert "VAAET_DATABASE_ADMIN_URL" not in source
-    legacy_environment = Path(__file__).parents[2] / "migrations" / "env.py"
-    assert "vaaet_persistence.migrations" in legacy_environment.read_text(encoding="utf-8")
+    assert not (Path(__file__).parents[2] / "alembic.ini").exists()
+    assert not (Path(__file__).parents[2] / "migrations").exists()
 
 
 def test_role_provisioning_matches_v3_functions_and_immutable_inference() -> None:

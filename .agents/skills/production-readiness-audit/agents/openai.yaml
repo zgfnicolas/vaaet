@@ -1,0 +1,3 @@
+interface:
+  display_name: "Production Readiness Audit"
+  short_description: "Auditoría GO/NO GO de la demo VAAET"

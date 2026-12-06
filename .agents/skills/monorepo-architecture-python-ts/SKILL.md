@@ -9,7 +9,9 @@ Principio rector: compartí código, tooling y contratos; no compartas acoplamie
 
 Prioridades: Correctitud → Fronteras → Reproducibilidad → Seguridad → Velocidad de CI → DX → Reutilización.
 
-Esta skill decide **dónde vive cada cosa y qué puede depender de qué**. El "cuánto construir" lo decide `pragmatic-engineering-complexity-control`; la infraestructura AWS, `aws-demo-cloudformation-boto3`; el gate previo a la demo, `production-readiness-audit`.
+Esta skill es **guía operativa para agentes**, no normativa: describe el estado vigente y recomienda; las decisiones vinculantes viven en `AGENTS.md`, `docs/` y los ADR, y cambiar el nivel de orquestación (§1) exige un ADR nuevo. Los IDs `SPEC-xx` y `Txx` remiten a GitHub Issues del repositorio.
+
+Decide **dónde vive cada cosa y qué puede depender de qué**. El "cuánto construir" lo decide `pragmatic-engineering-complexity-control`; la infraestructura AWS, `aws-demo-cloudformation-boto3`; el gate previo a la demo, `production-readiness-audit`.
 
 ## 0. Antes de proponer cambios
 
@@ -47,8 +49,8 @@ Si alguien propone Turborepo o Nx, la respuesta por defecto es "todavía no", ci
 | Componente | Tipo | Import / artefacto | Puede depender de | Nunca depende de |
 |---|---|---|---|---|
 | `vaaet-core/` | librería portable | `vaaet` | terceros (OpenCV, Ultralytics, TF…) | `vaaet_persistence`, `vaaet_ml`, DB, DVC, Drive, notebooks, red |
-| `vaaet-persistence/` | librería (DB) | `vaaet_persistence` (+ extra `[analytics]`) | `vaaet` base | `vaaet_ml`, web |
-| `vaaet-ml/` | laboratorio (no desplegable) | `vaaet_ml`, 5 notebooks Colab | `vaaet`, `vaaet_persistence` | `vaaet-app`, `infra/aws` |
+| `vaaet-persistence/` | librería (DB) | `vaaet_persistence` (extras vigentes `admin`, `dev`; `[analytics]` planificado en SPEC-04/05) | `vaaet` base | `vaaet_ml`, web |
+| `vaaet-ml/` | laboratorio (no desplegable) | `vaaet_ml`, notebooks Colab (4 hoy; 5 planificados por ADR-0040) | `vaaet`, `vaaet_persistence` | `vaaet-app`, `infra/aws` |
 | `vaaet-app/api/` *(SPEC-06)* | app desplegable (FastAPI) | imagen `api` | `vaaet`, `vaaet_persistence[analytics]` | **`vaaet_ml`**, DVC CLI, Drive |
 | `vaaet-app/web/` *(SPEC-09)* | app desplegable (Next.js) | imagen `web` | sólo HTTP `/api/v1` + SSE (cliente tipado) | PostgreSQL, R2/DVC, módulos Python |
 | `infra/aws/` *(SPEC-13)* | tooling aislado | scripts boto3 + plantilla CFN | `boto3` (único) | cualquier paquete VAAET, en ambas direcciones |
@@ -94,7 +96,7 @@ Con frontera de red real (api ↔ web) la fuente de verdad es el contrato OpenAP
 
 El patrón vigente en `.github/workflows/ci.yml` es "affected por rutas": filtros `paths` del workflow + un job por componente con `working-directory` y matriz 3.10–3.13. Al tocar CI:
 
-- Agregá un job por componente nuevo (api, web, infra/aws) con su propia instalación mínima. El job de `api` instala `vaaet-core` y `vaaet-persistence[analytics]` y **no** `vaaet-ml`: así CI prueba la frontera, no sólo el código.
+- Agregá un job por componente nuevo (api, web, infra/aws) con su propia instalación mínima. El job de `api` instala `vaaet-core` y `vaaet-persistence[analytics]` (cuando ese extra exista) y **no** `vaaet-ml`: así CI prueba la frontera, no sólo el código.
 - Cambios en `.github/**`, `pyrightconfig.json`, `contracts/**` o en la librería base (`vaaet-core`) afectan a todos sus consumidores: no los filtres fuera de los jobs dependientes.
 - La base de comparación es `github.event.pull_request.base.sha || github.event.before` con `fetch-depth: 0` (ya usado en `repository-quality`); nunca `HEAD^1` ni checkout superficial cuando se calcula un diff.
 - Si los filtros por ruta pasan a ser por job (p. ej. `dorny/paths-filter`), agregá además una corrida completa periódica o en `push` a `develop`, para que un filtro mal escrito no esconda roturas.
@@ -107,7 +109,7 @@ El patrón vigente en `.github/workflows/ci.yml` es "affected por rutas": filtro
 - Imágenes publicadas en GHCR desde el tag público y referenciadas por **digest** (T53, ADR-0043); sin pesos YOLO ni bundles dentro.
 - Migraciones Alembic en un job `db-init` efímero, una sola vez antes de levantar `api`; nunca desde cada réplica ni al importar el módulo.
 - El modelo no se hornea en la imagen: `VAAET_MODEL_REVISION=model/prod-vX.Y.Z` se materializa en un volumen read-only y se valida antes de aceptar tráfico (rollback = cambiar una variable).
-- Un solo `docker-compose.yml` con perfiles (`dev`, `dev-s3`, `demo`); no hay `.env` global con valores reales, sólo `.env.example`.
+- Un solo `docker-compose.yml` (planificado, T38/SPEC-11) con perfiles (`dev`, `dev-s3`, `demo`); no hay `.env` global con valores reales, sólo `.env.example`.
 
 ## 7. Releases y ownership
 

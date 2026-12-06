@@ -5,7 +5,7 @@ description: Implementar, revisar y operar la infraestructura AWS de la demo VAA
 
 # Infraestructura AWS de la demo — CloudFormation + boto3
 
-Fuente normativa: [ADR-0043](../../../docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md), [plan de despliegue](../../../docs/plans/2026-12-05-aws-demo-deployment-plan.md), [runbook](../../../docs/operations/aws-temporary-demo-runbook.md), `SPEC-13` (#109) y tickets `T49`..`T54` (#110..#115). Leelos antes de implementar; esta skill los traduce a prácticas de código, no los reemplaza.
+Fuente normativa: [ADR-0043](../../../docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md), [plan de despliegue](../../../docs/plans/2026-12-05-aws-demo-deployment-plan.md), [runbook](../../../docs/operations/aws-temporary-demo-runbook.md), `SPEC-13` (#109) y tickets `T49`..`T54` (#110..#115). Leelos antes de implementar; esta skill los traduce a prácticas de código, no los reemplaza. La tabla de §0 es un resumen para orientarse: ante cualquier diferencia, manda el ADR.
 
 Prioridades: costo cero real → seguridad → reproducibilidad (todo en la plantilla y los scripts) → destrucción completa verificable → simplicidad.
 
@@ -16,7 +16,7 @@ Prioridades: costo cero real → seguridad → reproducibilidad (todo en la plan
 | Cuenta **nueva en plan Free**, `us-east-1` | sin cargos; se cierra sola al agotar créditos o a los 6 meses |
 | **Sin** AWS Organizations ni IAM Identity Center | ambos convierten la cuenta en plan Paid |
 | **Sin** Budgets, EventBridge Scheduler ni Cost Explorer API | el saldo se revisa a mano en la consola; cada consulta a Cost Explorer consume créditos |
-| **CloudFormation** (una plantilla, un stack) + **AWS CLI** para deploy/delete | **no CDK, no Terraform** (SPEC-11 excluye IaC de terceros; CDK agregaría Node, bootstrap y un stack extra que también hay que destruir) |
+| **CloudFormation** nativo (una plantilla, un stack) + **AWS CLI** para deploy/delete | ADR-0043 eligió CloudFormation y descartó Terraform (excluido por SPEC-11). **CDK no fue evaluado en el ADR**: adoptarlo sería un cambio de decisión que exige ADR nuevo. Recomendación de esta skill: no adoptarlo para la demo (sumaría Node, `cdk bootstrap` y un stack extra que también hay que destruir) |
 | **boto3** sólo para lo que la plantilla no expresa | preflight, status, operación, barrido de cierre y evidencia |
 | `aws login` (AWS CLI ≥ 2.32) con usuario IAM + MFA | **cero access keys** en disco, código, CI o `.env` |
 | Acceso admin sólo por **Session Manager** | sin puerto 22, llaves SSH ni bastión |
@@ -49,7 +49,7 @@ infra/aws/
 Invariantes que los tests deben verificar (detalle y ejemplos en `references/cloudformation.md`):
 
 - **Red**: VPC por defecto; un security group con ingreso **sólo 443 y 80** (80 para ACME y redirección), egress acotado a HTTPS (GHCR, Registro de modelos, emisión de certificados; agregá 80 de salida sólo si un paso lo exige y documentalo). Ninguna regla con puerto 22.
-- **Instancia**: `m7i-flex.large` (x86 Intel, perfil `demo-cpu` de ADR-0042; nunca Graviton/ARM ni `t2/t3.micro`), Amazon Linux 2023 vía parámetro SSM público de AMI (no IDs fijos), `MetadataOptions: HttpTokens: required, HttpPutResponseHopLimit: 1` para que los contenedores no hereden el rol.
+- **Instancia**: `m7i-flex.large` (x86 Intel, perfil `demo-cpu` de ADR-0042; nunca Graviton/ARM ni `t2/t3.micro`), Amazon Linux 2023 vía parámetro SSM público de AMI (no IDs fijos), lanzada desde un `AWS::EC2::LaunchTemplate` con `MetadataOptions: HttpTokens: required, HttpPutResponseHopLimit: 1` para que los contenedores no hereden el rol.
 - **Disco**: gp3 30 GB, `Encrypted: true`, `DeleteOnTermination: true`.
 - **Rol mínimo**: `AmazonSSMManagedInstanceCore` + lectura de parámetros **sólo** bajo el prefijo de la demo (`ssm:GetParameter(s)`, `ssm:GetParametersByPath` sobre `arn:aws:ssm:<región>:<cuenta>:parameter/<prefijo>/*` armado con `!Sub`). Sin `*` en recursos salvo lo que la política administrada requiera.
 - **Elastic IP** asociada a la instancia (consume créditos aun apagada: el teardown la libera).
@@ -58,7 +58,7 @@ Invariantes que los tests deben verificar (detalle y ejemplos en `references/clo
 - Parámetros de la plantilla para digests, tag público, prefijo SSM y fecha de vencimiento; sin valores sensibles por defecto.
 - Sin `DeletionPolicy: Retain` en nada: la demo debe destruirse completa con `delete-stack`.
 
-Validación: `cfn-lint template.yaml` sin errores + tests estructurales en pytest. Deploy real sólo manual (`aws cloudformation deploy --stack-name … --capabilities CAPABILITY_NAMED_IAM`, si usás `RoleName`), nunca desde CI.
+Validación: `cfn-lint template.yaml` sin errores + tests estructurales en pytest. El deploy real es manual (`needs-human`), nunca desde CI, y **siempre a través del comando `deploy` de `infra/aws/`**, que aplica los gates de tag público y verificador AGPL (§3.2, `RN-14`). No ejecutes `aws cloudformation deploy` a mano: es sólo el paso interno del script. Como la plantilla crea un rol IAM, el deploy necesita `--capabilities CAPABILITY_IAM` (o `CAPABILITY_NAMED_IAM` si se fija `RoleName`, que no hace falta).
 
 ## 3. Scripts boto3
 

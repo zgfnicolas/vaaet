@@ -37,7 +37,7 @@ Determiná sólo lo que varía: **commit/tag auditado, entorno y gate** (`ensayo
 | Severidad | Criterio en VAAET | Ejemplos |
 |---|---|---|
 | **P0 bloqueante** | compromiso de cuentas o datos, violación de `RN-05`/`RN-06`/`RN-14`, incumplimiento AGPL, riesgo de cargos reales, flujo crítico roto | secreto en imagen o bundle JS; `api` arranca con bundle sin validar; `Accident` asignado automáticamente; endpoint HITL sin authz; demo sin enlace al tag fuente; peso YOLO no redistribuible; cuenta AWS fuera del plan Free; video SISE publicado |
-| **P1 crítico** | debe corregirse antes de mostrar salvo aceptación firmada | `GET /hitl/queue` filtra `confidence` o `traffic_state` (sesgo, `RN-09`); matriz RBAC sin pruebas negativas; errores 500 con traza o SQL; PostgreSQL publicado en el host; puerto 22 abierto; IMDSv2 opcional; `teardown` sin `verify-teardown` probado |
+| **P1 crítico** | debe corregirse antes de mostrar salvo aceptación firmada | `GET /hitl/queue` filtra `confidence` o `traffic_state` (sesgo de confirmación; invariante HITL ciego de SPEC-06 y `docs/application-architecture.md` §5); matriz RBAC sin pruebas negativas; errores 500 con traza o SQL; PostgreSQL publicado en el host; puerto 22 abierto; IMDSv2 opcional; `teardown` sin `verify-teardown` probado |
 | **P2 alto** | degrada calidad, accesibilidad u operación | violaciones axe A/AA; RAM pico sin margen en `demo-cpu`; SSE que se corta detrás de Caddy; 404 con status 200; logs con payloads de video |
 | **P3 mejora** | pulido | textos, favicon, tiempos de carga no críticos |
 
@@ -78,7 +78,7 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 - Contraseñas con **Argon2id**; JWT en cookie `HttpOnly`, `SameSite=Lax`, `Secure` en `demo`; logout invalida la sesión.
 - RBAC de 6 roles con **fallo cerrado** (`403` por defecto) en cada endpoint; matriz positiva y negativa probada (SPEC-06). Autorización por objeto donde hay recursos por usuario.
 - Errores **RFC 9457** redactados: sin trazas, SQL, rutas internas ni nombres de tabla.
-- Cada operación usa el **rol SQL de mínimo privilegio** (`vaaet_app_runtime_role`, `vaaet_reviewer_role`, roles OLAP de lectura); nunca superuser (`RN-12`).
+- Cada operación usa el **rol SQL de mínimo privilegio** de [`docs/roles.md`](../../../docs/roles.md) (p. ej. `vaaet_reviewer_role` para HITL, `vaaet_inference_role` para el worker, `vaaet_olap_reader_role` para la capa semántica, o el rol que definan SPEC-04/SPEC-06 para auth y alertas); nunca superuser (`RN-12`).
 - Uploads de clips: tamaño y duración acotados, tipo validado en el servidor, nombres generados por el servidor, nada servido desde el directorio de upload.
 - Webhooks de alertas: payload redactado (sin DSN, URLs firmadas, imágenes), timeouts cortos, sin reintentos infinitos.
 - Rate limit en `/auth/login` y en la carga de clips (el worker CPU es el recurso más caro).
@@ -88,7 +88,7 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 ### 5.2 Integridad de datos y reglas de negocio
 - `api` no arranca si `VAAET_MODEL_REVISION` es `latest`, no existe o el manifiesto/checksums no validan (`RN-06`, fail-fast).
 - `Accident` nunca es automático; confirmarlo exige nota no vacía y `incident_context_reviewed=true` (`RN-05`) en API **y** UI.
-- Validaciones HITL *append-only* con comprobante transaccional; las correcciones encadenan por `supersedes_validation_id` (`RN-09`, `RN-10`).
+- Validaciones HITL *append-only* con comprobante transaccional (`RN-13`); las correcciones encadenan por `supersedes_validation_id` y sólo las cadenas resueltas cuentan (`RN-09`); un comprobante de auditoría pendiente bloquea (`RN-10`). Contrastá la redacción exacta en `docs/business-rules.md` antes de citar una RN en un hallazgo.
 - Doble envío de una validación o de un clip no duplica filas (idempotencia en servidor, no sólo botón deshabilitado).
 - Fidelidad `float64` de las 19 features de punta a punta (`RN-13`); publicación OLAP atómica con rollback (ADR-0039).
 - Evaluación *read-only* (`RN-08`): ningún endpoint ni notebook de evaluación escribe.

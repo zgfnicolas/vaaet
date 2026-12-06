@@ -71,34 +71,50 @@ Sin `VpcId` usa la VPC por defecto. Si la instalación de paquetes de Amazon Lin
     Properties: { Roles: [ !Ref InstanceRole ] }
 ```
 
-`SecureString` con la clave administrada `aws/ssm`: confirmá en el ensayo si el rol necesita `kms:Decrypt` explícito (con la clave administrada por AWS normalmente no; con una CMK propia sí, acotado a esa clave). Sin nombre fijo de rol se evita `CAPABILITY_NAMED_IAM`.
+`SecureString` con la clave administrada `aws/ssm`: confirmá en el ensayo si el rol necesita `kms:Decrypt` explícito (con la clave administrada por AWS normalmente no; con una CMK propia sí, acotado a esa clave). Sin nombre fijo de rol alcanza con `CAPABILITY_IAM` (con `RoleName` haría falta `CAPABILITY_NAMED_IAM`); el comando `deploy` de `infra/aws/` debe pasarla.
 
 ## 4. Instancia
 
+IMDSv2 con límite de saltos 1 se declara en un `AWS::EC2::LaunchTemplate` (`LaunchTemplateData.MetadataOptions`), que es donde CloudFormation documenta esa propiedad; la instancia referencia el template. No pongas `MetadataOptions` directo en `AWS::EC2::Instance` sin confirmar con `cfn-lint` que la versión vigente del esquema lo acepta.
+
 ```yaml
+  DemoLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        InstanceType: m7i-flex.large
+        ImageId: !Ref LatestAmiId
+        IamInstanceProfile: { Arn: !GetAtt InstanceProfile.Arn }
+        SecurityGroupIds: [ !GetAtt DemoSecurityGroup.GroupId ]
+        MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1, HttpEndpoint: enabled }
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: { VolumeType: gp3, VolumeSize: 30, Encrypted: true, DeleteOnTermination: true }
+        TagSpecifications:
+          - ResourceType: instance
+            Tags: [ { Key: project, Value: vaaet-demo }, { Key: expires-on, Value: !Ref ExpiresOn } ]
+          - ResourceType: volume
+            Tags: [ { Key: project, Value: vaaet-demo }, { Key: expires-on, Value: !Ref ExpiresOn } ]
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            set -euo pipefail
+            # Sin secretos: los valores se leen de ${ParameterPrefix} en runtime y nunca se imprimen.
+            # ... instalar Docker, leer parámetros, docker pull ${ApiImageDigest} ${WebImageDigest},
+            # ... docker compose --profile demo up -d
+      TagSpecifications:
+        - ResourceType: launch-template
+          Tags: [ { Key: project, Value: vaaet-demo }, { Key: expires-on, Value: !Ref ExpiresOn } ]
+
   DemoInstance:
     Type: AWS::EC2::Instance
     Properties:
-      InstanceType: m7i-flex.large
-      ImageId: !Ref LatestAmiId
-      IamInstanceProfile: !Ref InstanceProfile
-      SecurityGroupIds: [ !GetAtt DemoSecurityGroup.GroupId ]
-      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1, HttpEndpoint: enabled }
-      BlockDeviceMappings:
-        - DeviceName: /dev/xvda
-          Ebs: { VolumeType: gp3, VolumeSize: 30, Encrypted: true, DeleteOnTermination: true }
-      PropagateTagsToVolumeOnCreation: true
-      UserData:
-        Fn::Base64: !Sub |
-          #!/bin/bash
-          set -euo pipefail
-          # Sin secretos: los valores se leen de ${ParameterPrefix} en runtime y nunca se imprimen.
-          # ... instalar Docker, leer parámetros, docker pull ${ApiImageDigest} ${WebImageDigest},
-          # ... docker compose --profile demo up -d
-      Tags: [ { Key: project, Value: vaaet-demo }, { Key: expires-on, Value: !Ref ExpiresOn } ]
+      LaunchTemplate:
+        LaunchTemplateId: !Ref DemoLaunchTemplate
+        Version: !GetAtt DemoLaunchTemplate.LatestVersionNumber
 ```
 
-Si `MetadataOptions` no estuviera disponible directamente en el recurso en la versión usada, aplicalo con `AWS::EC2::LaunchTemplate` (`MetadataOptions` + `TagSpecifications`) y referenciá el template desde la instancia.
+El egress sólo 443 puede no alcanzar para instalar paquetes o Docker desde el `user-data`: validalo en el ensayo (T54) y, si hace falta 80 u otro destino, agregalo en la plantilla con comentario y test.
 
 ## 5. Elastic IP
 
@@ -149,14 +165,24 @@ def test_no_ssh_port():
         for rule in sg["Properties"].get("SecurityGroupIngress", []):
             assert not (rule["FromPort"] <= 22 <= rule["ToPort"])
 
-def test_imdsv2_hop_limit_one():
+def _launch_data():
+    templates = _of_type("AWS::EC2::LaunchTemplate").values()
+    assert templates, "la instancia debe lanzarse desde un LaunchTemplate"
+    return [lt["Properties"]["LaunchTemplateData"] for lt in templates]
+
+def test_instance_uses_launch_template():
     for inst in _of_type("AWS::EC2::Instance").values():
-        md = inst["Properties"]["MetadataOptions"]
+        assert "LaunchTemplate" in inst["Properties"]
+        assert "MetadataOptions" not in inst["Properties"]   # una sola fuente de verdad
+
+def test_imdsv2_hop_limit_one():
+    for data in _launch_data():
+        md = data["MetadataOptions"]
         assert md["HttpTokens"] == "required" and md["HttpPutResponseHopLimit"] == 1
 
 def test_volume_encrypted():
-    for inst in _of_type("AWS::EC2::Instance").values():
-        for bdm in inst["Properties"]["BlockDeviceMappings"]:
+    for data in _launch_data():
+        for bdm in data["BlockDeviceMappings"]:
             assert bdm["Ebs"]["Encrypted"] is True
 
 def test_user_data_has_no_secrets():
@@ -164,11 +190,14 @@ def test_user_data_has_no_secrets():
     assert not re.search(r"(?i)(password|secret|token|postgres(ql)?://)\s*[:=]\s*\S", text)
 
 def test_every_taggable_resource_has_project_tag():
-    taggable = {"AWS::EC2::SecurityGroup", "AWS::EC2::Instance", "AWS::EC2::EIP", "AWS::IAM::Role"}
+    taggable = {"AWS::EC2::SecurityGroup", "AWS::EC2::EIP", "AWS::IAM::Role"}
     for name, res in RESOURCES.items():
         if res["Type"] in taggable:
             keys = {t["Key"] for t in res["Properties"].get("Tags", [])}
             assert {"project", "expires-on"} <= keys, name
+    for data in _launch_data():   # instancia y volumen se etiquetan vía TagSpecifications
+        kinds = {spec["ResourceType"] for spec in data["TagSpecifications"]}
+        assert {"instance", "volume"} <= kinds
 ```
 
 Ajustá la regex de secretos para no producir falsos positivos con nombres de parámetros (p. ej. `JWT_SECRET_PARAM`), y agregá un test que verifique que el `Resource` de la política del rol contiene el prefijo y nunca `*`.

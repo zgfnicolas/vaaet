@@ -1,0 +1,3 @@
+interface:
+  display_name: "AWS Demo (CloudFormation + boto3)"
+  short_description: "Infra de la demo AWS según ADR-0043"

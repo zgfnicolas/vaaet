@@ -134,13 +134,13 @@ def window_speed(features: TrafficFeatures) -> float:
 
 Lo opuesto, a evitar: `float(x or 0)`, `try/except: pass`, valores por defecto que convierten datos corruptos en ceros plausibles. En un sistema de telemetría, un cero inventado es peor que una excepción.
 
-**Tripwire = medir antes de programar.** No agregues `prometheus_client` ni otra dependencia para esto: usá el logging estructurado existente (p. ej. `logs.jsonl` del laboratorio, logs JSON de la API) con un registro explícito.
+**Tripwire = medir antes de programar.** No agregues `prometheus_client` ni otra dependencia para esto: usá el logging estructurado del componente (`logging` de la librería estándar hoy; `logs.jsonl` del adaptador portable del laboratorio y logs JSON de la API cuando existan, T05 y SPEC-06) con un registro explícito.
 
 ```python
 # Registro explícito: no se crean tripwires sin dueño, fecha y decisión prevista.
 TRIPWIRES: dict[str, dict[str, str]] = {
     "clip_vfr_detected": {
-        "owner": "Facundo",
+        "owner": "maintainer",  # rol, no nombre propio
         "review_by": "2027-03-01",
         "decision_if_seen": "evaluar normalización previa de FPS en el worker",
     },
@@ -151,7 +151,7 @@ def tripwire(case: str, **context: object) -> None:
     logger.warning("tripwire", extra={"case": case, "owner": meta["owner"], **context})
 ```
 
-Reglas: un test falla si algún `review_by` ya venció (CI obliga a decidir); en la fecha, si nunca ocurrió → quitarlo y documentar "ignorado a propósito"; si ocurrió → programarlo con los datos observados.
+Reglas: los `review_by` vencidos se listan en un chequeo que corre en la revisión periódica o en `production-readiness-audit` (no como test que rompe CI por el paso del tiempo, sin relación con el PR en curso); en la fecha, si nunca ocurrió → quitarlo y documentar "ignorado a propósito"; si ocurrió → programarlo con los datos observados.
 
 **Arreglo manual** sólo si hay detección automática, script revisado con `--dry-run` por defecto, transacción, auditoría de quién lo corrió y un umbral de toil que dispare automatizar. En VAAET, cualquier corrección de datos HITL pasa por `vaaet-persistence` y sus comprobantes; nunca SQL suelto contra producción.
 

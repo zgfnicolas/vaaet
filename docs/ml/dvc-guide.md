@@ -125,8 +125,8 @@ vaaet-registry get --revision <commit-o-tag> --out ./bundles/historico --histori
   ```bash
   VAAET_MODEL_REVISION=model/prod-v3.1.0
   ```
-- Al inicializar el despliegue, el script de arranque materializa el bundle desde Cloudflare R2/S3 en un volumen local de sólo lectura y ejecuta `vaaet.artifacts.validate_manifest()` antes de aceptar tráfico HTTP (`RN-06`).
-- **Rollback instantáneo**: para revertir a la versión estable anterior basta actualizar `VAAET_MODEL_REVISION=model/prod-v3.0.0` y reiniciar el contenedor `api`, sin reconstruir imágenes ni alterar datos.
+- Al inicializar el despliegue, el servicio de un solo uso `model-init` materializa con `dvc get` el bundle desde Cloudflare R2/S3 en un volumen local de sólo lectura; `api` y `worker` ejecutan `vaaet.artifacts.validate_manifest()` al arrancar y no aceptan tráfico si falla (`RN-06`, [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) §6).
+- **Rollback instantáneo**: para revertir a la versión estable anterior basta actualizar `VAAET_MODEL_REVISION=model/prod-v3.0.0` volver a ejecutar `model-init` y reiniciar `api` y `worker`, sin reconstruir imágenes ni alterar datos.
 
 ---
 

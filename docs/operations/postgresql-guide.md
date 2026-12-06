@@ -154,7 +154,7 @@ explícito es la única autoridad del esquema.
 
 Antes de adoptar un servicio, probá en una base descartable:
 
-- PostgreSQL 14+ y endpoint administrativo directo;
+- PostgreSQL 17 y endpoint administrativo directo;
 - TLS con hostname y CA verificables;
 - creación de schemas y roles, grants y default privileges;
 - funciones `SECURITY DEFINER` para linaje;

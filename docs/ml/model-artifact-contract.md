@@ -52,8 +52,9 @@ legacy neutraliza las tres evidencias de calidad desconocidas tanto durante el
 entrenamiento como durante la inferencia, evitando una divergencia train/serve.
 
 Todo consumidor debe ejecutar `vaaet.artifacts.validate_manifest()` después de
-obtener el bundle y antes de cargar Keras o joblib. En la futura API, el worker
-es responsable de esa validación y de storage; la Web App sólo recibe referencias
+obtener el bundle y antes de cargar Keras o joblib. En la futura aplicación, el servicio de un solo uso `model-init` materializa el
+bundle en un volumen de sólo lectura, y la API y el worker ejecutan esta
+validación al arrancar y no arrancan si falla ([ADR-0044](../adr/0044-internal-layered-modular-architecture.md) §6); la Web App sólo recibe referencias
 por HTTP. Un campo ausente, JSON inválido, versión no soportada, schema/mapping
 incompatible, archivo faltante o checksum alterado rechaza el bundle con un
 error de dominio explícito.

@@ -5,7 +5,8 @@ Leé primero el [`AGENTS.md`](../AGENTS.md) raíz, las
 [modelo de datos](../docs/data-model.md).
 
 Este componente es la única autoridad de acceso PostgreSQL y migraciones de
-VAAET. Puede depender del core base, pero nunca de `vaaet_ml`, TensorFlow, YOLO,
+VAAET: todo el SQL del sistema vive acá, incluido el de la futura API, que sólo
+llama funciones ([ADR-0044](../docs/adr/0044-internal-layered-modular-architecture.md) §3). Puede depender del core base, pero nunca de `vaaet_ml`, TensorFlow, YOLO,
 DVC, Google Drive, Colab ni la futura aplicación.
 
 ## Invariantes
@@ -42,9 +43,19 @@ DVC, Google Drive, Colab ni la futura aplicación.
 - No modifiques revisiones publicadas; agregá una nueva revisión cuando cambie
   el schema.
 
+## Capas
+
+- Dominio puro: `constants`, `review_domain`.
+- Repositorios (funciones sobre `Connection`): `persistence`, `queries`,
+  `review_persistence`, `pipeline_runs`, `run_preparation`, `receipts`.
+- Infraestructura: `connection`, `settings`. Entrypoints: `audit` y migraciones.
+- *Planificado*: `app` (tablas de la aplicación), `semantic`, `olap` (runner
+  Medallón), `mining` (extra `[analytics]`) y una segunda cadena Alembic
+  independiente `migrations_olap/` para `postgres-olap`.
+
 ## Validación
 
-Ejecutá desde este directorio:
+Ejecutá desde este directorio (comandos vigentes hasta `T55`; luego `uv run …`):
 
 ```bash
 ruff check src tests

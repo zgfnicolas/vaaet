@@ -13,7 +13,7 @@ Prioridades: correctitud → seguridad → legibilidad → simplicidad → mante
 
 - **Hoy no existe TypeScript en el repo.** `vaaet-app/` está reservado: no se crea código, `package.json` ni scaffolding hasta que el ticket de SPEC-09 lo habilite (`.claude/rules/app-boundary.md`; el hook `PreToolUse` bloquea la ruta). Si te piden código TS antes, detenete y pedí el ticket.
 - Esta skill sirve ya para **revisar propuestas, redactar tickets y diseñar** el frontend; las reglas de §1–§12 aplican desde el primer commit de `vaaet-app/web`.
-- Las decisiones abiertas (versión de TS/Node, gestor de paquetes, generador OpenAPI, librería de validación, test runner unitario) se cierran en el ticket correspondiente; abajo figura la recomendación y quién decide. Agregar cualquier dependencia requiere aprobación.
+- Decidido en `docs/adr/0044-internal-layered-modular-architecture.md` §7 y §10: Node 26 LTS, pnpm, capas `app/` → `features/<dominio>/` → `components/ui/` y `lib/` (sin imports entre features), cliente `openapi-typescript` + `openapi-fetch`, Zod sólo para SSE y entradas no tipadas, Vitest, Playwright, ECharts. Las versiones exactas de Next, React y TypeScript se fijan en el lockfile al hacer el scaffold (`T30`). Cualquier otra dependencia requiere aprobación.
 
 Antes de escribir, determiná: pantalla y rol(es) de `docs/design.md`; si es Server o Client Component; qué endpoint de `/api/v1` o canal SSE consume; tamaño de los datos (cajas por frame, filas de tablas, puntos de series).
 
@@ -23,7 +23,7 @@ ADR-0040 fija a Next.js como **Frontend/BFF liviano de UI**. De ahí salen regla
 
 | Hace | No hace |
 |---|---|
-| SSR, enrutado, layout, tema, gráficos ECharts/Vega-Lite, `<canvas>` HUD, formularios | acceder a PostgreSQL, DVC, R2, Drive, rutas de artefactos o módulos Python |
+| SSR, enrutado, layout, tema, gráficos ECharts, `<canvas>` HUD, formularios | acceder a PostgreSQL, DVC, R2, Drive, rutas de artefactos o módulos Python |
 | reenviar la cookie de sesión al backend desde Server Components o Route Handlers | lógica de negocio, SQL, umbrales, cálculo de estados o de features |
 | ocultar navegación según el rol recibido del backend | ser la autoridad de autorización (el backend valida cada request) |
 | mostrar errores RFC 9457 del backend | inventar códigos o mensajes de error de dominio |
@@ -62,7 +62,7 @@ Next compila con su bundler (SWC/Turbopack), no con type stripping de Node. Base
 
 - `erasableSyntaxOnly` no es obligatorio para Next, pero lo mantenemos: prohíbe `enum`, `namespace` con runtime y parameter properties, que no aportan nada acá y complican compartir código con herramientas Node.
 - `exactOptionalPropertyTypes` choca a veces con tipos de librerías; si un caso lo exige, resolvelo localmente, no apagando el flag.
-- `noEmit`; el typecheck en CI es `tsc --noEmit` (o `next build`, que también lo corre). Versión de TS y Node (LTS) fijadas en el ticket de SPEC-09, con `engines` y archivo de versión de Node.
+- `noEmit`; el typecheck en CI es `tsc --noEmit` (o `next build`, que también lo corre). Node 26 LTS (`.nvmrc` y `engines`) y versión de TS fijada en el lockfile de `T30`.
 
 ## 3. Tipos
 
@@ -200,12 +200,13 @@ vaaet-app/web/src/
 | Herramienta | Estado |
 |---|---|
 | Next.js App Router + TS estricto + Tailwind | decidido (`docs/stack.md`, ADR-0040; Tailwind en SPEC-09) |
-| Playwright | elegido en el issue de SPEC-09 (#54); pendiente de registrar en `docs/testing.md` |
+| Playwright (E2E + axe) y Vitest (lógica pura) | decidido (ADR-0044 §7, `docs/testing.md`) |
 | ESLint con `typescript-eslint` `strictTypeChecked` | recomendado; config base en `references/tooling.md` |
-| Generador OpenAPI (`openapi-typescript` + `openapi-fetch`) | recomendado, a decidir en SPEC-09 |
-| Zod/Valibot para SSE y entradas no tipadas | a decidir (dependencia) |
+| Generador OpenAPI (`openapi-typescript` + `openapi-fetch`) | decidido (ADR-0044 §7) |
+| Zod para SSE y entradas no tipadas | decidido (ADR-0044 §7); no Valibot |
 | `eslint-plugin-sonarjs`, `knip`, `dependency-cruiser`, Biome | propuestas; sólo con un problema medido |
-| Gestor de paquetes y lockfile en `vaaet-app/web` | a decidir; un único lockfile, instalación congelada en CI (skill de monorepo) |
+| pnpm + Node 26 LTS, `pnpm-lock.yaml` en `vaaet-app/web` | decidido (ADR-0044 §10); `pnpm install --frozen-lockfile` en CI; no npm ni yarn |
+| ESLint `no-restricted-imports` para las capas | decidido (ADR-0044 §12) |
 | `p-limit`, Piscina, `worker_threads` | no aplican: el frontend no hace trabajo masivo ni CPU pesado |
 
 ## 12. Antipatrones específicos

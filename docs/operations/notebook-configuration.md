@@ -1,5 +1,7 @@
 # Configuración de workflows en notebooks
 
+> **Estado: vigente hasta `T09` y `SPEC-02`.** Describe los cuatro notebooks actuales y su uso de Google Drive. [ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md) retira Drive y [ADR-0044](../adr/0044-internal-layered-modular-architecture.md) fija los cinco notebooks `01_`..`05_` y el bootstrap con uv (`T56`); los tickets que lo implementan reescriben esta guía en el mismo PR.
+
 Las cuatro notebooks usan presets tipados. El preset es una receta completa:
 define entradas, requisitos, escrituras y próximos pasos antes de comenzar. Los
 valores predeterminados permiten `Run All` sin escribir en PostgreSQL, publicar

@@ -1,6 +1,6 @@
 # Modelo de datos PostgreSQL — `vaaet-db-v3`
 
-Estado: **Normativo y vigente** (`vaaet-persistence==0.3.3`, PostgreSQL 14+) · Última actualización: 2026-12-03
+Estado: **Normativo** (§1–§7 vigentes en `vaaet-persistence==0.3.3`; §8 planificado) · Versión soportada: **PostgreSQL 17** ([ADR-0044](adr/0044-internal-layered-modular-architecture.md)) · Última actualización: 2026-12-06
 
 Alembic es la única autoridad DDL ([ADR-0024](adr/0024-provider-neutral-postgresql-and-schema-as-code.md)).
 La fuente de verdad del schema son las revisiones `0001` a `0006` en
@@ -200,6 +200,19 @@ erDiagram
 
 ## 7. Roles, normalización y backups
 
-- **Roles de grupo**: `vaaet_collection_role`, `vaaet_inference_role`, `vaaet_training_role`, `vaaet_reviewer_role` (detalle completo en [roles y permisos](roles.md)). El administrador ejecuta `alembic upgrade head` y [`provision-roles.sql`](../vaaet-persistence/src/vaaet_persistence/migrations/provision-roles.sql).
+- **Roles de grupo vigentes**: `vaaet_collection_role`, `vaaet_inference_role`, `vaaet_training_role`, `vaaet_reviewer_role`. Los roles planificados de la aplicación y del almacén OLAP (`vaaet_app_runtime_role`, `vaaet_olap_*`) y el detalle de permisos viven en [roles y permisos](roles.md). El administrador ejecuta `alembic upgrade head` y [`provision-roles.sql`](../vaaet-persistence/src/vaaet_persistence/migrations/provision-roles.sql).
 - **Particionamiento**: no se particiona antes de 10 millones de filas o evidencia medida por tamaño/planes; llegado el caso se evaluará particionamiento mensual por `record_time`.
 - **Backups**: `pg_dump --format=custom --no-owner --no-acl --schema=vaaet_raw --schema=vaaet_ml --schema=vaaet_feedback --schema=vaaet_ops --file=vaaet-db-v3.backup`. La guía operativa completa vive en [`postgresql-guide.md`](operations/postgresql-guide.md).
+
+---
+
+## 8. Tablas planificadas por ADR-0044 *(planificado)*
+
+Las crean migraciones `0007+` de la cadena OLTP (`SPEC-04`, `T12`) y la cadena OLAP independiente (`migrations_olap/`, `T13`). Sus columnas definitivas se fijan en esas migraciones; acá se registra su propósito y su dueño.
+
+| Tabla | Base | Propósito | Escribe |
+|---|---|---|---|
+| `vaaet_ops.retraining_cuts` | `postgres-oltp` | **Corte de reentrenamiento** inmutable (`cut_id`, timestamp, motivo, autor) que delimita el lote del notebook `03_retrain_hitl_classifier` | `vaaet_app_runtime_role` (API `ml_ops` o `vaaet_ml.workflows.cuts`) |
+| `vaaet_ops.analysis_jobs` | `postgres-oltp` | Cola de jobs del worker (`queued`, `running`, `succeeded`, `failed`), tomada con `FOR UPDATE SKIP LOCKED`, concurrencia 1; incluye `heartbeat_at` y `attempts` para recuperar jobs huérfanos | `vaaet_app_runtime_role` (API y worker) |
+| Usuarios, fuentes de video, reglas y eventos de alertas | `postgres-oltp` | Tablas de la aplicación (`SPEC-06`, `SPEC-07`); reglas en `JSONB` validado | `vaaet_app_runtime_role` |
+| `ops.run_requests` | `postgres-olap` | Pedidos de corrida Medallón o rollback de `gold` emitidos por la API y consumidos por `olap-runner` | `vaaet_olap_operator_role` (inserta), `vaaet_olap_runner_role` (consume) |

@@ -2,7 +2,8 @@
 
 - Fecha: 2026-12-04
 - Estado: Activo (ejecutar **una fase por vez** con revisión humana al cierre de cada fase)
-- Referencias normativas: [roadmap.md](../roadmap.md), [stack.md](../stack.md), [application-architecture.md](../application-architecture.md), [design.md](../design.md), [analytics-architecture.md](../analytics-architecture.md), [roles.md](../roles.md), [ADR-0037](../adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](../adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](../adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [GLOSSARY.md](../../GLOSSARY.md)
+- Referencias normativas: [roadmap.md](../roadmap.md), [stack.md](../stack.md), [application-architecture.md](../application-architecture.md), [design.md](../design.md), [analytics-architecture.md](../analytics-architecture.md), [roles.md](../roles.md), [ADR-0037](../adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](../adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](../adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [ADR-0044](../adr/0044-internal-layered-modular-architecture.md), [GLOSSARY.md](../../GLOSSARY.md)
+- **Precedencia**: la asignación de specs a fases y el orden canónico viven en [roadmap.md](../roadmap.md); la arquitectura interna, los servicios de Compose, los roles SQL y la toolchain (uv + pnpm) en ADR-0044. Ante cualquier diferencia con el detalle de este plan, rigen esos documentos.
 
 ---
 
@@ -47,7 +48,7 @@ Cada fase se ejecuta en su propia rama/PR, preserva intactas las reglas `RN-01`.
 - Habilitar `vaaet-app/api` instalando únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`, `ADR-0040`).
 - Implementar autenticación (`Argon2` + JWT/sesión HTTP-only), RBAC de **6 roles granulares** (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
 - Implementar el Gestor de Fuentes de Video sobre `VideoSourcePort` (3 conectores: Replay 24/7, Carga manual de clips acotados y RTSP/HLS autenticado de 60 s) + push SSE.
-- Implementar alertas `JSONB` con *cooldown* + Webhook opcional, **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** 5–10 %), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints `ml_ops` (**Corte de reentrenamiento**).
+- Implementar alertas `JSONB` con *cooldown* + Webhook opcional, **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** `VAAET_HITL_BLIND_RATE=0.10`), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints `ml_ops` (**Corte de reentrenamiento**).
 - Entregar `docker-compose.yml` unificado (`postgres-oltp`, `postgres-olap`, `api`, `web`) para entorno `dev`.
 
 **Criterio de cierre**: contrato OpenAPI `/api/v1` verificado, pruebas de integración API + `postgres-oltp`/`postgres-olap`, validación *manifest-first* (`RN-06`) y pruebas negativas de autorización entre roles en verde.

@@ -1,7 +1,8 @@
 # AGENTS.md — VAAET Core
 
 Leé primero el [`AGENTS.md`](../AGENTS.md) raíz, las
-[reglas de negocio](../docs/business-rules.md) y [ADR-0021](../docs/adr/0021-portable-core-and-ml-laboratory-boundary.md).
+[reglas de negocio](../docs/business-rules.md) y [ADR-0021](../docs/adr/0021-portable-core-and-ml-laboratory-boundary.md) y
+[ADR-0044](../docs/adr/0044-internal-layered-modular-architecture.md) (capas internas).
 
 ## Alcance
 
@@ -13,9 +14,20 @@ persistencia ni rutas remotas.
 
 ## Contratos
 
-- APIs públicas: `vaaet.vision.analyze_video()`, `TrafficStatePrediction`,
-  `VideoAnalysisResult`, `vaaet.inference.load_traffic_bundle()` y
-  `TrafficStateEngine`.
+- APIs públicas: `vaaet.vision.analysis.analyze_video()` (`vaaet.vision` no
+  reexporta nada para no cargar OpenCV al importarse), `VideoAnalysisResult`,
+  `TrafficStatePrediction` (hoy en `vaaet.vision.pipeline`; pasa a
+  `vaaet.inference.types` con reexport en la fase 3 del
+  [plan](../docs/plans/2026-12-06-internal-architecture-plan.md)),
+  `vaaet.inference.{load_traffic_bundle, TrafficStateEngine, LoadedTrafficBundle, BundleLoadPurpose}`
+  y `vaaet.artifacts.validate_manifest()`.
+- Capas (ADR-0044 §2): dominio puro (`settings`, `contracts`, `features/*`,
+  `inference/policy`, `vision/{tracking,speed,telemetry,view_plan}`, …) sin I/O;
+  infraestructura (`vision/{video,detector,optical_flow,hud}`,
+  `inference/bundle`, `artifacts`); pipelines (`vision/pipeline`,
+  `vision/analysis`, `inference/engine`). El dominio no importa infraestructura.
+  Deuda conocida hasta la fase 3: `inference.engine` importa `vision.analysis`
+  y existe el ciclo `artifacts` ↔ `artifact_validation`.
 - El bundle v3 se valida antes de deserializar; conserva 19 features, tres
   salidas aprendidas y cuatro estados públicos. `Accident` nunca es automático.
 - Visión procesa clips finitos con Pipe-and-Filter síncrono, ordenado y una
@@ -45,7 +57,9 @@ formal.
 
 ## Calidad
 
-Desde `vaaet-core/`, instalar los extras estrictamente necesarios y ejecutar:
+Desde `vaaet-core/`, instalar los extras estrictamente necesarios y ejecutar
+(comandos `pip` vigentes hasta `T55`; luego `uv sync --locked` y `uv run …`,
+ADR-0044 §10):
 
 ```bash
 python -m pip install -e ".[vision,inference,dev]"

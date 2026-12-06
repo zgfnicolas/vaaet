@@ -17,6 +17,12 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Agregado
 
+- Arquitectura interna y toolchain en [`ADR-0044`](docs/adr/0044-internal-layered-modular-architecture.md), con plan por fases en [`docs/plans/2026-12-06-internal-architecture-plan.md`](docs/plans/2026-12-06-internal-architecture-plan.md):
+  - Monolito modular por capas en cada componente, Pipe-and-Filter en visión, inferencia y los nuevos `vaaet_ml.workflows`, y contratos de imports con import-linter y ESLint.
+  - Estructura de `vaaet-app/api` (`vaaet_api`, seis dominios `router` → `service` → `vaaet_persistence`, RFC 9457, engines por rol SQL) y de `vaaet-app/web` (`app` → `features` → `components/ui`/`lib`, ECharts, Vitest, Playwright, Zod, cliente OpenAPI sin drift, sesión JWT en cookie `HttpOnly`).
+  - Worker de jobs con cola persistida y concurrencia 1, continuidad de fuentes en vivo, SSE con `LISTEN/NOTIFY`, `model-init` para materializar el bundle, `olap-runner`, servicios de Compose y PostgreSQL 17.
+  - Roles SQL nuevos, parámetros HITL, fases canónicas del roadmap y cláusula de licencia AGPL del serving.
+  - **uv** (workspace raíz, `uv.lock` único) para Python y **pnpm** + Node 26 LTS para JavaScript, con migración en `SPEC-14`.
 - Cuatro skills compartidas en `.agents/skills/` (con enlaces simbólicos en `.claude/skills/`, metadatos `agents/openai.yaml` para Codex y mención en [`CONTRIBUTING.md`](CONTRIBUTING.md)), adaptadas a las specs `SPEC-06`..`SPEC-13` de GitHub Issues y a los ADR vigentes: [`monorepo-architecture-python-ts`](.agents/skills/monorepo-architecture-python-ts/SKILL.md) (nivel L0 justificado, grafo de dependencias entre componentes, contratos y disparadores de evolución), [`production-readiness-audit`](.agents/skills/production-readiness-audit/SKILL.md) (auditoría P0–P3 de la demo AGPL con veredicto GO/NO GO), [`pragmatic-engineering-complexity-control`](.agents/skills/pragmatic-engineering-complexity-control/SKILL.md) (puertas de una vía `RN-xx`, triage de casos borde y ADR de complejidad) y [`aws-demo-cloudformation-boto3`](.agents/skills/aws-demo-cloudformation-boto3/SKILL.md) (CloudFormation + boto3 según `ADR-0043`, sin CDK).
 - Dos skills de ingeniería de código en `.agents/skills/` (con enlaces en `.claude/skills/` y `agents/openai.yaml`): [`python-engineering`](.agents/skills/python-engineering/SKILL.md) (compatibilidad real 3.10–3.13, Pyright strict, jerarquía `VAAETError`, fidelidad `float64`, pipeline síncrono del core y asyncio acotado sólo en la API, límites de tamaño y adopción gradual de reglas Ruff como propuesta) y [`typescript-engineering`](.agents/skills/typescript-engineering/SKILL.md) (frontend Next.js/BFF de `SPEC-09`/`SPEC-10`: tipos generados desde OpenAPI, RFC 9457, sesión `HttpOnly`, guardas de rol como UX, Bandeja HITL ciega, Canvas HUD < 16 ms y SSE acotado; sin habilitar código en `vaaet-app/`).
 - Configuración de formato consistente y finales de línea LF en [`.editorconfig`](.editorconfig) y [`.gitattributes`](.gitattributes) para Python, TypeScript/Next.js, SQL, YAML, Docker y Markdown.
@@ -32,6 +38,14 @@ Todos los cambios relevantes del proyecto VAAET se documentan en este archivo, s
 
 ### Cambiado
 
+- Sincronización documental con `ADR-0044`:
+  - `RN-03` limitado a `vaaet-core`; PRD con worker y RTSP planificados.
+  - [`roles.md`](docs/roles.md) como fuente única del RBAC: fuentes de video para `admin`, revisión activa del modelo sólo lectura, Bandeja HITL sólo para `hitl_reviewer` y roles `vaaet_app_runtime_role`, `vaaet_olap_extractor_role` y `vaaet_olap_operator_role`.
+  - Tablas planificadas en [`data-model.md`](docs/data-model.md); [`roadmap.md`](docs/roadmap.md) como fuente canónica de fases.
+  - [`stack.md`](docs/stack.md), [`sad.md`](docs/sad.md), [`application-architecture.md`](docs/application-architecture.md), [`analytics-architecture.md`](docs/analytics-architecture.md), [`design.md`](docs/design.md), [`testing.md`](docs/testing.md), [`model-artifact-contract.md`](docs/ml/model-artifact-contract.md), [`dvc-guide.md`](docs/ml/dvc-guide.md) y el runbook AWS.
+  - `AGENTS.md` raíz y por componente, reglas de `.claude/` y `.agents/` alineadas, [`CONTRIBUTING.md`](CONTRIBUTING.md) y las skills de monorepo, Python y TypeScript.
+  - Convención «vigente / objetivo» en [`docs/index.md`](docs/index.md), plantilla de ADR al formato actual e índice de ADR como autoridad de estado.
+  - Comandos `pip` y guías de Drive marcados como vigentes hasta `T55` y `T09`.
 - Decisión sobre el despliegue de la demo AWS (implementación pendiente en `SPEC-13`):
   - [`ADR-0043`](docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md) fija una cuenta nueva en plan Free (sin cargos), un stack CloudFormation desplegado con AWS CLI, scripts boto3 en el futuro componente `infra/aws/`, encendido manual, Session Manager, Parameter Store, imágenes GHCR por digest y HTTPS con sslip.io + Caddy.
   - Reescritura de [`docs/operations/aws-temporary-demo-runbook.md`](docs/operations/aws-temporary-demo-runbook.md) y plan por tickets en [`docs/plans/2026-12-05-aws-demo-deployment-plan.md`](docs/plans/2026-12-05-aws-demo-deployment-plan.md).

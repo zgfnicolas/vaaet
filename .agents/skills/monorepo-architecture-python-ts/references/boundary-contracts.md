@@ -1,6 +1,6 @@
 # Borrador de contratos de fronteras verificables
 
-> Propuesta. `import-linter` y `deptry` son dependencias de desarrollo nuevas: requieren aprobación explícita antes de agregarlas a un `pyproject.toml` (AGENTS.md, "Límites").
+> `import-linter` está decidido por ADR-0044 §12 (se agrega como dependencia de desarrollo en la fase 3 del plan de arquitectura interna). `deptry` sigue siendo propuesta y requiere aprobación.
 
 ## import-linter
 

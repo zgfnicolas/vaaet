@@ -20,7 +20,7 @@ Monorepo de visión artificial y MLOps que convierte videos de tránsito vehicul
 | Componente | Responsabilidad | Stack principal |
 |---|---|---|
 | [`vaaet-core/`](vaaet-core/README.md) (`vaaet`) | Percepción, telemetría, 19 features, política temporal e inferencia portable | Python 3.10–3.13, OpenCV, YOLO 11, TF/Keras, scikit-learn |
-| [`vaaet-persistence/`](vaaet-persistence/README.md) (`vaaet_persistence`) | Configuración, consultas, escrituras idempotentes, auditoría y migraciones | PostgreSQL 14+, SQLAlchemy, psycopg2, Alembic |
+| [`vaaet-persistence/`](vaaet-persistence/README.md) (`vaaet_persistence`) | Configuración, consultas, escrituras idempotentes, auditoría y migraciones | PostgreSQL 17, SQLAlchemy, psycopg2, Alembic |
 | [`vaaet-ml/`](vaaet-ml/README.md) (`vaaet_ml`) | Cuatro notebooks Colab, entrenamiento, evaluación read-only, HITL y DVC | Google Colab, pandas, DVC, ipywidgets |
 | [`vaaet-app/`](vaaet-app/README.md) | Frontera reservada para futura API HTTP y Web App | Sin código ni dependencias aún |
 

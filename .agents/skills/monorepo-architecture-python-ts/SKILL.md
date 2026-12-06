@@ -17,8 +17,9 @@ Decide **dónde vive cada cosa y qué puede depender de qué**. El "cuánto cons
 
 1. Leé `AGENTS.md` (raíz) y el `AGENTS.md` del componente afectado. Leé bajo demanda `docs/stack.md`, `docs/application-architecture.md`, `docs/sad.md` y los ADR citados abajo.
 2. Si hay un plan activo en `docs/plans/` que cubre el cambio, ejecutá sólo la fase indicada.
-3. Estos cambios **requieren confirmación explícita y plan** (son límites del proyecto, no preferencias): agregar dependencias o herramientas (uv, pnpm, Turborepo, Nx, import-linter, deptry), crear componentes o carpetas raíz, mover código entre componentes, cambiar el orden de instalación, crear código en `vaaet-app/` sin el ticket que lo habilita. Proponelos con evidencia y esperá aprobación; no los apliques "de paso".
-4. El hook `protect_vaaet_boundaries.py` bloquea escrituras en `vaaet-app/` mientras esté reservado. Si te bloquea, no lo eludas: es la señal de que falta la aprobación del ticket.
+3. La arquitectura interna de cada componente y la toolchain están decididas en `docs/adr/0044-internal-layered-modular-architecture.md`: monolito modular por capas, uv (workspace raíz, `uv.lock` único) para Python, pnpm + Node 26 LTS para JS/TS, import-linter para contratos de capas. Su implementación sigue `SPEC-14` y el plan `docs/plans/2026-12-06-internal-architecture-plan.md`.
+4. Estos cambios **requieren confirmación explícita y plan** (son límites del proyecto, no preferencias): agregar otras dependencias o herramientas (Turborepo, Nx, deptry), crear componentes o carpetas raíz, mover código entre componentes, cambiar el orden de instalación, crear código en `vaaet-app/` sin el ticket que lo habilita. Proponelos con evidencia y esperá aprobación; no los apliques "de paso".
+5. El hook `protect_vaaet_boundaries.py` bloquea escrituras en `vaaet-app/` mientras esté reservado. Si te bloquea, no lo eludas: es la señal de que falta la aprobación del ticket.
 
 ## 1. Estado actual y nivel elegido
 
@@ -71,13 +72,13 @@ Reglas transversales:
 | Hook `PreToolUse` (`.claude/hooks/`, `.agents/hooks/`, `.codex/hooks/`) | vigente | escrituras en zonas reservadas, secretos, migraciones publicadas |
 | `vaaet-ml/tests/repository/test_repository_structure.py` | vigente | estructura, config multi-agente, enlaces Markdown |
 | CI instalando cada componente aislado (`persistence` sin `vaaet-ml`) | vigente | dependencias no declaradas *hacia arriba* fallan al importar |
-| `import-linter` (contratos `forbidden`/`independence`) | **propuesta** (dependencia nueva) | imports prohibidos estáticos, incluido código no ejecutado por tests |
+| `import-linter` (contratos `layers`/`forbidden`/`independence`) | **decidido** (ADR-0044 §12); se incorpora en la fase 3 del plan de arquitectura interna | imports prohibidos estáticos, incluido código no ejecutado por tests |
 | `deptry` por componente | **propuesta** | imports usados y no declarados en `pyproject.toml` |
 
-Cuando una tarea agregue la primera app (`vaaet-app/api`), recomendá incorporar import-linter con al menos estos contratos y pedí aprobación de la dependencia; el borrador está en `references/boundary-contracts.md`:
+Contratos mínimos decididos (ADR-0044 §12; borrador en `references/boundary-contracts.md`):
 - `vaaet` no importa `vaaet_persistence`, `vaaet_ml`, `sqlalchemy`, `psycopg*`, `dvc`, `boto3`.
 - `vaaet_persistence` no importa `vaaet_ml`.
-- la app `api` no importa `vaaet_ml`.
+- la app `api` no importa `vaaet_ml`, `vaaet_persistence.olap` ni `alembic`, y sus dominios no se importan entre sí.
 
 Para el lado TS (cuando exista `web`): ESLint `no-restricted-imports` alcanza mientras haya una sola app TS; `turbo boundaries` o Nx sólo con más paquetes TS (§8).
 
@@ -100,7 +101,7 @@ El patrón vigente en `.github/workflows/ci.yml` es "affected por rutas": filtro
 - Cambios en `.github/**`, `pyrightconfig.json`, `contracts/**` o en la librería base (`vaaet-core`) afectan a todos sus consumidores: no los filtres fuera de los jobs dependientes.
 - La base de comparación es `github.event.pull_request.base.sha || github.event.before` con `fetch-depth: 0` (ya usado en `repository-quality`); nunca `HEAD^1` ni checkout superficial cuando se calcula un diff.
 - Si los filtros por ruta pasan a ser por job (p. ej. `dorny/paths-filter`), agregá además una corrida completa periódica o en `push` a `develop`, para que un filtro mal escrito no esconda roturas.
-- No hay cache remoto de tareas; el cache de `pip`/`npm` de `actions/setup-*` alcanza. Cache remoto firmado sólo con orquestador (§8).
+- No hay cache remoto de tareas; el cache de uv (`astral-sh/setup-uv`) y de pnpm alcanza. Cache remoto firmado sólo con orquestador (§8).
 - Tests con efectos externos (PostgreSQL real, Colab, GPU, AWS) llevan marcador (`-m postgres`) o `needs-human`; nunca se reportan como ejecutados si no corrieron.
 
 ## 6. Build y despliegue por app
@@ -127,12 +128,12 @@ Ownership: con un único responsable, `CODEOWNERS` no aporta. Disparador para cr
 
 | Momento | Cambio esperado | Decisión que requiere |
 |---|---|---|
-| SPEC-06 (api) | nuevo componente Python desplegable; job CI; import-linter recomendado | ticket aprobado + aprobación de dependencias |
-| SPEC-09 (web) | primer proyecto TS: `package.json` propio con lockfile versionado e instalación congelada (`npm ci`/`pnpm install --frozen-lockfile`) dentro de `vaaet-app/web` | elegir gestor JS (recomendado: un único lockfile en `vaaet-app/web`, sin workspace JS raíz mientras haya una sola app TS) |
-| OpenAPI estable | `contracts/openapi/` + cliente TS generado + chequeo de drift | ubicación y generador |
-| > 1 paquete TS interno o CI lento | pnpm workspace + Turborepo (L1) | ADR nuevo |
+| SPEC-06 (api) | nuevo miembro del workspace uv (`vaaet-app/api`), job CI, contratos import-linter | `T20` (estructura en ADR-0044 §5) |
+| SPEC-09 (web) | primer proyecto TS: `package.json` propio con `pnpm-lock.yaml`, `packageManager`/`engines`, `.nvmrc` = 26 y `pnpm install --frozen-lockfile` dentro de `vaaet-app/web` | `T30` (decidido en ADR-0044 §7 y §10; sin workspace JS raíz mientras haya una sola app TS) |
+| OpenAPI estable | `contracts/openapi/vaaet-api-v1.json` + cliente `openapi-typescript`/`openapi-fetch` + chequeo de drift | decidido (ADR-0044 §7) |
+| > 1 paquete TS interno o CI lento | pnpm workspace + Turborepo (L1) | ADR nuevo (pnpm ya es el gestor) |
 | Muchos proyectos y equipos, polyglot gobernado | Nx (L2) con import-linter para Python | ADR nuevo |
-| Instalación Python inestable entre componentes | workspace uv con `uv.lock` (Single Version Policy) | ADR nuevo; revisar que TF/Ultralytics resuelvan juntos |
+| Workspace uv con `uv.lock` (Single Version Policy) | migración de `pip -e` a uv en CI, docs y bootstrap de notebooks | decidido (ADR-0044 §10); se implementa en `T55`/`T56` (`SPEC-14`) |
 
 Detalles, configuraciones de referencia y trampas de cada herramienta: `references/evolution-tooling.md`. Leelo sólo cuando el disparador se cumpla o el usuario lo pida.
 

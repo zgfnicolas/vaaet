@@ -9,7 +9,10 @@ batch en Google Colab; Python 3.10–3.13; licencia `AGPL-3.0-only`). Detalle en
 
 ## Comandos
 
-No existe paquete instalable raíz. En desarrollo y CI se instala primero
+No existe paquete instalable raíz. Estos comandos `pip` rigen hasta `T55`
+(`SPEC-14`), que los reemplaza por el workspace **uv** (`uv sync --locked`,
+`uv run …`); el frontend usará **pnpm** y Node 26 LTS
+([ADR-0044](docs/adr/0044-internal-layered-modular-architecture.md) §10). En desarrollo y CI se instala primero
 `vaaet-core`, luego `vaaet-persistence` y por último `vaaet-ml`:
 
 ```bash
@@ -38,12 +41,16 @@ git diff --check
 
 ## Arquitectura del monorepo
 
+Cada componente es un monolito modular por capas (entrypoints → aplicación →
+dominio ← infraestructura) con Pipe-and-Filter donde hay flujo por etapas; el
+detalle por componente vive en [ADR-0044](docs/adr/0044-internal-layered-modular-architecture.md).
+
 | Componente | Import | Regla de frontera y guía local |
 |---|---|---|
 | `vaaet-core/` | `vaaet` | Core portable (visión, 19 features, política de estados, bundle v3). Nunca importa `vaaet_ml`, DB, DVC, Drive ni notebooks. Ver [`vaaet-core/AGENTS.md`](vaaet-core/AGENTS.md). |
 | `vaaet-persistence/` | `vaaet_persistence` | Única autoridad PostgreSQL, auditoría, comprobantes y Alembic. Depende sólo del core base. Ver [`vaaet-persistence/AGENTS.md`](vaaet-persistence/AGENTS.md). |
-| `vaaet-ml/` | `vaaet_ml` | Cuatro notebooks Colab, datasets, entrenamiento, evaluación read-only, HITL y DVC. Ver [`vaaet-ml/AGENTS.md`](vaaet-ml/AGENTS.md). |
-| `vaaet-app/` | — | Reservado. Prohibido agregar API, frontend o dependencias sin alcance y contrato HTTP aprobados. |
+| `vaaet-ml/` | `vaaet_ml` | Cuatro notebooks Colab (cinco `01_`..`05_` desde `SPEC-02`), workflows por etapas, datasets, entrenamiento, evaluación read-only, HITL y DVC. Ver [`vaaet-ml/AGENTS.md`](vaaet-ml/AGENTS.md). |
+| `vaaet-app/` | — | Reservado hasta `T20` (`api`) y `T30` (`web`). Prohibido agregar API, frontend o dependencias antes; estructura objetivo en ADR-0044 §5–§7. |
 | `infra/aws/` *(planificado, `SPEC-13`)* | — | Sólo aprovisionamiento de la demo AWS (CloudFormation + boto3, [ADR-0043](docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md)); nunca importa paquetes VAAET ni es importado por ellos. |
 
 ## Dónde está cada cosa
@@ -57,7 +64,7 @@ git diff --check
 
 - **19 `FEATURE_COLS` e inferencia**: nombre, orden y semántica contractuales fijos; bundle v3 validado *manifest-first* antes de deserializar (`RN-04`, `RN-06`).
 - **Estados**: el MLP sólo aprende `Normal`, `Reduced` y `Congested`; `Accident` nunca es automático y exige validación humana con nota y contexto (`RN-05`).
-- **Visión y continuidad**: pipeline *Pipe-and-Filter* síncrono sin colas ni concurrencia implícita; `continuity_id` y `model_revision` inmutables; evaluación estrictamente *read-only*; detector con variante de referencia y perfiles de ejecución sujetos a control de equivalencia (`RN-02`, `RN-03`, `RN-08`, `RN-15`; esta última con implementación pendiente en `SPEC-12`).
+- **Visión y continuidad**: pipeline *Pipe-and-Filter* síncrono sin colas ni concurrencia implícita dentro de `vaaet-core` (la única cola permitida es la de jobs de `vaaet-app`, ADR-0044); `continuity_id` y `model_revision` inmutables; evaluación estrictamente *read-only*; detector con variante de referencia y perfiles de ejecución sujetos a control de equivalencia (`RN-02`, `RN-03`, `RN-08`, `RN-15`; esta última con implementación pendiente en `SPEC-12`).
 - **HITL y PostgreSQL**: sin auto-ground-truth; evidencia verificada obligatoria; Alembic como única autoridad DDL fuera de notebooks; fidelidad `float64` (`RN-09`..`RN-13`).
 - **Serving con YOLO (`vaaet-core[vision]`)**: sólo **demo pública AGPL-3.0** con activos aprobados y el [checklist](docs/governance/agpl-demo-release-checklist.md) completo, o licencia Ultralytics **Enterprise** verificada fuera de Git (`RN-14`, [ADR-0022](docs/adr/0022-agpl-public-demo-path.md)).
 

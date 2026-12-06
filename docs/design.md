@@ -76,7 +76,7 @@ El tema se controla mediante `data-theme="light" | "dark"` (persistido en prefer
 | **Accidente confirmado (`3`)** | `#991B1B` / `#FEF2F2` / `#FCA5A5` | `#F87171` / `#3B0A0A` / `#B91C1C` | `OctagonAlert` |
 | **Información / Abstención / Neutral** | `#0369A1` / `#F0F9FF` / `#BAE6FD` | `#38BDF8` / `#082F49` / `#075985` | `Info` / `HelpCircle` |
 
-### 3.3 Paleta para gráficos (ECharts / Vega-Lite, daltónico-segura)
+### 3.3 Paleta para gráficos (ECharts, daltónico-segura)
 - **Serie observada principal**: `#0070F3` (Light) / `#3291FF` (Dark) — línea continua `2px`.
 - **Serie estimada / esperada (STL / pronóstico)**: `#71717A` — línea discontinua `dashed` + banda de intervalo semitransparente (`opacity: 0.14`).
 - **Categorías / clusters**: `#0070F3`, `#10B981`, `#F59E0B`, `#8B5CF6`, `#EC4899` (máximo 5 series simultáneas; grilla en `--border-default`).
@@ -164,7 +164,7 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 | `MetricCard` | Tarjeta KPI vinculada a `contracts/metrics.yml`: valor `Geist Mono`, delta, flecha de dirección favorable, tooltip con definición del catálogo y badge de frescura (`gold`). |
 | `VideoHudPlayer` | Reproductor H.264 + `<canvas>` HUD, toggle `H`, selector de fuente activa, barra de calidad de señal SSE y fallback claro ante reconexión. |
 | `HitlBlindReviewCard` | Panel de revisión HITL que **oculta clase y probabilidades del MLP hasta el `POST`** de la **Etiqueta validada**, exige `notes` + check de contexto para `3: Accidente confirmado` y revela la comparación post-envío. |
-| `AnalyticsChartCard` | Contenedor ECharts/Vega-Lite con cabecera de metadatos (`data_version`, frescura, filtros), rótulo **Observado** vs. **Estimado**, botón **Ver como tabla** (accesibilidad) y descarga controlada. |
+| `AnalyticsChartCard` | Contenedor ECharts con cabecera de metadatos (`data_version`, frescura, filtros), rótulo **Observado** vs. **Estimado**, botón **Ver como tabla** (accesibilidad) y descarga controlada. |
 | `DataTable` | Tabla densa estilo Vercel (`40px` altura de fila, `tabular-nums`, paginación keyset, ordenamiento, estado vacío y modo tarjetas en `< 640px`). |
 | `AlertRuleEditor` | Editor tipado de reglas `JSONB` con condición, umbral, *cooldown* anti-spam y prueba de Webhook redactado. |
 
@@ -177,7 +177,7 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 | 1 | `/login` | Inicio de sesión | Público | Tarjeta centrada minimalista, email/usuario + contraseña, errores RFC 9457, aviso legal AGPL-3.0 |
 | 2 | `/monitor` | Monitoreo en vivo *(home operativa)* | Todos los autenticados | `VideoHudPlayer` con toggle HUD, estado de la última **Ventana operativa**, telemetría en vivo (velocidad, volumen, pesados, calidad) y feed de alertas SSE |
 | 3 | `/alerts` | Centro de alertas y reglas | Todos (lectura) · `admin` / `super_admin` (reglas globales) | Historial filtrable de alertas, estado de *cooldown*, `AlertRuleEditor` (`JSONB` + Webhook) |
-| 4 | `/hitl` | Bandeja HITL (Revisión humana) | `hitl_reviewer`, `super_admin` | Pestañas **Triage prioritario** y **Muestreo ciego**, reproductor de contexto `±2 min`, telemetría objetiva y `HitlBlindReviewCard` |
+| 4 | `/hitl` | Bandeja HITL (Revisión humana) | `hitl_reviewer` (matriz en [`roles.md`](roles.md)) | Pestañas **Triage prioritario** y **Muestreo ciego**, reproductor de contexto `±2 min`, telemetría objetiva y `HitlBlindReviewCard` |
 | 5 | `/sources` | Gestor de Fuentes de Video y Clips | `admin`, `super_admin` | Listado de conectores `VideoSourcePort` (Replay 24/7, Carga manual de clips H.264 con progreso de Worker, RTSP/HLS autenticado), botones Start/Stop y estado `continuity_id` |
 | 6 | `/analytics` | Data Warehousing, ROLAP y Minería Vial | `data_engineer`, `ml_engineer`, `super_admin` | **Salud Medallón** (versión `gold`, frescura, conteos en **Cuarentena de datos**, botón corrida manual / rollback para `data_engineer`), explorador ROLAP (`ROLLUP`/`CUBE` desde `metrics.yml`) y gráficos de minería clásica (STL+MAD, `Isolation Forest`, Clustering+ARI+PCA, Cadenas de Markov) |
 | 7 | `/ml` | Rendimiento, Deriva y Ciclo de Modelos | `ml_engineer`, `super_admin` | KPIs certificados (`F1-macro`, `Normal↔Congested`, `ECE`, `Kappa`, falsos/100 h), monitor de **Deriva de covariables** (PSI/KS por feature), chequeo estratificado de Paradoja de Simpson, progreso de **Memoria proxy decreciente** (`300/300/100`), catálogo de revisiones `vaaet-registry` y acción **Registrar Corte de reentrenamiento** |

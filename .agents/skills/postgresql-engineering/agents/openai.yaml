@@ -1,0 +1,3 @@
+interface:
+  display_name: "PostgreSQL Engineering (VAAET)"
+  short_description: "Modelado, SQL, Alembic y roles en PostgreSQL 17"

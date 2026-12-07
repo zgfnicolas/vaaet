@@ -1,0 +1,3 @@
+interface:
+  display_name: "Docker Production Containers (VAAET)"
+  short_description: "Imágenes uv/pnpm y docker-compose.yml de SPEC-11"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Layered Architecture (VAAET)"
+  short_description: "Capas internas por componente según ADR-0044"

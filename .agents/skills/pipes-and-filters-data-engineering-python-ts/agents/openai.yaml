@@ -1,0 +1,3 @@
+interface:
+  display_name: "Pipes and Filters (VAAET)"
+  short_description: "Visión, workflows, worker y Medallón por etapas"

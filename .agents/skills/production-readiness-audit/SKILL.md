@@ -114,7 +114,7 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 - Estados de UI: cargando/éxito/error con mensaje derivado del RFC 9457, no "Something went wrong".
 
 ### 5.6 Accesibilidad y dispositivos
-- WCAG 2.1 AA (objetivo de SPEC-09): foco visible, teclado completo, contraste en temas claro y oscuro, `prefers-reduced-motion`, `TrafficStatePill` con ícono + texto (no sólo color).
+- WCAG 2.2 AA (`docs/design.md` §1, principio 4; SPEC-09 nació con 2.1 AA): foco visible, teclado completo, contraste en temas claro y oscuro, `prefers-reduced-motion`, `TrafficStatePill` con ícono + texto (no sólo color).
 - Sin desborde horizontal en `360×800` y `1280×800`.
 - Navegadores: los que use la audiencia real (como mínimo Chromium y Firefox de escritorio); declarar el supuesto.
 

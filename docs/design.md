@@ -1,6 +1,6 @@
 # Sistema de diseño UX/UI — VAAET (`docs/design.md`)
 
-Estado: **Normativo para `vaaet-app/web`** · Última actualización: 2026-12-04
+Estado: **Normativo para `vaaet-app/web`** · Última actualización: 2026-12-08
 
 Este documento fija el lenguaje visual, los tokens de diseño, la accesibilidad, el catálogo de componentes y el inventario completo de pantallas del frontend Next.js de VAAET. La estética se inspira en **Vercel / Geist Design System**: interfaz técnica monocromática de altísimo contraste, bordes finos (`1px`), tipografía precisa con números tabulares y color reservado exclusivamente para semántica operativa (estados de tráfico, alertas, calidad de datos y acciones críticas).
 
@@ -13,7 +13,7 @@ Para arquitectura funcional y endpoints consultá [application-architecture.md](
 1. **Claridad técnica sobre decoración**: superficies limpias sin gradientes estridentes ni sombras pesadas; la jerarquía se construye con contraste tipográfico, espaciado generoso y bordes `1px`.
 2. **Color estrictamente semántico**: fuera de los estados del puente (`Normal`, `Reduced`, `Congested`, `Candidato de incidente`, `Accidente confirmado`), alertas y gráficas certificadas, toda la interfaz es escala de grises neutra (`#000` / `#FFF`).
 3. **Datos siempre auditables**: toda tarjeta de KPI o gráfico expone unidad, período, dirección favorable (`↑`/`↓`), antigüedad/frescura (`gold`) y distinción explícita entre **observado** y **estimado/simulado** (nunca depender sólo del color: combinar ícono + texto).
-4. **Mobile-first y accesibilidad WCAG 2.1 AA**: navegación usable en pantallas de `360px` y por teclado completo, foco visible siempre y respeto estricto a `prefers-reduced-motion`.
+4. **Mobile-first y accesibilidad WCAG 2.2 AA**: navegación usable en pantallas de `360px` y por teclado completo, foco visible siempre y nunca tapado por la topbar *sticky* (2.4.11), objetivos táctiles de al menos `24px` (`44px` en acciones críticas, 2.5.8), alternativa sin arrastre (2.5.7), ayuda en el mismo lugar en todas las pantallas (3.2.6), sin pedir dos veces el mismo dato en un flujo (3.3.7), inicio de sesión que permite pegar y gestores de contraseñas (3.3.8) y respeto estricto a `prefers-reduced-motion`.
 
 ---
 
@@ -174,7 +174,7 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 
 | # | Ruta Next.js | Pantalla | Roles permitidos | Bloques principales |
 |---|---|---|---|---|
-| 1 | `/login` | Inicio de sesión | Público | Tarjeta centrada minimalista, email/usuario + contraseña, errores RFC 9457, aviso legal AGPL-3.0 |
+| 1 | `/login` | Inicio de sesión | Público | Tarjeta centrada minimalista, email/usuario + contraseña, errores RFC 9457, aviso legal AGPL-3.0 y aviso de privacidad breve (responsable, finalidad, datos de sesión, retención, derechos y contacto; enlazado desde `/compliance`) |
 | 2 | `/monitor` | Monitoreo en vivo *(home operativa)* | Todos los autenticados | `VideoHudPlayer` con toggle HUD, estado de la última **Ventana operativa**, telemetría en vivo (velocidad, volumen, pesados, calidad) y feed de alertas SSE |
 | 3 | `/alerts` | Centro de alertas y reglas | Todos (lectura) · `admin` / `super_admin` (reglas globales) | Historial filtrable de alertas, estado de *cooldown*, `AlertRuleEditor` (`JSONB` + Webhook) |
 | 4 | `/hitl` | Bandeja HITL (Revisión humana) | `hitl_reviewer` (matriz en [`roles.md`](roles.md)) | Pestañas **Triage prioritario** y **Muestreo ciego**, reproductor de contexto `±2 min`, telemetría objetiva y `HitlBlindReviewCard` |
@@ -183,3 +183,5 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 | 7 | `/ml` | Rendimiento, Deriva y Ciclo de Modelos | `ml_engineer`, `super_admin` | KPIs certificados (`F1-macro`, `Normal↔Congested`, `ECE`, `Kappa`, falsos/100 h), monitor de **Deriva de covariables** (PSI/KS por feature), chequeo estratificado de Paradoja de Simpson, progreso de **Memoria proxy decreciente** (`300/300/100`), catálogo de revisiones `vaaet-registry` y acción **Registrar Corte de reentrenamiento** |
 | 8 | `/admin/users` | Gestión de usuarios, roles y gobernanza | `super_admin` | CRUD de cuentas con asignación de los 6 roles RBAC, auditoría de sesiones, estado de cumplimiento AGPL-3.0 y controles de cierre seguro de demo |
 | 9 | `/compliance` | Licencia AGPL-3.0 y Atribuciones | Público | Tag Git público exacto, enlace al repositorio fuente, licencia `AGPL-3.0-only`, atribución Ultralytics y resumen del inventario de activos aprobados |
+
+**Indexación**: ninguna ruta se indexa, tampoco las públicas (`/login`, `/compliance`): todas llevan `noindex` y `robots.txt` bloquea el rastreo. AGPL exige acceso al código desde la interfaz, no presencia en buscadores, y la demo es temporal. Las rutas privadas se protegen con sesión, no con `noindex`.

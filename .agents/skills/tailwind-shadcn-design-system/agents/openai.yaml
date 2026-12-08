@@ -1,0 +1,3 @@
+interface:
+  display_name: "Tailwind Design System (VAAET)"
+  short_description: "Tokens de docs/design.md en Tailwind v4, estados y primitivos"

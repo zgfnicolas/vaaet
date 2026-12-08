@@ -10,15 +10,20 @@
 #   perf     mejora de rendimiento medida
 #   test     pruebas añadidas o corregidas
 #   chore    mantenimiento o configuración sin cambio funcional
+#   build    empaquetado, dependencias o imágenes
+#   ci       workflows de GitHub Actions
+#   revert   reversión de un commit previo
 #
 # Scopes de VAAET cuando aclaren el cambio:
-#   core, ml, vision, features, inference, data, training, evaluation,
-#   artifacts, notebooks, docs, ci, dvc
+#   core, vision, features, inference, persistence, ml, data, training,
+#   evaluation, artifacts, notebooks, dvc, api, web, infra, docs, roles,
+#   plans, adr, ci, skills, deps, release
 #
 # Cuerpo opcional: explicá qué cambió, por qué, riesgos, limitaciones,
 # migración o impacto operativo. Separalo del asunto con una línea en blanco.
 #
 # Pie opcional: referenciá sólo tickets o issues existentes.
+# Con Squash and merge, el título del PR reemplaza este asunto en develop.
 # Refs: #123
 # BREAKING CHANGE: describí la incompatibilidad y la migración requerida.
 #

@@ -2,7 +2,7 @@
 
 Descripción breve del cambio y componente afectado (`vaaet-core`, `vaaet-persistence`, `vaaet-ml`, `docs`).
 
-Cierra #
+Closes #
 
 ## Tipo de cambio
 

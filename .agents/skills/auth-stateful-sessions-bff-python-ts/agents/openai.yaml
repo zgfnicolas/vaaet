@@ -1,0 +1,3 @@
+interface:
+  display_name: "Auth Stateful Sessions (VAAET)"
+  short_description: "Sesiones opacas con estado de ADR-0046 y Origin"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Observabilidad y confiabilidad (VAAET)"
+  short_description: "Logs JSON correlacionados, señales en PostgreSQL, timeouts, caché y rendimiento medido"

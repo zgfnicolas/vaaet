@@ -18,7 +18,7 @@ Prioridades: correctitud → integridad → seguridad → recuperabilidad → ma
 | Tabla y clave idempotente | `docs/data-model.md` §2 | define upsert, dedupe y comprobantes |
 | Rol que ejecuta | `docs/roles.md` §3 y ADR-0044 §8 | el permiso es parte del diseño, no un detalle |
 | Contrato tocado | 19 `FEATURE_COLS`, estados `0..2`/`0..3`, `model_revision`, `continuity_id`, `RN-05`/`RN-09`..`RN-13` | si se toca, es una puerta de una vía: plan + ADR |
-| Volumen | ~525.600 filas/año en `traffic_data` por fuente (ADR-0039); `analysis_jobs`: un job por segmento de 60 s, ~525k/año por fuente en vivo (definí retención); sesiones: miles | casi nada justifica particionar ni cachés; sí pensar retención |
+| Volumen | ~525.600 filas/año en `traffic_data` por fuente (ADR-0038); `analysis_jobs`: un job por segmento de 60 s, ~525k/año por fuente en vivo (definí retención); sesiones: miles | casi nada justifica particionar ni cachés; sí pensar retención |
 
 **Límites que exigen confirmación explícita** (`AGENTS.md`, `CLAUDE.md`): crear o modificar migraciones, roles o permisos PostgreSQL. Empezá en plan mode y esperá aprobación. Las revisiones publicadas `0001`–`0006` son inmutables (el hook `PreToolUse` las bloquea; la restitución de `0003` por `ADR-0045` fue una excepción única): un cambio de esquema siempre es una revisión nueva. Un esquema propuesto sin migración aprobada se entrega como diseño (DDL + tabla de decisiones), no como archivo en `versions/`.
 
@@ -170,8 +170,18 @@ Transacciones cortas y sin I/O externa adentro (ni HTTP, ni webhooks, ni DVC, ni
 - Backups lógicos: `pg_dump --format=custom` por esquema (comando en `docs/data-model.md` §7). Un backup sin restauración probada no es evidencia; medí el tiempo de restauración. PITR con WAL no está en el alcance (demo de 7 días en una sola instancia); si se pasa a producción, RPO/RTO van a un ADR.
 - `postgres-olap` es reconstruible desde el OLTP por backfill; el OLTP no.
 - Autovacuum siempre activo; `VACUUM FULL` y `REINDEX` no son mantenimiento programado.
-- Particionamiento: no antes de 10 millones de filas o evidencia de planes; candidato futuro, mensual por `record_time`.
 - Pool chico por proceso (`pool_size=2`, sin overflow por defecto); más conexiones no es más throughput.
+
+### 11.1 Escalera de escala
+
+Cada escalón se sube sólo con una métrica que muestre que el anterior no alcanza, y desde el escalón 4 con ADR:
+
+1. Consultas e índices (§6–§7, `pg_stat_statements`).
+2. Pool y presupuesto de conexiones (ver el punto anterior a esta sección).
+3. Instancia más grande (vertical); en la demo, otro tipo de EC2 sólo si el plan Free lo admite (ADR-0043).
+4. Particionamiento declarativo por rango mensual de `record_time`, con el umbral y el criterio de `docs/data-model.md` (ADR-0038). Su diseño concreto requiere ADR; como guía técnica de PostgreSQL, la clave primaria y los índices únicos deben incluir la columna de partición, las consultas calientes la filtran para que haya *pruning* (verificalo con `EXPLAIN`) y las particiones futuras se crean antes de necesitarlas, por migración o job con alerta. Retención: `DETACH PARTITION … CONCURRENTLY`, nunca `DELETE` masivo.
+5. Separación funcional: ya hecha, OLTP y `postgres-olap` aislados (ADR-0039).
+6. Réplica de lectura, replicación lógica, sharding (Citus o por aplicación) o un motor NoSQL: fuera de alcance. VAAET no tiene tenants ni volumen que lo justifiquen y `docs/stack.md` §4 descarta NoSQL. Si se reabre, el ADR declara qué lecturas toleran datos viejos y cómo se garantiza leer lo recién escrito.
 
 ## 12. Pruebas
 

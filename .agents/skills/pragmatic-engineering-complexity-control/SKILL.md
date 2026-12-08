@@ -165,6 +165,8 @@ Usá `docs/adr/0000-template.md` (es la plantilla del repo) y actualizá `docs/a
 - **Una o dos vías**: cuánto cuesta revertir y cómo.
 - **Criterios de éxito** medibles y **fecha de revisión**.
 - **Plan de salida** si no cumple.
+- **Estimación con la cuenta visible** cuando la decisión depende de volumen, latencia o disponibilidad: supuestos numerados y aritmética escrita (como las ~525.600 filas/año de ADR-0038), no sólo el resultado. Las disponibilidades en serie se multiplican: tres componentes al 99 % dan ≈ 97 %.
+- **Señal de revisión**: la métrica o el evento que reabre la decisión. Ejemplo de ADR-0044: Uvicorn de un solo proceso "es suficiente para la demo y se revisa si se pasa a producción".
 
 Preguntas de revisión: ¿la evidencia es de hoy? ¿se probó la alternativa simple? ¿lo puede operar una sola persona? ¿qué deja de ser posible? ¿hay fecha para comprobar que valió la pena?
 

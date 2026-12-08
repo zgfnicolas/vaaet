@@ -1,0 +1,3 @@
+interface:
+  display_name: "Git Workflow (VAAET)"
+  short_description: "Git Flow develop/main, ramas, Conventional Commits en voseo y releases"

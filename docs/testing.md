@@ -69,6 +69,31 @@ Los unitarios usan fixtures, `tmp_path`, `monkeypatch` y adaptadores falsos
 para filesystem, reloj, modelos, Drive, DVC, SQLAlchemy y widgets. Un mock
 aisla el borde externo; no reimplementa la lógica bajo prueba.
 
+## Inventario crítico
+
+Comportamientos P0/P1 con su fuente de verdad (oráculo), las capas que aportan evidencia y los tests que hoy los cubren. Un comportamiento figura como cubierto recién cuando su test se vio fallar ante el defecto que debe detectar (prueba de sensibilidad); este inventario todavía no registra ninguna, así que todos están pendientes de auditar. Los marcados con un ticket se prueban cuando ese ticket se implementa. Rutas: `core/` = `vaaet-core/tests/`, `per/` = `vaaet-persistence/tests/`, `ml/` = `vaaet-ml/tests/`. Cómo auditar y ampliar el inventario: skill [`critical-path-testing`](../.agents/skills/critical-path-testing/SKILL.md).
+
+| ID | Comportamiento | Prioridad | Oráculo | Capas | Tests actuales (a auditar) |
+|---|---|---|---|---|---|
+| FEAT-01 | Las 19 `FEATURE_COLS` mantienen nombre, orden y semántica | P0 | `RN-04`, `contracts/` | contrato | `core/contracts/` |
+| BUN-01 | El bundle v3 se valida por manifiesto **antes** de deserializar; uno inválido no carga | P0 | `RN-06`, `docs/ml/model-artifact-contract.md` | unit + contrato | `core/unit/test_inference_bundle.py`, `core/contracts/test_artifacts.py` |
+| STA-01 | `Accident` nunca sale del modelo ni de la política automática | P0 | `RN-05` | unit | `core/unit/test_traffic_state.py` |
+| HITL-01 | Sin auto-ground-truth: una etiqueta exige evidencia verificada y decisión humana | P0 | `RN-09`..`RN-11`, ADR-0031/0034/0036 | unit + integración `postgres` | `ml/unit/test_review_*.py`, `ml/unit/test_hitl_catalog*.py`, `per/unit/test_review_persistence.py` |
+| SEED-01 | Separación `SEED_BOOTSTRAP` / `HITL_RETRAINING` y holdout humano congelado | P0 | `RN-07`, ADR-0017/0018 | unit | `ml/unit/test_human_holdout.py`, `ml/unit/test_holdout_contract_storage.py` |
+| EVAL-01 | La evaluación Champion–Challenger es read-only: no crea `pipeline_run` ni escribe | P0 | `RN-08` | repositorio (hoy sólo estático) | `ml/repository/test_notebook_parity.py::test_evaluation_notebook_is_read_only_and_uses_shared_services` (revisa el notebook; falta un test de comportamiento que verifique que la evaluación no escribe) |
+| PER-01 | Cada escritura registra su comprobante en la misma transacción; repetirla no duplica | P0 | `RN-13`, ADR-0030/0032/0033 | unit + integración `postgres` | `per/integration/test_postgres_contract.py` (postgres), `per/unit/test_receipts.py` (unit) |
+| PER-02 | Las features se guardan como `DOUBLE PRECISION` sin pérdida (float64) | P0 | `RN-13` | integración `postgres` | `per/integration/test_postgres_contract.py`, `ml/integration/test_postgres_schema.py` |
+| ROLE-01 | Cada rol SQL sólo escribe lo que le corresponde (`insufficient_privilege` en el resto) | P0 | `RN-12`, `docs/roles.md`, `provision-roles.sql` | integración `postgres` | `per/integration/test_postgres_contract.py` |
+| CONT-01 | `continuity_id` y `model_revision` son inmutables | P0 | `RN-02`, `RN-07` | unit + integración | `core/unit/test_continuity.py` |
+| VIS-01 | Reinicio por transición de vista y descarte de minutos mixtos | P1 | `docs/testing.md` | unit con fakes | `core/unit/test_view_plan.py`, `core/unit/test_vision_pipeline.py` |
+| AUTH-01 *(T20+)* | Matriz rol → permiso de los 6 roles: `403` sin permiso, `401` sin sesión | P0 | `docs/roles.md` §4–§5, ADR-0046 | integración API | — |
+| SES-01 *(T20+)* | Sesión revocada o vencida (inactividad y absoluta) deja de servir; bloqueo tras 5 fallos | P0 | ADR-0046 | integración API + `postgres` | — |
+| HITL-02 *(T22+)* | Bandeja ciega: la predicción no se expone antes de la decisión; `Accident` exige nota y contexto | P0 | ADR-0044 §9, `RN-05` | integración API + E2E | — |
+| JOB-01 *(SPEC-07)* | Un job no se toma dos veces (`FOR UPDATE SKIP LOCKED`) y se recupera sin latido | P0 | `docs/testing.md` | integración `postgres` con dos conexiones | — |
+| AGPL-01 *(T31; verificador en T40)* | Aviso AGPL, enlace al tag y atribución Ultralytics visibles antes del primer upload | P0 | ADR-0022, `RN-14` | E2E | — |
+
+RN-08 (evaluación *read-only*) no tiene todavía un test de comportamiento: es el primer candidato para reforzar la suite.
+
 ## Ejecución local
 
 Desde la raíz, instalar el core antes del laboratorio y elegir los extras del

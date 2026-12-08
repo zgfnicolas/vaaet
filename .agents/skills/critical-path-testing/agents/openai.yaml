@@ -1,0 +1,3 @@
+interface:
+  display_name: "Testing crítico (VAAET)"
+  short_description: "Inventario P0, oráculos, sensibilidad y capas unit, postgres y E2E"

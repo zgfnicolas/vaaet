@@ -18,7 +18,10 @@ Reparto con las skills hermanas (no dupliques su contenido):
 | pnpm, Node 26, `package.json`, env, bots | `js-project-configuration` |
 | Cookie, sesiones, `Origin`, permisos | `auth-stateful-sessions-bff-python-ts`, `auth-accounts-passwords-authorization-python-ts` |
 | Contrato `/api/v1`, RFC 9457, paginación | `api-engineering-python-ts` |
-| Tokens visuales, 7 estados, primitivos | `docs/design.md` (no hay skill de design system; no agregues shadcn/Radix sin aprobación) |
+| Tokens visuales, 7 estados, primitivos | `docs/design.md` + `tailwind-shadcn-design-system` (shadcn/Radix sólo con aprobación) |
+| UX, feedback, formularios, HITL ciego | `ux-laws-react` |
+| Semántica, WCAG, status e indexación | `semantic-html-seo-a11y` |
+| AGPL, privacidad y terceros en el navegador | `web-compliance-readiness` |
 | Imagen y Compose | `docker-production-containers` |
 
 ## 0. Estado y condiciones de uso
@@ -246,7 +249,7 @@ export const config = { matcher: ["/((?!login|compliance|api|_next|favicon).*)"]
 |---|---|---|
 | Unit | Vitest | `permissions.ts` (mapa ruta × permiso igual a `roles.md` §5), mappers, formateo de fechas/números, parseo de SSE y de `searchParams`, `problemToState`, validación de `?next=` |
 | E2E | Playwright contra la API real de `SPEC-06` o un servidor stub del OpenAPI | Login OK y fallido (Problem sin trazas), logout que revoca, guardas para los 6 roles, `403`/`404`, `401` → `/login`, tema persistido, `prefers-reduced-motion`, `360×800` y `1280×800` sin scroll horizontal, AGPL visible |
-| Accesibilidad | axe en Playwright + teclado | Foco visible, labels, contraste WCAG 2.1 AA |
+| Accesibilidad | axe en Playwright + teclado | Foco visible, labels, contraste WCAG 2.2 AA (`design.md` §1, principio 4) |
 | Seguridad | Playwright llamando a la API directo | Un rol sin permiso recibe `403` también fuera de la UI |
 
 - Estados adversos obligatorios: API lenta, vacía, `401`, `403`, `404`, `409`, `422`, `500` y timeout.

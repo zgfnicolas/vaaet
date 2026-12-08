@@ -1,0 +1,3 @@
+interface:
+  display_name: "Web Compliance Readiness (VAAET)"
+  short_description: "Gate AGPL, Ley 25.326, terceros y claims del modelo"

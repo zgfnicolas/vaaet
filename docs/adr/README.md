@@ -64,3 +64,4 @@ fija la arquitectura interna de cada componente y la toolchain (uv + pnpm).
 | [0044](0044-internal-layered-modular-architecture.md) | Arquitectura interna por capas, monolito modular, Pipe-and-Filter y toolchain uv/pnpm | 2026-12-06 | Aceptada (sesión precisada por ADR-0046) |
 | [0045](0045-restore-migration-0003-bind-literal-correction.md) | Restitución de la corrección del literal `:legacy-` en la migración `0003` | 2026-12-06 | Aceptada |
 | [0046](0046-stateful-opaque-sessions-and-permission-catalog.md) | Sesiones opacas con estado y catálogo de permisos | 2026-12-06 | Aceptada |
+| [0047](0047-shared-psi-in-core-and-bundle-drift-reference.md) | PSI compartido en el core y perfil de referencia de deriva en el bundle | 2026-12-08 | Aceptada (implementación pendiente en `SPEC-05`) |

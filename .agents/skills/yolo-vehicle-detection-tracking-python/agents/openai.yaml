@@ -1,0 +1,3 @@
+interface:
+  display_name: "Detección y tracking con YOLO (VAAET)"
+  short_description: "Adaptador YOLO, perfiles de ejecución, control de equivalencia y licencia"

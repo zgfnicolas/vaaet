@@ -7,7 +7,7 @@ description: Diseñar, implementar, revisar y depurar los flujos por etapas (Pip
 
 Guía operativa para agentes. No reemplaza a `AGENTS.md`, ADR-0044 (§1, §2, §4, §6), ADR-0039, `docs/analytics-architecture.md`, `docs/business-rules.md` (`RN-02`, `RN-03`, `RN-08`, `RN-13`), `docs/sad.md` ni `docs/ml/model-artifact-contract.md`: ante conflicto, mandan ellos. `SPEC-xx` y `Txx` son GitHub Issues (`gh issue view <n>`).
 
-Dónde vive cada etapa lo decide `layered-architecture-python-ts`; el SQL de cada paso, `postgresql-engineering`; cuánto construir, `pragmatic-engineering-complexity-control`; el modelo dimensional, las métricas y la minería, `analytics-engineering-bi-python-ts`; el ciclo del MLP, `ml-lifecycle-tabular-mlp-python`; los notebooks, `notebooks-jupyter-colab-engineering`.
+Dónde vive cada etapa lo decide `layered-architecture-python-ts`; el SQL de cada paso, `postgresql-engineering`; cuánto construir, `pragmatic-engineering-complexity-control`; el modelo dimensional, las métricas y la minería, `analytics-engineering-bi-python-ts`; el ciclo del MLP, `ml-lifecycle-tabular-mlp-python`; los notebooks, `notebooks-jupyter-colab-engineering`; el detector y el tracker, `yolo-vehicle-detection-tracking-python`; la velocidad, `trajectory-speed-estimation-cv-python`.
 
 Prioridades: correctitud de los datos → determinismo y trazabilidad → idempotencia y recuperación → simplicidad → rendimiento medido.
 

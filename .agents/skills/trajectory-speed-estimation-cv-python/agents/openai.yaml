@@ -1,0 +1,3 @@
+interface:
+  display_name: "Trayectorias y velocidad (VAAET)"
+  short_description: "Anclaje, calibración, tiempo e incertidumbre de la velocidad vehicular"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "JS Project Configuration (VAAET)"
+  short_description: "pnpm 11 y Node 26 LTS para vaaet-app/web (T30)"

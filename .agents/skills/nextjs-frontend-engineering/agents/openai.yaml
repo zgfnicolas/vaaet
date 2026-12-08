@@ -1,0 +1,3 @@
+interface:
+  display_name: "Next.js Frontend Engineering (VAAET)"
+  short_description: "vaaet-app/web: estructura, cliente /api/v1, mutaciones, guardas y pruebas"

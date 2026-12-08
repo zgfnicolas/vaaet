@@ -1,0 +1,3 @@
+interface:
+  display_name: "API Engineering (VAAET)"
+  short_description: "API REST FastAPI /api/v1: contrato, RFC 9457, SSE, jobs y webhooks"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Auth Accounts, Passwords and Authorization (VAAET)"
+  short_description: "Argon2id, login sin enumeración y permisos de roles.md"

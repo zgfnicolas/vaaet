@@ -1,0 +1,3 @@
+interface:
+  display_name: "CI/CD GitHub Actions (VAAET)"
+  short_description: "Workflows endurecidos, check requerido, uv/pnpm en CI e imágenes GHCR"

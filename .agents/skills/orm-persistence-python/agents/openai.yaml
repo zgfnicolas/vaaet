@@ -1,0 +1,3 @@
+interface:
+  display_name: "Persistencia Python (VAAET)"
+  short_description: "SQLAlchemy Core síncrono con text(), engines por rol y transacciones"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Ciclo de vida del MLP (VAAET)"
+  short_description: "Splits sin fuga, calibración, gates, Champion–Challenger y bundle v3"

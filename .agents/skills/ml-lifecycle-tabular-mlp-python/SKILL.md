@@ -9,7 +9,7 @@ Guía operativa para agentes, derivada de SKL-MLOPS-001 v1.0 y SKL-MLP-TAB-001 v
 
 Fuentes canónicas (ante conflicto, mandan ellas): [`vaaet-ml/AGENTS.md`](../../../vaaet-ml/AGENTS.md), [`docs/ml/model-card.md`](../../../docs/ml/model-card.md), [`docs/ml/model-artifact-contract.md`](../../../docs/ml/model-artifact-contract.md), [`docs/ml/training-observability.md`](../../../docs/ml/training-observability.md), [`docs/ml/kpis.md`](../../../docs/ml/kpis.md), [`docs/ml/human-annotation-protocol.md`](../../../docs/ml/human-annotation-protocol.md), [`docs/ml/dvc-guide.md`](../../../docs/ml/dvc-guide.md), `docs/business-rules.md` (`RN-04` a `RN-13`), ADR-0014, ADR-0017, ADR-0018, ADR-0019, ADR-0021 (frontera core/laboratorio), ADR-0026, ADR-0027 y ADR-0031 a ADR-0036 (catálogo HITL).
 
-Delegaciones: notebooks y Colab en `notebooks-jupyter-colab-engineering`; drift, EDA y minería de producción en `analytics-engineering-bi-python-ts`; etapas de inferencia en `pipes-and-filters-data-engineering-python-ts`; pruebas P0 en `critical-path-testing`; detector YOLO y perfiles de ejecución en ADR-0042 y `docs/plans/2026-12-05-detector-efficiency-plan.md` (`RN-15`).
+Delegaciones: notebooks y Colab en `notebooks-jupyter-colab-engineering`; drift, EDA y minería de producción en `analytics-engineering-bi-python-ts`; etapas de inferencia en `pipes-and-filters-data-engineering-python-ts`; pruebas P0 en `critical-path-testing`; detector YOLO y perfiles de ejecución en `yolo-vehicle-detection-tracking-python` (ADR-0042, `RN-15`); velocidad y calibración en `trajectory-speed-estimation-cv-python`.
 
 Prioridades: validez de la evaluación → seguridad operacional (`RN-05`) → valor sobre lo vigente → trazabilidad → costo → sofisticación.
 

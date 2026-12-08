@@ -31,11 +31,11 @@ Consecuencias del plan Free sin organización: sin custom properties, custom rol
 | Área | Estado actual | Objetivo | Riesgo si no |
 |---|---|---|---|
 | Rama por defecto | `develop` | Igual | — |
-| Rulesets de rama | `protect-main` y `protect-develop`: sin borrado ni force push, PR obligatorio con 0 aprobaciones, check `repository-quality`, métodos `merge, squash, rebase` | `develop`: `squash` + `merge` (este para el sync desde `main`); `main`: sólo `merge`. Sin `rebase` | Un ticket mergeado con merge commit ensucia `develop`; un release squasheado rompe el ancestro común y genera conflictos falsos |
+| Rulesets de rama | `protect-main` y `protect-develop`: sin borrado ni force push, PR obligatorio con 0 aprobaciones, check `repository-quality`, métodos: `develop` `squash` + `merge` (este para el sync desde `main`), `main` sólo `merge`; rebase deshabilitado también a nivel repositorio (aplicado 2026-12-08) | Igual | Un ticket mergeado con merge commit ensucia `develop`; un release squasheado rompe el ancestro común y genera conflictos falsos |
 | Ruleset de tags | `protect-immutable-tags` (`v*`, `model/prod-*`): sin borrado ni update | Igual + **immutable releases** | Release editable después de publicado |
 | Checks requeridos | Sólo `repository-quality` | Un agregador `ci-ok` que dependa de todos los jobs (ver `cicd-github-actions`) | Un PR con tests rojos puede mergearse |
-| Título del squash | `COMMIT_OR_PR_TITLE` / `COMMIT_MESSAGES` | `PR_TITLE` / `PR_BODY` (o `BLANK`) | Con un solo commit, el título del PR se ignora |
-| Seguridad | Secret scanning, push protection, Dependabot alerts y security updates **desactivados**; private vulnerability reporting **desactivado** (`SECURITY.md` lo presenta como el canal previsto, condicionado a habilitarlo) | Todo activado (gratis en repos públicos) | Un secreto llega a la historia pública sin aviso; el canal de `SECURITY.md` no funciona |
+| Título del squash | `PR_TITLE` / `PR_BODY` (aplicado 2026-12-08) | Igual | Con un solo commit, el título del PR se ignora |
+| Seguridad | Secret scanning, push protection, Dependabot alerts y security updates, y private vulnerability reporting **activados** (2026-12-08). Validity checks y patrones genéricos siguen desactivados: requieren GitHub Secret Protection, que es pago | Igual; `dependabot.yml` y CodeQL siguen como propuesta (§4) | Un secreto llega a la historia pública sin aviso; el canal de `SECURITY.md` no funciona |
 | Actions | Token por defecto de sólo lectura; Actions no aprueba PRs; actions por tag (`@v4`); `release.yml` con `contents: write` a nivel workflow | SHA pinning + Dependabot de `github-actions`; permisos por job | Una action comprometida por tag móvil |
 | Releases | Ningún tag ni Release publicado; `CHANGELOG.md` llega a `4.9.3` | Retomar en el próximo release con tag + Release | Versiones sin artefacto trazable |
 | `CODEOWNERS`, `dependabot.yml`, labels | Ausentes | `dependabot.yml` como propuesta (§4); `CODEOWNERS` opcional (un solo dueño) | — |
@@ -90,11 +90,11 @@ Ambas: `deletion`, `non_fast_forward`, `required_status_checks` con `ci-ok` (cua
 
 | Control | Acción |
 |---|---|
-| Secret scanning + push protection + validity checks | Proponer como prioridad alta |
-| Dependabot alerts + security updates | Proponer como prioridad alta |
+| Secret scanning + push protection + validity checks | Secret scanning y push protection **activados** (2026-12-08); validity checks requieren Secret Protection (pago) |
+| Dependabot alerts + security updates | **Activados** (2026-12-08): las security updates abren PRs que se revisan como cualquier otro |
 | `dependabot.yml` (propuesta; archivo nuevo que abre PRs de dependencias) | `pip` por componente, `github-actions`, `docker` (desde `T53`); semanal, agrupado, `cooldown` de 7 días. Toda dependencia nueva sigue requiriendo aprobación y registro en [`third-party-licenses.md`](../../../docs/governance/third-party-licenses.md) |
 | Code scanning (CodeQL default setup, Python y luego JS/TS) | Proponer |
-| Private vulnerability reporting | Proponer, para que `SECURITY.md` sea cierto |
+| Private vulnerability reporting | **Activado** (2026-12-08); `SECURITY.md` lo anuncia como canal operativo |
 | Dependency review en PRs | Propuesta, con política de licencias compatible con AGPL-3.0 |
 
 ```sh

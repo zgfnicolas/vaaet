@@ -103,3 +103,21 @@ _Evitar_: Actualización parcial, carga en caliente sobre tableros
 **Catálogo de métricas**:
 Fuente única y versionada que define la fórmula, unidad, grano, responsable, meta y dirección favorable de cada indicador consumido por tableros y reportes.
 _Evitar_: Fórmulas repetidas en frontend, KPIs sin dueño
+
+## Acceso a la aplicación
+
+**Usuario**:
+Persona con una cuenta propia en la aplicación web, creada por un `super_admin`, que tiene exactamente un **Rol**.
+_Evitar_: Cuenta compartida, operador genérico, revisor (para la cuenta)
+
+**Rol**:
+Perfil operativo fijo de un **Usuario** (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer` o `ml_engineer`) que determina qué **Permisos** tiene.
+_Evitar_: Grupo, nivel de acceso, rol SQL (para el perfil de la persona)
+
+**Permiso**:
+Capacidad nombrada para ejecutar una acción de la aplicación, como revisar la Bandeja HITL o gestionar fuentes, que se concede a través del **Rol** y nunca directamente al **Usuario**.
+_Evitar_: Rol (para la acción), privilegio
+
+**Sesión de acceso**:
+Período autenticado de un **Usuario** en un navegador, que termina por cierre, por inactividad, por vencimiento o porque un `super_admin` la revoca, y que deja de valer en ese mismo momento.
+_Evitar_: Sesión (a secas, que se confunde con la sesión de revisión HITL), token, login

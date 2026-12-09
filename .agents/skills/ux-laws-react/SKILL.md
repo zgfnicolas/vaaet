@@ -1,6 +1,6 @@
 ---
 name: ux-laws-react
-description: Aplicar leyes de UX, Gestalt, carga cognitiva, heurísticas de Nielsen y WCAG al diseño e implementación de las pantallas de vaaet-app/web (React 19, Next.js App Router; bloqueado hasta T30) — consolas operativas de monitoreo en vivo, Bandeja HITL ciega, alertas, fuentes, tableros ROLAP/ML y administración, para 6 roles con uso frecuente y experto — jerarquía con una acción primaria, estado en la URL, feedback inmediato y estados completos (carga, vacío, sin resultados, error RFC 9457, sin permiso, parcial, desactualizado, reconectando), formularios con labels y errores asociados, protección proporcional en acciones de alto impacto (confirmar Accidente, revocar sesiones, cambiar roles, borrar fuentes), atajos de teclado (H para el HUD), observado vs estimado, frescura de datos, español rioplatense formal con voseo y formatos es-AR, sin dark patterns. Usala siempre que se diseñe, implemente o revise una pantalla, flujo, formulario, tabla, diálogo, toast o mensaje de vaaet-app/web, o se prepare SPEC-09/SPEC-10, aunque no se diga "UX".
+description: Aplicar leyes de UX, Gestalt, carga cognitiva, heurísticas de Nielsen y WCAG al diseño e implementación de las pantallas de vaaet-app/web (SPA React 19 con Vite, ADR-0049; bloqueado hasta T30) — consolas operativas de monitoreo en vivo, Bandeja HITL ciega, alertas, fuentes, tableros ROLAP/ML y administración, para 6 roles con uso frecuente y experto — jerarquía con una acción primaria, estado en la URL, feedback inmediato y estados completos (carga, vacío, sin resultados, error RFC 9457, sin permiso, parcial, desactualizado, reconectando), formularios con labels y errores asociados, protección proporcional en acciones de alto impacto (confirmar Accidente, revocar sesiones, cambiar roles, borrar fuentes), atajos de teclado (H para el HUD), observado vs estimado, frescura de datos, español rioplatense formal con voseo y formatos es-AR, sin dark patterns. Usala siempre que se diseñe, implemente o revise una pantalla, flujo, formulario, tabla, diálogo, toast o mensaje de vaaet-app/web, o se prepare SPEC-09/SPEC-10, aunque no se diga "UX".
 ---
 
 # Leyes de UX aplicadas a `vaaet-app/web`
@@ -9,7 +9,7 @@ Guía operativa para agentes, derivada de SKL-UX-PSYCH-001 v2.0 y adaptada al re
 
 Prioridades: claridad → accesibilidad → predictibilidad → feedback → eficiencia → estética.
 
-Skills hermanas: `tailwind-shadcn-design-system` (cómo se ve), `semantic-html-seo-a11y` (semántica y WCAG en detalle), `nextjs-frontend-engineering` (datos, mutaciones, estados por ruta), `web-rendering-architecture-react-next` (INP, skeletons, streaming), `typescript-engineering` (HUD y SSE).
+Skills hermanas: `tailwind-shadcn-design-system` (cómo se ve), `semantic-html-seo-a11y` (semántica y WCAG en detalle), `react-interface-engineering` (datos, mutaciones, estados por ruta, INP y skeletons), `typescript-engineering` (HUD y SSE).
 
 ## 0. Quiénes usan VAAET (no lo re-derives)
 
@@ -31,7 +31,7 @@ Son usuarios **expertos y frecuentes**, en escritorio y también en celular (`36
 - **Una** acción primaria visualmente dominante por vista (`intent="primary"`).
 - Protección proporcional al riesgo (§6). La UI **nunca** confirma `Accident` de forma automática ni sugiere la clase al revisor antes del envío (`RN-05`, muestreo ciego).
 - Lenguaje: español rioplatense formal con voseo en instrucciones ("Revisá", "Confirmá"), vocabulario de [`GLOSSARY.md`](../../../GLOSSARY.md) (Ventana operativa, Estado de circulación, Candidato de incidente…), nunca enums crudos (`CONGESTED`, `decision_abstained`).
-- Formatos `es-AR` con `Intl` (números `1.234,5`, fechas y horas con zona explícita, ver `web-rendering-architecture-react-next` §6).
+- Formatos `es-AR` con `Intl` (números `1.234,5`, fechas y horas con zona explícita, ver `typescript-engineering` §9).
 - Sin dark patterns (§9).
 
 ## 2. Cómo usar las "leyes"
@@ -58,7 +58,7 @@ Son hipótesis, no fórmulas. Las más útiles en VAAET:
 | > 2 s conocida | Progreso determinado (upload de clip con bytes reales) |
 | > 10 s (job de análisis) | `202` + recurso de job: estado `queued` / `running` / `succeeded` / `failed` con progreso por SSE y posibilidad de seguir trabajando |
 
-Estados obligatorios por pantalla (los mapea `nextjs-frontend-engineering` §4):
+Estados obligatorios por pantalla (los mapea `react-interface-engineering` §4):
 
 - **Carga**, **vacío de primer uso** (con `EmptyState` que enseña: "Todavía no hay fuentes. Agregá una desde…"), **sin resultados por filtros** (con "Limpiar filtros"), **error** (`ErrorBanner` con el `title` del Problem RFC 9457 y reintento), **sin permiso** (`403` claro, sin datos), **parcial** (una tarjeta del tablero falla y el resto sigue) y **desactualizado**.
 - Propios de VAAET:

@@ -143,4 +143,4 @@ def get_settings() -> ApiSettings:
     return ApiSettings()  # falla al arrancar con la lista de campos inválidos
 ```
 
-Los nombres y valores permitidos deben salir de `vaaet_persistence.settings` y de los ADR vigentes (ADR-0044 §8 engines por rol, ADR-0048 autenticación: emisor, `aud`, ruta de la clave privada de firma, cookies seguras); este esqueleto sólo muestra la forma. `sslmode=disable` sólo con host local, como ya exige persistence. Test mínimo: una variable inválida produce `ValidationError` que nombra el campo y no imprime el secreto.
+Los nombres y valores permitidos deben salir de `vaaet_persistence.settings` y de los ADR vigentes (ADR-0044 §8 engines por rol, ADR-0049 §2 y §9: ruta del archivo de la `SECRET_KEY` y sus fallbacks, origen público para CSRF, conexión del ORM a `vaaet_web`); este esqueleto sólo muestra la forma. `sslmode=disable` sólo con host local, como ya exige persistence. Test mínimo: una variable inválida produce `ValidationError` que nombra el campo y no imprime el secreto.

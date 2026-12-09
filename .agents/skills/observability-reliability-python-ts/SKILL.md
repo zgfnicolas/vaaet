@@ -1,13 +1,13 @@
 ---
 name: observability-reliability-python-ts
-description: Diseñar, implementar y revisar la observabilidad, la confiabilidad y el rendimiento operativo de VAAET a su escala real (una API FastAPI de un proceso, un worker con cola en PostgreSQL de concurrencia 1, olap-runner, Next.js, demo AWS de una instancia) — logs JSON con logging estándar y correlación por request_id/job_id, nivel por clase de error sobre el mapeo RFC 9457 de ADR-0044, señales operativas leídas de PostgreSQL (analysis_jobs, pipeline_runs, receipts, ops.publication) en lugar de Prometheus, SLIs propuestos del worker en vivo (un segmento de 60 s procesado en menos de 60 s), SLOs de plataforma de contracts/metrics.yml, health live/ready, timeouts y no reintentos de escrituras, backpressure de la cola y de SSE, Cache-Control no-store propuesto para la API autenticada, LRU ROLAP por data_version, presupuestos de rendimiento medidos y qué queda fuera (OpenTelemetry, Prometheus, Redis, CDN, circuit breakers, burn rate) con su disparador. Usala siempre que se agregue o revise logging, manejo de errores en el borde, health checks, métricas, alertas, caché HTTP o en proceso, timeouts, colas, SSE o rendimiento en vaaet-app, vaaet-persistence o la demo, aunque no se diga "observabilidad".
+description: Diseñar, implementar y revisar la observabilidad, la confiabilidad y el rendimiento operativo de VAAET a su escala real (una API Django de un proceso, un worker con cola en PostgreSQL de concurrencia 1, olap-runner, SPA React estática servida por Caddy, demo AWS de una instancia) — logs JSON con logging estándar y correlación por request_id/job_id, nivel por clase de error sobre el mapeo RFC 9457 de ADR-0044, señales operativas leídas de PostgreSQL (analysis_jobs, pipeline_runs, receipts, ops.publication) en lugar de Prometheus, SLIs propuestos del worker en vivo (un segmento de 60 s procesado en menos de 60 s), SLOs de plataforma de contracts/metrics.yml, health live/ready, timeouts y no reintentos de escrituras, backpressure de la cola y de SSE, Cache-Control no-store propuesto para la API autenticada, LRU ROLAP por data_version, presupuestos de rendimiento medidos y qué queda fuera (OpenTelemetry, Prometheus, Redis, CDN, circuit breakers, burn rate) con su disparador. Usala siempre que se agregue o revise logging, manejo de errores en el borde, health checks, métricas, alertas, caché HTTP o en proceso, timeouts, colas, SSE o rendimiento en vaaet-app, vaaet-persistence o la demo, aunque no se diga "observabilidad".
 ---
 
 # Observabilidad, confiabilidad y rendimiento en VAAET
 
 Guía operativa para agentes. Fusiona y adapta SKL-ARCH-OBS-001 v3.0 (observabilidad y confiabilidad) y la parte aplicable de SKL-WEBPERF-001 v1.0 (rendimiento, resiliencia y caché). La replicación, el sharding y MongoDB de SKL-DDB-001 quedan fuera: VAAET usa una sola instancia PostgreSQL por clúster (ver `postgresql-engineering` §11).
 
-Delegaciones: mapeo de errores HTTP y contrato RFC 9457 en `fastapi-backend-engineering` §7 y `api-engineering-python-ts`; healthcheck del contenedor en `docker-production-containers`; timeouts, pool y transacciones SQL en `postgresql-engineering` §8 y `orm-persistence-python`; recursos AWS y CloudWatch en `aws-demo-cloudformation-boto3`; checklist antes de exponer la demo en `production-readiness-audit`; cuánto construir en `pragmatic-engineering-complexity-control`.
+Delegaciones: mapeo de errores HTTP y contrato RFC 9457 en `django-web-architecture-patterns-python` §10 y `api-engineering-python-ts`; healthcheck del contenedor en `docker-production-containers`; timeouts, pool y transacciones SQL en `postgresql-engineering` §8 y `orm-persistence-python`; recursos AWS y CloudWatch en `aws-demo-cloudformation-boto3`; checklist antes de exponer la demo en `production-readiness-audit`; cuánto construir en `pragmatic-engineering-complexity-control`.
 
 Prioridades: integridad de datos (`RN-xx`) → trazabilidad → detección → diagnóstico → recuperación → costo.
 
@@ -15,14 +15,14 @@ Prioridades: integridad de datos (`RN-xx`) → trazabilidad → detección → d
 
 | Tema | Decisión | Fuente |
 |---|---|---|
-| Procesos | `api` (Uvicorn, **un proceso**), `worker` (cola `vaaet_ops.analysis_jobs`, concurrencia 1), `olap-runner` (ciclo de 60 s, `pg_advisory_lock`), `web` (Next.js) | ADR-0044 §6 |
+| Procesos | `api` (Django en uvicorn, **un proceso**), `worker` (cola `vaaet_ops.analysis_jobs`, concurrencia 1), `olap-runner` (ciclo de 60 s, `pg_advisory_lock`), `caddy` (sirve la SPA estática) | ADR-0044 §6, ADR-0049 §9 |
 | Logs | `logging` estándar, formateador JSON a stdout, `request_id` por request; un error se loguea una vez, en el handler | ADR-0044 §5 |
 | Errores | RFC 9457 con tabla de mapeo exhaustiva y test que la recorre | ADR-0044 §5 |
 | Mensajería | `LISTEN/NOTIFY` con señales < 1 KB y SSE en memoria; sin Redis ni broker | ADR-0044 §6 |
 | Caché | LRU ROLAP en proceso, TTL 300 s | ADR-0044 §6, `docs/analytics-architecture.md` |
 | SLOs de plataforma | `gold_freshness_minutes`, `partial_publications`, `replay_duplicates`, `unexplained_reconciliation_diffs` (valores sólo en el contrato) | `contracts/metrics.yml` |
 | Entorno | `dev` Compose local y `demo` EC2 única, encendido manual, ≤ 7 días, audiencia de 2–3 personas | `docs/stack.md`, ADR-0043 |
-| Telemetría externa | **No adoptada**: OpenTelemetry, Prometheus, Grafana, Collector, APM | `fastapi-backend-engineering` §10 |
+| Telemetría externa | **No adoptada**: OpenTelemetry, Prometheus, Grafana, Collector, APM | `django-web-architecture-patterns-python` §12 |
 
 Consecuencia: la mayor parte de la observabilidad de VAAET **vive o vivirá en PostgreSQL** (estados de jobs en `analysis_jobs`, planificada en `SPEC-07`; `pipeline_runs`, comprobantes, `ops.publication`, `ops.pipeline_run`). Antes de agregar una herramienta, preguntá qué consulta SQL responde la misma pregunta.
 
@@ -112,14 +112,14 @@ Uso: `logger.info("Segment analyzed", extra={"event": "jobs.segment.completed", 
 
 - ADR-0044 fija sólo el `request_id` por request en el log. **Propuesta** para `T20`: aceptar `X-Request-ID` entrante sólo si es un UUID (si no, generar uno), devolverlo en la respuesta y como extensión de problem+json.
 - El worker y el runner no tienen request: correlacionan por `job_id`, `pipeline_run_id` y `ops.pipeline_run`. **Propuesta** (requiere decisión en `T20`/`SPEC-07`): guardar el `request_id` que creó el job en `analysis_jobs` para unir subida y procesamiento.
-- `contextvars` se propaga a los `def` que FastAPI corre en el threadpool. En threads propios (no permitidos en `vaaet-core`) habría que copiar el contexto.
+- `contextvars` se propaga a las vistas síncronas que Django corre en hilos bajo ASGI (`sync_to_async` copia el contexto). En threads propios (no permitidos en `vaaet-core`) habría que copiar el contexto.
 
 ### 2.4 Redacción
 
 - Redactá en el origen: `SecretStr`, DTOs sin campos sensibles, `safe_sqlstate()` en lugar del mensaje del driver.
 - La lista blanca del formateador es la defensa principal; además, un test verifica que claves como `password`, `token`, `cookie`, `authorization`, `dsn` o `token_hash` pasadas en `extra` no aparecen en la salida.
-- Tracebacks: las excepciones del driver se traducen antes de llegar al handler (`safe_sqlstate()`, `raise … from None` sólo donde se oculta un dato sensible, `fastapi-backend-engineering` §7), así el traceback no lleva el mensaje del driver. Nunca se loguean variables locales.
-- Logs de acceso de Uvicorn: sin query string si puede llevar datos; sin cuerpo nunca.
+- Tracebacks: las excepciones del driver se traducen antes de llegar al handler (`safe_sqlstate()`, `raise … from None` sólo donde se oculta un dato sensible, `django-web-architecture-patterns-python` §10), así el traceback no lleva el mensaje del driver. Nunca se loguean variables locales.
+- Logs de acceso de uvicorn: sin query string si puede llevar datos; sin cuerpo nunca.
 
 ## 3. Errores en el borde
 
@@ -128,7 +128,7 @@ El mapeo a HTTP es el de ADR-0044 §5. Esta skill sólo agrega cómo se observa 
 | Clase | HTTP | Nivel de log | Señal |
 |---|---|---|---|
 | Validación, `PersistenceValidationError` | 422 | `INFO` | conteo por `route` |
-| Sin sesión / sin permiso | 401 / 403 | `INFO`; `WARNING` si se repite por sesión | eventos de autenticación (ADR-0048 §5); un `401` por `exp` vencido es normal y lo resuelve el refresh |
+| Sin sesión / sin permiso | 401 / 403 | `INFO`; `WARNING` si se repite por sesión | eventos de autenticación (`auth-django-sessions-bff-python-ts` §6); un `401` por sesión vencida es normal y lleva a login |
 | Inexistente | 404 | `INFO` | — |
 | `PersistenceConflictError` | 409 | `INFO` | conteo por `operation` |
 | `DatabaseOperationError`, `DatabaseNotConfiguredError` | 503 (`Retry-After`: propuesta) | `ERROR` con `sqlstate` | conteo por `sqlstate` |
@@ -171,7 +171,7 @@ Métricas de proceso (CPU, RAM del worker durante YOLO): `docker stats` en el en
 
 ### 6.1 Health
 
-- `/health` en `platform_router`. **Propuesta** abierta en `fastapi-backend-engineering` §10: *liveness* (el proceso responde, sin tocar la base) separado de *readiness* (bundle validado y base alcanzable con timeout corto).
+- `/health` en `platform`. **Propuesta** abierta en `django-web-architecture-patterns-python` §12: *liveness* (el proceso responde, sin tocar la base) separado de *readiness* (bundle validado y base alcanzable con timeout corto).
 - Respuestas sin hosts, versiones de dependencias ni topología; excluidas del log de acceso.
 - El worker y el runner no exponen HTTP: su salud es el heartbeat y el último ciclo exitoso (§4).
 
@@ -182,7 +182,7 @@ Métricas de proceso (CPU, RAM del worker durante YOLO): `docker stats` en el en
 | SQL de la API | `statement_timeout`, `lock_timeout` del perfil | no; 503 |
 | Consultas ROLAP | `SET LOCAL statement_timeout = '10s'` en `BEGIN READ ONLY` | no |
 | Job del worker | heartbeat cada 15 s; vencido a los 120 s | hasta 3 intentos, luego `failed` |
-| Webhook saliente | explícito y corto (orientativo: 5 s) | best effort, sin cola de reintentos (`fastapi-backend-engineering` §11) |
+| Webhook saliente | explícito y corto (orientativo: 5 s) | best effort, sin cola de reintentos (`django-web-architecture-patterns-python` §13) |
 | Lectura RTSP/HLS | timeout de conexión y de lectura del conector | reconexión; un hueco > 90 s rota `continuity_id` (`RN-02`) |
 
 Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo haberse confirmado: la idempotencia está en las claves naturales y los comprobantes (ADR-0030, `RN-13`).
@@ -205,7 +205,7 @@ Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo h
 
 | Capa | Regla en VAAET |
 |---|---|
-| Navegador / Caddy | Assets de Next con hash: regla en `web-rendering-architecture-react-next`. HTML de rutas autenticadas: sin caché compartida |
+| Navegador / Caddy | Assets de Vite con hash: `Cache-Control: public, max-age=31536000, immutable`; `index.html` sin caché (`docker-production-containers`, `references/dockerfiles.md`). Respuestas de `/api/` autenticadas: sin caché compartida |
 | API autenticada | **Propuesta** para `T20` (ADR-0044 no fija encabezados de caché): `Cache-Control: no-store` por defecto en sesiones, HITL, fuentes, alertas y auditoría; excepción sólo con diseño explícito |
 | API pública | Sólo `/api/v1/meta/compliance` y `/health`; caché corta si se justifica |
 | LRU ROLAP | En proceso, TTL 300 s. **Propuesta**: incluir `data_version` (de `ops.publication`) en la clave, para que una publicación nueva no sirva resultados viejos. Clave con métrica, dimensiones y filtros validados por la allowlist; nunca con identidad del usuario porque el resultado no depende de ella |

@@ -38,7 +38,7 @@ services:
 
   db-migrate:
     image: ${VAAET_PERSISTENCE_IMAGE:?definir imagen por digest}
-    command: ["vaaet-db-migrate"]          # ambas cadenas Alembic + provision-roles.sql
+    command: ["vaaet-db-migrate"]          # ambas cadenas Alembic + provision-roles.sql + manage.py migrate --settings=vaaet_api.config.settings_migrate (vaaet_web; imagen a fijar en T38/T39)
     secrets: [oltp_admin_password, olap_admin_password]
     networks: [data]
     depends_on:
@@ -105,14 +105,6 @@ services:
       db-migrate: { condition: service_completed_successfully }
     mem_limit: 512m
 
-  web:
-    <<: *hardening
-    image: ${VAAET_WEB_IMAGE:?definir imagen por digest}
-    environment:
-      VAAET_API_INTERNAL_URL: http://api:8000
-    networks: [edge]
-    mem_limit: 512m
-
   minio:
     profiles: [dev-s3]
     image: minio/minio@sha256:<digest>
@@ -121,9 +113,9 @@ services:
 
   caddy:
     profiles: [demo]
-    image: caddy:2@sha256:<digest>
+    image: ${VAAET_CADDY_IMAGE:?definir imagen por digest}   # caddy + build de la SPA (ADR-0049 §9)
     ports: ["80:80", "443:443"]            # único servicio publicado
-    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
+    volumes: ["caddy_data:/data"]
     networks: [edge]
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]

@@ -12,7 +12,7 @@ En orden de prioridad (ver [RNF en el PRD](prd.md)):
 
 1. **Integridad, aislamiento y conservadurismo operacional**: los datos numéricos preservan `float64`, la validación *manifest-first* precede toda deserialización de modelos, `Accident` nunca se publica automáticamente (`RN-05`, `RN-06`) y las cargas analíticas corren aisladas del OLTP primario con publicación atómica (`ADR-0039`).
 2. **Portabilidad y desacoplamiento**: `vaaet-core` es independiente de PostgreSQL, DVC, Drive, R2 y notebooks; `vaaet-persistence` depende sólo del core base (`ADR-0021`, `ADR-0028`).
-3. **Seguridad y mínimo privilegio**: secretos fuera de Git y celdas, 6 roles RBAC granulares en aplicación (`ADR-0040`), perfiles SQL separados por workflow y credenciales administrativas fuera de Colab y FastAPI (`RN-12`).
+3. **Seguridad y mínimo privilegio**: secretos fuera de Git y celdas, 6 roles RBAC granulares en aplicación (`ADR-0040`), perfiles SQL separados por workflow y credenciales administrativas fuera de Colab y de la API (`RN-12`).
 4. **Trazabilidad reproducible**: linaje completo entre raw, 19 features, predicciones, comprobantes transaccionales, revisiones HITL *append-only*, *run ledger* Medallón y revisiones de bundle (`model_revision`).
 
 ## 2. Restricciones
@@ -26,7 +26,7 @@ En orden de prioridad (ver [RNF en el PRD](prd.md)):
 
 ```mermaid
 flowchart LR
-    OP["Operator / Admin / Super Admin"] --> APP["vaaet-app (Planificada:\nNext.js UI + FastAPI Backend Único)"]
+    OP["Operator / Admin / Super Admin"] --> APP["vaaet-app (Planificada:\nReact SPA + Django Backend Único)"]
     REV["HITL Reviewer"] --> APP
     DE["Data Engineer"] --> APP
     MLE["AI/ML Engineer"] --> APP
@@ -53,7 +53,7 @@ VAAET adopta un **monorepo de tres paquetes Python instalables, contratos declar
 - **Persistencia, Medallón y minería compartida (`vaaet-persistence` → `vaaet_persistence`)**: única capa SQL del sistema; contratos de configuración, conexiones TLS, SQL cualificado, auditoría, comprobantes y migraciones Alembic OLTP (vigente). *Planificado*: cadena Alembic OLAP independiente, runner Medallón con publicación atómica, tablas de la aplicación, SQL de la capa semántica y minería estadística clásica en el extra `[analytics]` (`ADR-0028`, `ADR-0039`, `ADR-0044`).
 - **Laboratorio MLOps (`vaaet-ml` → `vaaet_ml`)**: evolución hacia **5 notebooks pedagógicos delgados** (< 15–20 celdas: recolección, *bootstrap* semilla de única vez sobre PostgreSQL directo, reentrenamiento HITL recurrente, inferencia batch y evaluación *read-only* $1..N$), datasets, catálogo HITL, CLI `vaaet-registry` exclusivamente S3-compatible (Cloudflare R2 / AWS S3 / MinIO, sin Google Drive) y adaptadores Colab Web ↔ VS Code (`ADR-0040`, `ADR-0041`).
 - **Contratos declarativos (`contracts/`)**: `metrics.yml` (catálogo único de KPIs, OKRs, *guardrails* y SLOs) y `sources.yml` (contrato de extracción OLTP → Bronce).
-- **Frontera de aplicación (`vaaet-app/`, planificada según `ADR-0037`, `ADR-0040` y `ADR-0044`)**: backend único modular en FastAPI (`/api/v1` + SSE, RFC 9457, RBAC de 6 roles) con worker de jobs propio, que instala únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`), más frontend Next.js con `<canvas>` HUD, Bandeja HITL sin sesgo y tableros diferenciados para `data_engineer` y `ml_engineer`.
+- **Frontera de aplicación (`vaaet-app/`, planificada según `ADR-0037`, `ADR-0040` y `ADR-0044`)**: backend único modular en Django + Django Ninja (`/api/v1` + SSE, RFC 9457, RBAC de 6 roles, sesiones de Django como BFF, [ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md)) con worker de jobs propio, que instala únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`), más una SPA React con `<canvas>` HUD, Bandeja HITL sin sesgo y tableros diferenciados para `data_engineer` y `ml_engineer`.
 - **Aprovisionamiento de la demo (`infra/aws/`, planificado según `ADR-0043`)**: plantilla CloudFormation y scripts boto3 que crean, operan y destruyen la demo sobre una cuenta AWS en plan Free (instancia `m7i-flex.large` con Docker Compose, Session Manager, Parameter Store e imágenes GHCR por digest). Es un componente de despliegue aislado: no importa paquetes VAAET ni es importado por ellos.
 
 ## 5. Contenedores (C4 nivel 2)
@@ -68,7 +68,7 @@ flowchart TB
     PERS --> OLAP[("postgres-olap\nbronze | silver+quarantine\ngold (swap atómico) | ops")]
     ML -. "DVC CLI" .-> R2[("Cloudflare R2\nvaaet-registry")]
 
-    NEXT["Next.js Frontend/BFF (Planificado)"] -. "/api/v1 + SSE (mismo origen)" .-> API["FastAPI Backend Único (Planificado)"]
+    NEXT["React SPA (Planificado)"] -. "/api/v1 + SSE (mismo origen)" .-> API["Django + Ninja, backend único (Planificado)"]
     API -. "futuro" .-> CORE
     API -. "futuro" .-> PERS
     API -. "analysis_jobs + LISTEN/NOTIFY" .-> WRK["Worker de jobs (Planificado)"]
@@ -83,8 +83,8 @@ flowchart TB
 | `vaaet-persistence` (`vaaet_persistence`) | `vaaet-persistence/src/vaaet_persistence/` | SQLAlchemy, psycopg2/psycopg, Alembic; SciPy y Statsmodels en `[analytics]` *(planificado)* | Única capa SQL y autoridad DDL, perfiles de mínimo privilegio, comprobantes. *Planificado*: cadena OLAP, runner Medallón y minería estadística compartida. |
 | `vaaet-ml` (`vaaet_ml`) | `vaaet-ml/src/vaaet_ml/` | Python, pandas, DVC | Datasets, snapshots, input locks, holdouts, entrenamiento, evaluación *read-only* $1..N$ y adaptadores Colab Web ↔ VS Code / R2. |
 | Notebooks | `vaaet-ml/notebooks/` | Jupyter / VS Code + Colab | Presentación delgada (≤ 20 celdas) que invoca las etapas de `vaaet_ml.workflows`: 4 notebooks vigentes, evolucionando a 5 (`01_`..`05_`) en `SPEC-02` (`ADR-0040`, `ADR-0044`). |
-| Contratos | `contracts/` | YAML | `metrics.yml` y `sources.yml` como fuente única para FastAPI, dashboards y notebooks (`ADR-0039`). |
-| `vaaet-app` | `vaaet-app/` | Reservado (target: FastAPI + Next.js) | Sin código ni dependencias aún; diseño normativo en [application-architecture.md](application-architecture.md), [design.md](design.md), `ADR-0037` y `ADR-0040`. |
+| Contratos | `contracts/` | YAML | `metrics.yml` y `sources.yml` como fuente única para la API, dashboards y notebooks (`ADR-0039`). |
+| `vaaet-app` | `vaaet-app/` | Reservado (target: Django + Django Ninja y React SPA, ADR-0049) | Sin código ni dependencias aún; diseño normativo en [application-architecture.md](application-architecture.md), [design.md](design.md), `ADR-0037`, `ADR-0040` y `ADR-0049`. |
 | Bases de datos | `postgres-oltp` / `postgres-olap` | PostgreSQL 17 (2 contenedores en Compose, *planificado*) | OLTP transaccional aislado del almacén analítico Medallón (`ADR-0039`). |
 
 ### Arquitectura interna de los componentes

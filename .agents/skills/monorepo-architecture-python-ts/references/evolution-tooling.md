@@ -23,11 +23,11 @@ Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o
 
 ```yaml
 # extracto de job de CI (propuesta)
-- name: Exportar OpenAPI desde FastAPI
+- name: Exportar OpenAPI desde Django Ninja
   run: uv run python -m vaaet_api.openapi_export
   working-directory: vaaet-app/api
 - name: Generar cliente TS
-  run: pnpm exec openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/lib/api/schema.gen.ts
+  run: pnpm exec openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/shared/api/generated/vaaet-api-v1.ts
   working-directory: vaaet-app/web
 - name: Sin drift
   run: git diff --exit-code contracts/openapi/ vaaet-app/web/src/lib/api/schema.gen.ts
@@ -52,7 +52,7 @@ vaaet-persistence = { workspace = true }
 ```
 
 Consecuencias a evaluar en el ADR:
-- **Una sola resolución** para todos los miembros: TensorFlow, Ultralytics y FastAPI deben convivir en un único `uv.lock` para 3.10–3.13. Si no resuelve, workspaces separados.
+- **Una sola resolución** para todos los miembros: TensorFlow, Ultralytics y Django deben convivir en un único `uv.lock` para 3.10–3.13. Si no resuelve, workspaces separados.
 - **`.venv` compartido**: un miembro puede importar lo que declara otro (dependencia fantasma). Exige deptry por miembro y tests de la imagen final con sólo sus dependencias.
 - CI: `uv sync --locked --package <miembro>` por job para seguir probando fronteras.
 - Imagen de `api`: `uv sync --frozen --no-dev --package <api> --no-editable` copiando sólo los manifiestos necesarios.

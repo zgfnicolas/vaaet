@@ -1,3 +1,0 @@
-interface:
-  display_name: "FastAPI Backend Engineering (VAAET)"
-  short_description: "vaaet_api: lifespan, DI, transacciones, threadpool, worker y pruebas"

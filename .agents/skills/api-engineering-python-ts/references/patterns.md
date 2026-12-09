@@ -1,6 +1,6 @@
 # Patrones de código para `vaaet_api`
 
-Formas orientativas, no código aprobado. Respetan ADR-0044: endpoints con base `def`, SQLAlchemy síncrono, SQL sólo en `vaaet_persistence`, `service` abre la transacción. Ajustá nombres a lo que exista en `T20`.
+Formas orientativas, no código aprobado. Respetan ADR-0049 y ADR-0044: vistas Ninja síncronas, SQLAlchemy síncrono, SQL sólo en `vaaet_persistence`, `service` abre la transacción. Ajustá nombres a lo que exista en `T20`.
 
 ## Índice
 
@@ -11,12 +11,12 @@ Formas orientativas, no código aprobado. Respetan ADR-0044: endpoints con base 
 5. Deduplicación de `analyze-clip`
 6. Prueba de mapeo exhaustivo de excepciones
 
-## 1. Handler único RFC 9457 (`vaaet_api.core.errors`)
+## 1. Handler único RFC 9457 (`vaaet_api.platform.errors`)
 
 ```python
-from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from django.http import HttpRequest, HttpResponse
+from ninja import NinjaAPI
+from ninja.errors import ValidationError
 
 from vaaet_persistence.exceptions import (
     DatabaseNotConfiguredError,
@@ -36,39 +36,44 @@ EXCEPTION_MAP: tuple[tuple[type[Exception], int, str, str], ...] = (
 )
 
 
-def problem(request: Request, status: int, code: str, title: str, **extensions: object) -> JSONResponse:
+def problem(api: NinjaAPI, request: HttpRequest, status: int, code: str, title: str,
+            **extensions: object) -> HttpResponse:
     body = {
         "type": "about:blank",  # o URI propia: decidir en T20
         "title": title,
         "status": status,
-        "instance": request.url.path,
+        "instance": request.path,
         "code": code,
-        "request_id": request.state.request_id,
+        "request_id": request.META.get("VAAET_REQUEST_ID"),
         **extensions,
     }
-    return JSONResponse(body, status_code=status, media_type=PROBLEM)
+    response = api.create_response(request, body, status=status)
+    response["Content-Type"] = PROBLEM
+    return response
 
 
-def install_error_handlers(app: FastAPI) -> None:
-    @app.exception_handler(RequestValidationError)
-    def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+def install_error_handlers(api: NinjaAPI) -> None:
+    @api.exception_handler(ValidationError)
+    def _validation(request: HttpRequest, exc: ValidationError) -> HttpResponse:
         # Sin el valor recibido: podría ser una contraseña.
-        errors = [{"field": ".".join(map(str, e["loc"][1:])), "message": e["msg"]} for e in exc.errors()]
-        return problem(request, 422, "VALIDATION_ERROR", "La solicitud contiene datos inválidos", errors=errors)
+        errors = [{"field": ".".join(map(str, e["loc"][1:])), "message": e["msg"]} for e in exc.errors]
+        return problem(api, request, 422, "VALIDATION_ERROR", "La solicitud contiene datos inválidos", errors=errors)
 
-    @app.exception_handler(Exception)
-    def _mapped(request: Request, exc: Exception) -> JSONResponse:
+    @api.exception_handler(Exception)
+    def _mapped(request: HttpRequest, exc: Exception) -> HttpResponse:
         for exc_type, status, code, title in EXCEPTION_MAP:
             if isinstance(exc, exc_type):
                 log_once(request, exc, code)
-                return problem(request, status, code, title)
+                return problem(api, request, status, code, title)
         log_once(request, exc, "INTERNAL_ERROR")
-        return problem(request, 500, "INTERNAL_ERROR", "Error interno")
+        return problem(api, request, 500, "INTERNAL_ERROR", "Error interno")
 ```
+
+El rechazo de CSRF de Django no pasa por Ninja: una `CSRF_FAILURE_VIEW` propia devuelve el mismo Problem (`403`, `CSRF_FAILED`) bajo `/api/`.
 
 Faltan filas a propósito: el test de §6 obliga a decidirlas. Por ejemplo, `vaaet.exceptions.VideoValidationError` (clip subido inválido → `422`), `ArtifactValidationError` (no debería llegar a un request: el arranque falla antes, `RN-06`), `DatabaseSchemaVersionError` y `PipelineAuditIncompleteError` de persistencia.
 
-`401`, `403` y `404` salen de excepciones propias de `core` (`NotAuthenticated`, `Forbidden`, `NotFound`) con su fila en el mapa. Verificá los nombres reales en `vaaet_persistence.exceptions` y `vaaet.exceptions` antes de copiar.
+`401`, `403` y `404` salen de excepciones propias de `platform` (`NotAuthenticated`, `Forbidden`, `NotFound`) con su fila en el mapa. Verificá los nombres reales en `vaaet_persistence.exceptions` y `vaaet.exceptions` antes de copiar.
 
 ## 2. DTO de entrada y salida
 
@@ -179,7 +184,7 @@ import inspect
 import vaaet.exceptions as core_exc
 import vaaet_persistence.exceptions as persistence_exc
 
-from vaaet_api.core.errors import EXCEPTION_MAP
+from vaaet_api.platform.errors import EXCEPTION_MAP
 
 
 def _public_exceptions(module: object) -> set[type[Exception]]:

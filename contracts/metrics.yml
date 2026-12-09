@@ -1,5 +1,5 @@
 # Catálogo canónico de métricas certificadas y SLOs de plataforma — VAAET
-# Fuente única de verdad para la capa semántica de FastAPI, dashboards Next.js y notebooks.
+# Fuente única de verdad para la capa semántica de la API Django, los tableros de la SPA React y los notebooks.
 # Regla: ningún dashboard recalcula fórmulas por su cuenta (ADR-0039).
 
 version: 1

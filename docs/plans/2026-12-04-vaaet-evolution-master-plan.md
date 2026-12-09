@@ -42,23 +42,23 @@ Cada fase se ejecuta en su propia rama/PR, preserva intactas las reglas `RN-01`.
 
 ---
 
-## Fase 2 — Backend único modular `vaaet-app/api` (FastAPI `/api/v1` + SSE + RBAC de 6 roles)
+## Fase 2 — Backend único modular `vaaet-app/api` (Django + Django Ninja `/api/v1` + SSE + RBAC de 6 roles)
 
 **Alcance**:
 - Habilitar `vaaet-app/api` instalando únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`, `ADR-0040`).
-- Implementar autenticación (`Argon2id` + access JWT EdDSA y refresh opaco rotado en cookies HTTP-only, `ADR-0048`), RBAC de **6 roles granulares** (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
+- Implementar autenticación con sesiones de Django como BFF (Argon2, cookie `HttpOnly`, CSRF + `Origin`, `django-axes`, `ADR-0049`), RBAC de **6 roles granulares** (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
 - Implementar el Gestor de Fuentes de Video sobre `VideoSourcePort` (3 conectores: Replay 24/7, Carga manual de clips acotados y RTSP/HLS autenticado de 60 s) + push SSE.
 - Implementar alertas `JSONB` con *cooldown* + Webhook opcional, **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** `VAAET_HITL_BLIND_RATE=0.10`), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints `ml_ops` (**Corte de reentrenamiento**).
-- Entregar `docker-compose.yml` unificado (`postgres-oltp`, `postgres-olap`, `api`, `web`) para entorno `dev`.
+- Entregar `docker-compose.yml` unificado (`postgres-oltp`, `postgres-olap`, `api`; la SPA la sirve Vite en `dev` y Caddy en `demo`, `ADR-0049`) para entorno `dev`.
 
 **Criterio de cierre**: contrato OpenAPI `/api/v1` verificado, pruebas de integración API + `postgres-oltp`/`postgres-olap`, validación *manifest-first* (`RN-06`) y pruebas negativas de autorización entre roles en verde.
 
 ---
 
-## Fase 3 — Frontend `vaaet-app/web` (Next.js UI/BFF + Canvas HUD + HITL + Tableros diferenciados)
+## Fase 3 — Frontend `vaaet-app/web` (React SPA + Canvas HUD + HITL + Tableros diferenciados)
 
 **Alcance**:
-- Next.js estrictamente como Frontend / BFF liviano de UI consumiendo `/api/v1` y SSE (`ADR-0040`).
+- SPA React estrictamente como interfaz, consumiendo `/api/v1` y SSE en el mismo origen; el BFF es Django (`ADR-0049`).
 - Monitoreo con reproductor H.264 limpio, **Superposición visual (HUD)** en `<canvas>` con toggle de latencia cero, centro de alertas y Gestor de Fuentes de Video (`super_admin`).
 - **Bandeja HITL** (`hitl_reviewer`) con visor `±2 min`, ocultamiento del juicio del modelo hasta confirmar **Etiqueta validada** y exigencia de nota + contexto para **Accidente confirmado** (`RN-05`).
 - Tablero `data_engineer` (salud Medallón, frescura visible, cuarentena, rollback, cubos ROLAP y minería vial) y tablero `ml_engineer` (F1/ECE/Kappa, **Deriva de covariables** PSI/KS, chequeo de Paradoja de Simpson, progreso de memoria proxy y registro de **Corte de reentrenamiento**), separando observado vs. estimado.

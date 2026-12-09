@@ -62,7 +62,7 @@ ORDER BY n_dead_tup DESC
 LIMIT 20;
 ```
 
-Candidatas a vigilar: `vaaet_ops.analysis_jobs`, `refresh_token_families` y `refresh_tokens` (muchas actualizaciones de `heartbeat_at`, `last_used_at`, `idle_expires_at` y `used_at`). Si crecen, ajustá autovacuum por tabla y considerá `fillfactor < 100` para favorecer HOT updates.
+Candidatas a vigilar: `vaaet_ops.analysis_jobs` y la tabla de sesiones de `vaaet_web` (en `analysis_jobs`, muchas actualizaciones de `heartbeat_at`; en las sesiones, `last_activity` renovado como máximo una vez por minuto y los borrados de la purga desde el login, como máximo una vez por hora). Si crecen, ajustá autovacuum por tabla y considerá `fillfactor < 100` para favorecer HOT updates.
 
 ## Riesgo de wraparound
 

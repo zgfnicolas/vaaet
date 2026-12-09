@@ -137,7 +137,7 @@ Excepción de seguridad dentro del cooldown: `exclude-newer-package = { <paquete
 ## 7. Artefactos y ciclo de vida
 
 - Imágenes: `uv sync --locked --no-dev --package <miembro> --no-editable` en multi-stage, sin uv ni pip en el runtime, no-root, bytecode precompilado (`UV_COMPILE_BYTECODE=1`). Detalle y ejemplos en `docker-production-containers`; no los dupliques acá.
-- API: Uvicorn **un proceso** con `--timeout-graceful-shutdown` menor que el `stop_grace_period` de Compose; recursos liberados en el `lifespan`.
+- API: uvicorn **un proceso** (`vaaet_api.config.asgi`) con `--timeout-graceful-shutdown` menor que el `stop_grace_period` de Compose; recursos liberados al recibir SIGTERM.
 - Worker de jobs: concurrencia 1, `SIGTERM` → deja de tomar jobs, termina o devuelve el job en curso dentro del timeout; una excepción no manejada termina el proceso con código ≠ 0. La semántica de reintentos e idempotencia está en `pipes-and-filters-data-engineering-python-ts`.
 - `vaaet-core` no tiene ciclo de vida propio: es síncrono y sin colas (`RN-03`).
 - No se publica nada en PyPI: los releases son tags y GitHub Releases (`release.yml`). Si algún día se publica, trusted publishing (OIDC), sin tokens de larga vida.

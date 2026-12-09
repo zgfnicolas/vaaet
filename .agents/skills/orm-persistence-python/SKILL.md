@@ -1,6 +1,6 @@
 ---
 name: orm-persistence-python
-description: Escribir, revisar y evolucionar el código Python que accede a PostgreSQL en VAAET — decisión vigente de SQLAlchemy 2 síncrono en estilo Core con text() y parámetros ligados (sin ORM declarativo, SQLModel, Django ni async), funciones repositorio sobre Connection en vaaet-persistence, propiedad del engine y de la transacción, un engine por rol SQL creado en el lifespan de la API, pool chico y timeouts del DatabaseProfile, mapeo de filas con .mappings() a dataclasses o Pydantic, escrituras en lote, lecturas en streaming, transiciones de estado condicionales, SQLSTATE → PersistenceError, pandas en el borde, tipado con Pyright strict, pruebas contra PostgreSQL 17 real y evolución (psycopg2 → psycopg 3, pin de SQLAlchemy, ORM sólo con ADR). Usala siempre que se agregue o cambie una función de vaaet_persistence, se conecte la API o el worker a la base, se escriba una query desde Python o se proponga un ORM, aunque no se diga "ORM".
+description: Escribir, revisar y evolucionar el código Python que accede a PostgreSQL en VAAET — decisión vigente de SQLAlchemy 2 síncrono en estilo Core con text() y parámetros ligados (sin ORM declarativo, SQLModel ni async; el ORM de Django sólo gobierna el esquema vaaet_web de usuarios y sesiones, ADR-0049), funciones repositorio sobre Connection en vaaet-persistence, propiedad del engine y de la transacción, un engine por rol SQL creado una vez al arrancar la API, pool chico y timeouts del DatabaseProfile, mapeo de filas con .mappings() a dataclasses o Pydantic, escrituras en lote, lecturas en streaming, transiciones de estado condicionales, SQLSTATE → PersistenceError, pandas en el borde, tipado con Pyright strict, pruebas contra PostgreSQL 17 real y evolución (psycopg2 → psycopg 3, pin de SQLAlchemy, ORM sólo con ADR). Usala siempre que se agregue o cambie una función de vaaet_persistence, se conecte la API o el worker a la base, se escriba una query desde Python o se proponga un ORM, aunque no se diga "ORM".
 ---
 
 # Persistencia PostgreSQL desde Python en VAAET
@@ -9,18 +9,19 @@ Guía operativa para agentes, derivada de SKL-ARCH-ORM-PY-001 v1.0 y adaptada al
 
 Prioridades: integridad → seguridad → correctitud → migrabilidad → observabilidad → rendimiento → simplicidad.
 
-Skills hermanas: `postgresql-engineering`, `fastapi-backend-engineering` (lifespan, dependencias), `layered-architecture-python-ts`, `python-engineering`, `critical-path-testing`.
+Skills hermanas: `postgresql-engineering`, `django-web-architecture-patterns-python` (arranque, engines y transacciones en la API), `layered-architecture-python-ts`, `python-engineering`, `critical-path-testing`.
 
 ## 0. Decisión vigente (no la re-discutas)
 
 | Variable | Valor en VAAET |
 |---|---|
 | Herramienta | **SQLAlchemy 2 en estilo Core**: `text()` con parámetros ligados, `Connection`, `Engine`; sin modelos declarativos ni `Session` |
-| Modo | **Síncrono** en todo: laboratorio, API (`def` para endpoints con base) y worker (ADR-0044) |
+| Modo | **Síncrono** en todo: laboratorio, API (vistas Ninja síncronas) y worker (ADR-0044) |
 | Driver | `psycopg2-binary` (`postgresql+psycopg2`) |
 | Motor | PostgreSQL 17 (`postgres-oltp`; `postgres-olap` planificado) |
 | Dueño del SQL | Sólo `vaaet-persistence` (ADR-0044 §3); la API, el worker y `vaaet-ml` llaman funciones |
-| Dueño del DDL | Alembic en `vaaet-persistence` (`RN-12`) |
+| Dueño del DDL | Alembic en `vaaet-persistence` (`RN-12`), salvo el esquema `vaaet_web`, que gobiernan las migraciones de Django (ADR-0049 §3) |
+| ORM de Django | Sólo en `vaaet_api.accounts` sobre `vaaet_web` (usuarios, sesiones, `django-axes`, admin) con `vaaet_web_role`; nunca sobre tablas de Alembic |
 | Forma de los repositorios | Funciones sobre `Connection`, sin interfaces ni clases repositorio (ADR-0044) |
 | Tenancy | Ninguna, sin RLS (`postgresql-engineering` §10); autorización por permiso en la API (ADR-0046 §3) |
 
@@ -50,15 +51,15 @@ Skills hermanas: `postgresql-engineering`, `fastapi-backend-engineering` (lifesp
 | Migraciones | Identidad administradora, `NullPool`, sólo `db-migrate` | La de Alembic |
 
 - Pool y timeouts: los valores canónicos están en `postgresql-engineering` §8. Resumen: `QueuePool` con `pool_size + max_overflow ≤ 5` y `pool_pre_ping=True`, o `NullPool` donde corresponda; timeouts (`statement_timeout`, `lock_timeout`, `connect_timeout`) fijados por conexión y validados en `settings.py`.
-- **API**: los endpoints `def` corren en el threadpool de Starlette (40 hilos por defecto). Con `pool_size` chico, las requests esperan conexión: acotá el threadpool o fijá un `pool_timeout` corto que se traduzca a `503` con `Retry-After`, y medilo. Es una decisión abierta de `T20`.
+- **API**: las vistas síncronas de Django corren en hilos bajo ASGI. Con `pool_size` chico, las requests esperan conexión: acotá la concurrencia o fijá un `pool_timeout` corto que se traduzca a `503` con `Retry-After`, y medilo. Es una decisión abierta de `T20`.
 - Presupuesto de conexiones: suma de (procesos × `pool_size + max_overflow`) de API, worker y runner OLAP + migraciones + admin, por debajo del 80 % de `max_connections`.
 - Engines creados dentro del proceso que los usa (después de cualquier fork), nunca globales al importar.
 
 ## 3. Forma de una función repositorio
 
 ```python
-# vaaet_persistence/app/refresh_families.py — forma orientativa. La tabla y su
-# schema los fija T12 (ADR-0048); `<schema_app>` es un marcador, no un nombre decidido.
+# vaaet_persistence/ops/analysis_jobs.py — forma orientativa. Las columnas las fija
+# la migración de T12; el ejemplo sólo muestra la forma de un repositorio.
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -66,53 +67,44 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-_TOUCH_FAMILY_SQL = text(
+_HEARTBEAT_SQL = text(
     """
-    UPDATE <schema_app>.refresh_token_families
-       SET last_used_at = :now,
-           idle_expires_at = LEAST(:new_idle_expires_at, absolute_expires_at)
-     WHERE id = :family_id
-       AND revoked_at IS NULL
-       AND idle_expires_at > :now
-       AND absolute_expires_at > :now
-    RETURNING user_id, absolute_expires_at
+    UPDATE vaaet_ops.analysis_jobs
+       SET heartbeat_at = :now
+     WHERE job_id = :job_id
+       AND status = 'running'
+       AND worker_id = :worker_id
+    RETURNING job_id, attempts
     """
 )
 
 
 @dataclass(frozen=True, slots=True)
-class ActiveFamily:
-    user_id: UUID
-    absolute_expires_at: datetime
+class RunningJob:
+    job_id: UUID
+    attempts: int
 
 
-def touch_family(
+def record_heartbeat(
     connection: Connection,
     *,
-    family_id: UUID,
+    job_id: UUID,
+    worker_id: str,
     now: datetime,
-    new_idle_expires_at: datetime,
-) -> ActiveFamily | None:
-    """Renueva la inactividad de una familia vigente; ``None`` si está revocada o vencida."""
+) -> RunningJob | None:
+    """Renueva el latido de un job tomado por este worker; ``None`` si ya no le pertenece."""
 
     row = (
-        connection.execute(
-            _TOUCH_FAMILY_SQL,
-            {
-                "family_id": family_id,
-                "now": now,
-                "new_idle_expires_at": new_idle_expires_at,
-            },
-        )
+        connection.execute(_HEARTBEAT_SQL, {"job_id": job_id, "worker_id": worker_id, "now": now})
         .mappings()
         .one_or_none()
     )
     if row is None:
         return None
-    return ActiveFamily(user_id=row["user_id"], absolute_expires_at=row["absolute_expires_at"])
+    return RunningJob(job_id=row["job_id"], attempts=row["attempts"])
 ```
 
-El ejemplo muestra la forma, no la consulta completa (la usa el heartbeat SSE de ADR-0048 §3; la rotación del refresh está en `auth-hybrid-jwt-refresh-python-ts`). ADR-0048 exige además que el usuario siga activo y que coincida `security_version` (condición sobre `users`, cuyas columnas fija `T12`), y la renovación como máximo una vez por minuto la decide el llamador antes de invocar la función. `LEAST` garantiza que el vencimiento por inactividad nunca supere al absoluto.
+El ejemplo muestra la forma, no la consulta completa: el worker late cada 15 s y un job sin latido se recupera (ADR-0044 §6). Las tablas de identidad (usuarios y sesiones) **no** son de `vaaet_persistence`: las gobierna el ORM de Django en el esquema `vaaet_web` (ADR-0049 §3).
 
 - SQL como constante de módulo (`_NOMBRE_SQL`), revisable y testeable.
 - Argumentos keyword-only; el reloj (`now`) entra como parámetro para que el test lo controle.
@@ -143,7 +135,7 @@ Sin I/O externo dentro de una transacción (regla de `postgresql-engineering` §
 - **Propuesta** (requiere decidirla junto con ADR-0031 antes de usarla): categorías para la API como `23503`/`23502` → validación, `40001`/`40P01` → conflicto de concurrencia sin reintento automático, `55P03`/`57014` → base ocupada (`503` con `Retry-After`) y `42501` → error de configuración. Hoy no existen excepciones de dominio para ellas.
 - El nombre de la constraint (convención de nombres de `postgresql-engineering`) decide el error de dominio, dentro del adaptador.
 - Nunca propagues el mensaje, los parámetros ni el SQL del driver; registrá SQLSTATE, constraint, operación y duración.
-- La API traduce `PersistenceError` a RFC 9457 en su mapeo exhaustivo (`fastapi-backend-engineering`).
+- La API traduce `PersistenceError` a RFC 9457 en su mapeo exhaustivo (`django-web-architecture-patterns-python` §10).
 
 ## 6. Seguridad
 

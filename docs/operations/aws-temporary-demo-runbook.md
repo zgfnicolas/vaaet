@@ -87,42 +87,33 @@ permanente.
    licencia AGPL y la atribución a Ultralytics.
 7. El acceso administrativo es exclusivamente con `shell` (Session Manager).
 
-## Clave de firma de la autenticación
+## `SECRET_KEY` de Django
 
-La API firma el access JWT con una clave Ed25519. La política (estados,
-tiempos, frecuencia y quién puede escribir `signing_keys`) vive sólo en
-[ADR-0048](../adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) §1; esta
-sección es el procedimiento. La privada vive en un parámetro SSM `SecureString`
-bajo el prefijo de la demo. Todos los cambios de `signing_keys` se ejecutan con
-la identidad administrativa por `shell`, nunca desde la API. El comando que
-automatiza estos pasos es `T58`
-([#143](https://github.com/zgfnicolas/vaaet/issues/143)); hasta entonces, el
-procedimiento es manual.
+Django firma el hash de autenticación de cada sesión, el token CSRF y los
+tokens de restablecimiento con su `SECRET_KEY`. La política vive en
+[ADR-0049](../adr/0049-django-ninja-react-spa-and-django-sessions.md) §9; esta
+sección es el procedimiento. La clave vive en un parámetro SSM `SecureString`
+bajo el prefijo de la demo y se monta en `api` como archivo de sólo lectura,
+nunca como variable de entorno ni dentro de la imagen.
 
 **Rotación planificada**:
 
-1. Generar el par nuevo, guardar la privada en un parámetro SSM nuevo y
-   registrar la clave en estado `next`. Comprobar que aparece en
-   `/.well-known/jwks.json`. Reiniciar la API para que cargue la privada nueva.
-2. Pasado el caché del JWKS, promoverla a `active` en una sola transacción,
-   que deja la anterior en `retiring`.
-3. Pasado el TTL del access, pasar la anterior a `retired`, borrar su parámetro
-   SSM y dejar nulo su `private_ref`.
+1. Generar una clave nueva y guardarla en el parámetro. Mover la anterior a
+   `SECRET_KEY_FALLBACKS`.
+2. Reiniciar la API. Las sesiones abiertas siguen válidas gracias al fallback.
+3. Pasadas las 8 h de vida máxima de una sesión, quitar la clave anterior de
+   `SECRET_KEY_FALLBACKS` y reiniciar.
 
-**Compromiso** (la privada pudo filtrarse):
+**Compromiso** (la clave pudo filtrarse):
 
-1. Generar el par nuevo y guardar la privada en un parámetro SSM nuevo. Pasar
-   la clave comprometida a `compromised` y activar la nueva en la misma transacción,
-   sin el paso `next`.
-2. Reiniciar la API: carga la privada nueva (sin ella, login y refresh dan
-   `503`) y vacía su caché de claves. Desde ese momento rechaza los access
-   firmados con la clave comprometida. Las sesiones siguen vivas: el navegador
-   obtiene un access nuevo con su refresh.
-3. Borrar el parámetro SSM comprometido, dejar nulo su `private_ref` y seguir la
+1. Generar una clave nueva y guardarla en el parámetro **sin** fallback.
+2. Borrar todas las sesiones (tabla de sesiones de `vaaet_web`) con la
+   identidad administrativa por `shell`, y reiniciar la API. Todos los usuarios
+   vuelven a iniciar sesión.
+3. Seguir la
    [respuesta ante exposición de credenciales](../../SECURITY.md#respuesta-ante-exposición-de-credenciales).
-   Si además hay sospecha sobre refresh tokens o cuentas, revocar todas las
-   familias de cada cuenta afectada con `DELETE /api/v1/users/{id}/sessions`
-   (`users:manage`).
+   Si además hay sospecha sobre cuentas, desactivarlas o resetear sus
+   contraseñas desde el admin (`/ops/`).
 
 ## Retención y limpieza
 

@@ -1,6 +1,6 @@
 ---
 name: monorepo-architecture-python-ts
-description: Diseñar, revisar y hacer evolucionar la arquitectura del monorepo VAAET (Python hoy; Python + Next.js/TypeScript cuando se habilite vaaet-app) — nivel de orquestación (L0 workspaces vs Turborepo/Nx) con disparadores medibles, mapa de componentes y fronteras (vaaet-core, vaaet-persistence, vaaet-ml, vaaet-app/api, vaaet-app/web, infra/aws, contracts/), grafo de dependencias permitido y cómo se verifica (hook PreToolUse, tests de estructura, import-linter/deptry como propuestas), orden de instalación, contratos entre lenguajes (OpenAPI /api/v1 → cliente TS sin drift, contracts/metrics.yml), CI por rutas con base correcta, imágenes por desplegable, releases (tags SemVer, model/prod-*) y ownership. Usala siempre que se agregue o mueva un componente, paquete, carpeta raíz o dependencia interna, se toque CI/workflows por componente, se scaffoldee vaaet-app/api o vaaet-app/web, se proponga uv/pnpm/Turborepo/Nx, se discuta dónde vive un contrato o un import cruza componentes, aunque no se mencione la palabra "monorepo".
+description: Diseñar, revisar y hacer evolucionar la arquitectura del monorepo VAAET (Python hoy; Python + React/TypeScript cuando se habilite vaaet-app) — nivel de orquestación (L0 workspaces vs Turborepo/Nx) con disparadores medibles, mapa de componentes y fronteras (vaaet-core, vaaet-persistence, vaaet-ml, vaaet-app/api, vaaet-app/web, infra/aws, contracts/), grafo de dependencias permitido y cómo se verifica (hook PreToolUse, tests de estructura, import-linter/deptry como propuestas), orden de instalación, contratos entre lenguajes (OpenAPI /api/v1 → cliente TS sin drift, contracts/metrics.yml), CI por rutas con base correcta, imágenes por desplegable, releases (tags SemVer, model/prod-*) y ownership. Usala siempre que se agregue o mueva un componente, paquete, carpeta raíz o dependencia interna, se toque CI/workflows por componente, se scaffoldee vaaet-app/api o vaaet-app/web, se proponga uv/pnpm/Turborepo/Nx, se discuta dónde vive un contrato o un import cruza componentes, aunque no se mencione la palabra "monorepo".
 ---
 
 # Arquitectura del monorepo VAAET
@@ -52,8 +52,8 @@ Si alguien propone Turborepo o Nx, la respuesta por defecto es "todavía no", ci
 | `vaaet-core/` | librería portable | `vaaet` | terceros (OpenCV, Ultralytics, TF…) | `vaaet_persistence`, `vaaet_ml`, DB, DVC, Drive, notebooks, red |
 | `vaaet-persistence/` | librería (DB) | `vaaet_persistence` (extras vigentes `admin`, `dev`; `[analytics]` planificado en SPEC-04/05) | `vaaet` base | `vaaet_ml`, web |
 | `vaaet-ml/` | laboratorio (no desplegable) | `vaaet_ml`, notebooks Colab (4 hoy; 5 planificados por ADR-0040) | `vaaet`, `vaaet_persistence` | `vaaet-app`, `infra/aws` |
-| `vaaet-app/api/` *(SPEC-06)* | app desplegable (FastAPI) | imagen `api` | `vaaet`, `vaaet_persistence[analytics]` | **`vaaet_ml`**, DVC CLI, Drive |
-| `vaaet-app/web/` *(SPEC-09)* | app desplegable (Next.js) | imagen `web` | sólo HTTP `/api/v1` + SSE (cliente tipado) | PostgreSQL, R2/DVC, módulos Python |
+| `vaaet-app/api/` *(SPEC-06)* | app desplegable (Django + Django Ninja, ADR-0049) | imagen `api` | `vaaet`, `vaaet_persistence[analytics]` | **`vaaet_ml`**, DVC CLI, Drive |
+| `vaaet-app/web/` *(SPEC-09)* | SPA React estática (ADR-0049) | build incluido en la imagen `caddy` | sólo HTTP `/api/v1` + SSE (cliente tipado) | PostgreSQL, R2/DVC, módulos Python |
 | `infra/aws/` *(SPEC-13)* | tooling aislado | scripts boto3 + plantilla CFN | `boto3` (único) | cualquier paquete VAAET, en ambas direcciones |
 | `contracts/` | contratos fuente de verdad | `metrics.yml`, `sources.yml` (+ OpenAPI a futuro) | — | — |
 
@@ -88,7 +88,7 @@ Para el lado TS (cuando exista `web`): ESLint `no-restricted-imports` alcanza mi
 |---|---|---|---|
 | 19 `FEATURE_COLS` y bundle v3 | `vaaet-core` + `docs/ml/model-artifact-contract.md` | ml, api | tests contractuales del core; `validate_manifest()` manifest-first (`RN-04`, `RN-06`) |
 | KPIs/SLOs y fuentes OLAP | `contracts/metrics.yml`, `contracts/sources.yml` | persistence[analytics], api (allowlist) | tests que cargan el YAML; nada de métricas fuera del catálogo |
-| HTTP `/api/v1` + RFC 9457 | OpenAPI **exportado desde FastAPI** | web (cliente tipado, T31) | regenerar y `git diff --exit-code` en CI; detectar breaking changes |
+| HTTP `/api/v1` + RFC 9457 | OpenAPI **exportado desde Django Ninja** | web (cliente tipado, T31) | regenerar y `git diff --exit-code` en CI; detectar breaking changes |
 | Esquema OLTP/OLAP | migraciones Alembic en `vaaet-persistence` | api, ml, runner OLAP | tests de migración en PG 17 |
 
 Con frontera de red real (api ↔ web) la fuente de verdad es el contrato OpenAPI, nunca un paquete de tipos Python compartido ni tipos copiados a mano. Recomendación de ubicación: `contracts/openapi/vaaet-api-v1.json` generado por un comando del `api` y versionado, más el cliente generado dentro de `vaaet-app/web` (p. ej. `openapi-typescript`). Es una decisión a confirmar en el ticket de SPEC-06/SPEC-09 (archivo y generador nuevos); ejemplo de CI en `references/evolution-tooling.md`.

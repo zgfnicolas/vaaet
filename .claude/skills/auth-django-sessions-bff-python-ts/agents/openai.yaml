@@ -1,0 +1,3 @@
+interface:
+  display_name: "Auth Django Sessions BFF (VAAET)"
+  short_description: "Sesión de Django, cookies, CSRF y JWT reservado de ADR-0049"

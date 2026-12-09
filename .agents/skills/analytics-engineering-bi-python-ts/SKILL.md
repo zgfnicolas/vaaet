@@ -1,6 +1,6 @@
 ---
 name: analytics-engineering-bi-python-ts
-description: Implementar y revisar la analítica de VAAET según docs/analytics-architecture.md, ADR-0038 y ADR-0039 — modelo dimensional con grano declarado (fct_traffic_minute, fct_model_evaluation_minute), dimensiones conformadas y SCD2 (dim_camera_view, dim_model_bundle), compuertas de calidad, catálogo único contracts/metrics.yml (métricas certificadas, ratios desde numerador y denominador, SLOs, OKRs y guardrails), capa semántica FastAPI con allowlist y metadatos de frescura, módulo de minería clásica vaaet_persistence.mining (SPEC-05: EDA progresivo con chequeo de Simpson, STL + z robusto, Isolation Forest, clustering con estabilidad, cadenas de Markov, PSI/KS, ECE y Kappa) y reglas de storytelling para tableros y notebooks. Delega el runner Medallón a pipes-and-filters-data-engineering-python-ts. Usala siempre que se toque postgres-olap, gold/silver/quarantine, contracts/metrics.yml, consultas analíticas, minería estadística, drift o tableros de /analytics, aunque no se diga "BI".
+description: Implementar y revisar la analítica de VAAET según docs/analytics-architecture.md, ADR-0038 y ADR-0039 — modelo dimensional con grano declarado (fct_traffic_minute, fct_model_evaluation_minute), dimensiones conformadas y SCD2 (dim_camera_view, dim_model_bundle), compuertas de calidad, catálogo único contracts/metrics.yml (métricas certificadas, ratios desde numerador y denominador, SLOs, OKRs y guardrails), capa semántica en la API Django con allowlist y metadatos de frescura, módulo de minería clásica vaaet_persistence.mining (SPEC-05: EDA progresivo con chequeo de Simpson, STL + z robusto, Isolation Forest, clustering con estabilidad, cadenas de Markov, PSI/KS, ECE y Kappa) y reglas de storytelling para tableros y notebooks. Delega el runner Medallón a pipes-and-filters-data-engineering-python-ts. Usala siempre que se toque postgres-olap, gold/silver/quarantine, contracts/metrics.yml, consultas analíticas, minería estadística, drift o tableros de /analytics, aunque no se diga "BI".
 ---
 
 # Ingeniería analítica, BI y minería en VAAET
@@ -15,9 +15,9 @@ Delegaciones:
 |---|---|
 | Etapas del runner (extracción con watermark, bronze, silver/quarantine, `gold_v<ts>`, compuertas, swap, retención) | `pipes-and-filters-data-engineering-python-ts` y su `references/medallion-runner.md` |
 | DDL, índices, roles `vaaet_olap_*`, Alembic | `postgresql-engineering`, `orm-persistence-python` |
-| Endpoints, RFC 9457, permisos `analytics`/`ml_ops` | `fastapi-backend-engineering`, `api-engineering-python-ts` |
+| Endpoints, RFC 9457, permisos `analytics`/`ml_ops` | `django-web-architecture-patterns-python`, `api-engineering-python-ts` |
 | Señales y SLOs operativos del runner | `observability-reliability-python-ts` |
-| Gráficos y tableros | `nextjs-frontend-engineering`, `tailwind-shadcn-design-system`, `docs/design.md` |
+| Gráficos y tableros | `react-interface-engineering`, `tailwind-shadcn-design-system`, `docs/design.md` |
 | Evaluación del modelo, holdouts, champion–challenger | `ml-lifecycle-tabular-mlp-python` |
 
 Prioridades: correctitud de los datos → trazabilidad → actualidad → simplicidad → rendimiento.
@@ -84,7 +84,7 @@ Una compuerta nueva o un cambio de severidad se decide por su impacto en las dec
 - Cambiar la definición de una métrica publicada = versión nueva con fecha de corte, visible en los tableros. No se renombra un `id`.
 - Un objetivo (OKR o meta) tiene línea base medida antes de fijarse; si no la hay, se publica como métrica sin meta.
 
-### 3.2 API analítica (FastAPI, planificada en `SPEC-08`)
+### 3.2 API analítica (Django Ninja, planificada en `SPEC-08`)
 
 - La API carga el catálogo al arrancar desde `VAAET_CONTRACTS_DIR` y compila el SQL con `vaaet_persistence.semantic`. Identificadores sólo desde la allowlist; valores siempre como parámetros; límites de rango de fechas y de filas.
 - Consultas en `BEGIN READ ONLY` con `SET LOCAL statement_timeout = '10s'` sobre `gold.*`.
@@ -94,7 +94,7 @@ Una compuerta nueva o un cambio de severidad se decide por su impacto en las dec
 
 ## 4. Minería clásica (`vaaet_persistence.mining`, `SPEC-05`)
 
-Recetas con código en [`references/mining-recipes.md`](references/mining-recipes.md). Contrato común de cada análisis (`SPEC-05`): entrada `DataFrame float64` validada, salida `dataclass` inmutable y serializable con `analysis_kind`, `sample_size`, marcas de observado/estimado, `warnings` y `metrics`. Sin dependencia de FastAPI ni de notebooks.
+Recetas con código en [`references/mining-recipes.md`](references/mining-recipes.md). Contrato común de cada análisis (`SPEC-05`): entrada `DataFrame float64` validada, salida `dataclass` inmutable y serializable con `analysis_kind`, `sample_size`, marcas de observado/estimado, `warnings` y `metrics`. Sin dependencia de Django ni de notebooks.
 
 | Análisis | Técnica | Cuidado en VAAET |
 |---|---|---|

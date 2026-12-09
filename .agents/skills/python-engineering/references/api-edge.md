@@ -1,6 +1,6 @@
-# Borde FastAPI (`vaaet-app/api`, planificado)
+# Borde Django + Ninja (`vaaet-app/api`, planificado)
 
-Aplica sólo cuando SPEC-06/07/08 habiliten el código. Hasta entonces `vaaet-app/` está reservado y el hook bloquea su lectura y escritura. Las decisiones normativas están en ADR-0037, ADR-0040, `docs/application-architecture.md` y `docs/roles.md`; esto es una guía de implementación.
+Aplica sólo cuando SPEC-06/07/08 habiliten el código. Hasta entonces `vaaet-app/` está reservado y el hook bloquea su lectura y escritura. Las decisiones normativas están en ADR-0037, ADR-0040, ADR-0049, `docs/application-architecture.md` y `docs/roles.md`; esto es una guía de implementación. Estructura del proyecto: `django-web-architecture-patterns-python`.
 
 ## Configuración
 
@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     database_url: SecretStr
 ```
 
-`pydantic-settings` es una dependencia nueva del ticket de SPEC-06. En `lifespan`: validar settings, rechazar `latest` y llamar a `validate_manifest()` sobre el bundle que `model-init` ya materializó en el volumen de sólo lectura, antes de aceptar tráfico (`RN-06`, ADR-0044 §6); si falla, el proceso no arranca. La API nunca descarga el bundle.
+`pydantic-settings` es una dependencia nueva del ticket de SPEC-06; los settings de Django se construyen desde este objeto. Al arrancar (`config/asgi.py`, antes de aceptar tráfico): validar settings, rechazar `latest` y llamar a `validate_manifest()` sobre el bundle que `model-init` ya materializó en el volumen de sólo lectura, antes de aceptar tráfico (`RN-06`, ADR-0044 §6); si falla, el proceso no arranca. La API nunca descarga el bundle.
 
 ## Pydantic sólo en el borde
 
@@ -42,12 +42,12 @@ PROBLEM_STATUS: Final = MappingProxyType({
 })
 
 
-@app.exception_handler(VAAETError)
-async def on_domain_error(request: Request, exc: VAAETError) -> JSONResponse:
+@api.exception_handler(VAAETError)          # api = NinjaAPI(...)
+def on_domain_error(request: HttpRequest, exc: VAAETError) -> HttpResponse:
     status = next((s for cls, s in PROBLEM_STATUS.items() if isinstance(exc, cls)), 500)
     if status >= 500:
         logger.error("domain_error", exc_info=exc)
-    return problem_response(status=status, type_=type(exc).__name__, detail=public_detail(exc, status))
+    return problem_response(api, request, status=status, type_=type(exc).__name__, detail=public_detail(exc, status))
 ```
 
 - El orden del mapping importa (subclases antes que bases).
@@ -55,12 +55,12 @@ async def on_domain_error(request: Request, exc: VAAETError) -> JSONResponse:
 - Un test recorre las excepciones públicas de `vaaet.exceptions` y `vaaet_persistence.exceptions` y exige mapeo explícito o 500 documentado.
 - RBAC (6 roles) y la Bandeja HITL ciega (sin clase ni probabilidades del MLP antes del `POST`) se verifican con tests de matriz rol × endpoint; ver la skill `production-readiness-audit`.
 
-## `def` vs `async def`
+## Vista síncrona vs `async`
 
 | Endpoint | Forma |
 |---|---|
-| Usa SQLAlchemy síncrono / `vaaet_persistence` | `def` (FastAPI lo corre en threadpool) |
-| Sólo I/O async (SSE, httpx a un webhook) | `async def` con timeout explícito |
+| Usa SQLAlchemy síncrono, `vaaet_persistence` o el ORM de Django | `def` (Django la corre en un hilo bajo ASGI) |
+| SSE (la única vista `async`) | `async def` que lee del hub en memoria; la comprobación de la sesión va con `sync_to_async` |
 | Analiza un clip con `vaaet-core` | encolar en el Worker de SPEC-07 y devolver `202` con id de job; nunca inferir dentro del request |
 
 El webhook saliente de alertas: timeout corto, sin reintentos infinitos, payload redactado.

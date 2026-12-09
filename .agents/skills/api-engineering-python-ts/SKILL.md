@@ -1,20 +1,20 @@
 ---
 name: api-engineering-python-ts
-description: Diseñar, implementar, revisar y operar la API REST de VAAET con prácticas de nivel senior — vaaet-app/api en FastAPI síncrono (endpoints def, SSE async def, Uvicorn de un proceso) bajo /api/v1, consumida por el frontend propio del mismo origen — semántica HTTP y códigos por caso, RFC 9457 con mapeo exhaustivo de excepciones y code estable, contrato code-first exportado a contracts/openapi/vaaet-api-v1.json con cliente TS regenerado y gate de drift, DTO Pydantic con extra="forbid" y response_model, paginación keyset, concurrencia optimista con ETag/If-Match, idempotencia (claves naturales antes que Idempotency-Key), 202 + recurso de job para analyze-clip y corridas Medallón, LISTEN/NOTIFY como señal con reconciliación, SSE con Last-Event-ID y heartbeat, webhooks salientes de alertas con timeout y redacción, límites de body/upload/limit y carga del worker de concurrencia 1, threadpool alineado con el pool de SQLAlchemy, timeouts y apagado ordenado, health, logs JSON con request_id, fidelidad float64 y pruebas de contrato, concurrencia y seguridad (BOLA/BFLA/BOPLA). Indica qué estilos y patrones genéricos no aplican (GraphQL, gRPC, WebSocket, OIDC/JWT, multi-tenant, Redis, Kafka, circuit breakers) y sus disparadores. Usala siempre que se diseñe o revise un endpoint, router, service o schema de vaaet_api, un código de estado, un error, la paginación, un upload, SSE, un webhook, el contrato OpenAPI o el cliente generado, o se prepare T20–T25, SPEC-06/07/08, aunque no se diga "API".
+description: Diseñar, implementar, revisar y operar la API REST de VAAET con prácticas de nivel senior — vaaet-app/api en Django + Django Ninja (vistas síncronas, un único SSE async, uvicorn ASGI de un proceso) bajo /api/v1, consumida por el frontend propio del mismo origen — semántica HTTP y códigos por caso, RFC 9457 con mapeo exhaustivo de excepciones y code estable, contrato code-first exportado a contracts/openapi/vaaet-api-v1.json con cliente TS regenerado y gate de drift, DTO Pydantic (schemas de Ninja) con extra="forbid" y schema de respuesta, paginación keyset, concurrencia optimista con ETag/If-Match, idempotencia (claves naturales antes que Idempotency-Key), 202 + recurso de job para analyze-clip y corridas Medallón, LISTEN/NOTIFY como señal con reconciliación, SSE con Last-Event-ID y heartbeat, webhooks salientes de alertas con timeout y redacción, límites de body/upload/limit y carga del worker de concurrencia 1, concurrencia alineada con el pool de SQLAlchemy, timeouts y apagado ordenado, health, logs JSON con request_id, fidelidad float64 y pruebas de contrato, concurrencia y seguridad (BOLA/BFLA/BOPLA). Indica qué estilos y patrones genéricos no aplican (GraphQL, gRPC, WebSocket, OIDC/JWT, multi-tenant, Redis, Kafka, circuit breakers, CORS) y sus disparadores. Usala siempre que se diseñe o revise un endpoint, router Ninja, service o schema de vaaet_api, un código de estado, un error, la paginación, un upload, SSE, un webhook, el contrato OpenAPI o el cliente generado, o se prepare T20–T25, SPEC-06/07/08, aunque no se diga "API".
 ---
 
 # Ingeniería de la API REST de VAAET
 
-Guía operativa para agentes, derivada de SKL-API-001 v2.0 y adaptada al repo. No reemplaza a ADR-0037, ADR-0040, [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §5–§9, [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0048](../../../docs/adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md), [`application-architecture.md`](../../../docs/application-architecture.md) §7, [`testing.md`](../../../docs/testing.md) ni a los issues `SPEC-06` (#51), `SPEC-07` (#52), `SPEC-08` y `T20`–`T25`: ante conflicto, mandan ellos.
+Guía operativa para agentes, derivada de SKL-API-001 v2.0 y adaptada al repo. No reemplaza a ADR-0037, ADR-0040, [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §5–§9, [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0049](../../../docs/adr/0049-django-ninja-react-spa-and-django-sessions.md), [`application-architecture.md`](../../../docs/application-architecture.md) §7, [`testing.md`](../../../docs/testing.md) ni a los issues `SPEC-06` (#51), `SPEC-07` (#52), `SPEC-08` y `T20`–`T25`: ante conflicto, mandan ellos.
 
 Prioridades: correctitud (y reglas `RN-xx`) → seguridad → contrato → resiliencia → observabilidad → rendimiento → simplicidad.
 
-Skills hermanas: `layered-architecture-python-ts` (`router` → `service` → `vaaet_persistence`), `auth-hybrid-jwt-refresh-python-ts` y `auth-accounts-passwords-authorization-python-ts` (tokens, cookies, `Origin`, permisos), `pipes-and-filters-data-engineering-python-ts` (worker y Medallón), `postgresql-engineering` (SQL, `SKIP LOCKED`, `LISTEN/NOTIFY`), `typescript-engineering` (cliente generado y SSE en la web), `docker-production-containers` (Uvicorn, Caddy, apagado).
+Skills hermanas: `django-web-architecture-patterns-python` (proyecto Django, arranque, transacciones), `layered-architecture-python-ts` (`api` → `services` → `vaaet_persistence`), `auth-django-sessions-bff-python-ts` y `auth-accounts-passwords-authorization-python-ts` (sesión, CSRF, `Origin`, permisos), `pipes-and-filters-data-engineering-python-ts` (worker y Medallón), `postgresql-engineering` (SQL, `SKIP LOCKED`, `LISTEN/NOTIFY`), `typescript-engineering` (cliente generado y SSE en la web), `docker-production-containers` (uvicorn, Caddy, apagado).
 
 ## 0. Estado y condiciones de uso
 
 - **Planificado.** `vaaet-app/api` no existe y está bloqueado por el hook hasta `T20`. Esta skill orienta planes y revisiones de `T20`–`T25` y `SPEC-08`.
-- **Ya decidido** (no se rediscute sin ADR): un único backend FastAPI, `/api/v1`, SQLAlchemy **síncrono**, endpoints con base `def` y SSE `async def`, **Uvicorn de un proceso** (el fan-out SSE vive en memoria), worker de jobs separado con cola en `vaaet_ops.analysis_jobs` y concurrencia 1, `LISTEN/NOTIFY` sin Redis ni broker, RFC 9457, access JWT EdDSA corto + refresh opaco rotado en cookies `HttpOnly` (ADR-0048), permisos de `roles.md` §5, contrato exportado con `python -m vaaet_api.openapi_export`.
+- **Ya decidido** (no se rediscute sin ADR): un único backend Django + Django Ninja, `/api/v1`, SQLAlchemy **síncrono** fuera de `accounts`, vistas síncronas y un único SSE `async`, **uvicorn de un proceso** (el fan-out SSE vive en memoria), worker de jobs separado con cola en `vaaet_ops.analysis_jobs` y concurrencia 1, `LISTEN/NOTIFY` sin Redis ni broker, RFC 9457, sesión de Django en cookie `HttpOnly` con CSRF y `Origin`, sin CORS (ADR-0049), permisos de `roles.md` §5, contrato exportado con `python -m vaaet_api.openapi_export`.
 - Toda librería o herramienta nueva (httpx, stamina, OpenTelemetry, Spectral, oasdiff, Schemathesis, slowapi…) es una dependencia: requiere aprobación y registro de licencia. Por eso aparecen como **propuestas**.
 - Toda tabla nueva (claves de idempotencia, versiones para ETag) es una migración de `T12` o posterior: plan aprobado.
 
@@ -31,16 +31,16 @@ Por endpoint: método, ruta, permiso, códigos de estado por caso, esquema de en
 | Avisar a sistemas externos (Telegram/Discord/Slack/SMTP) | **webhooks salientes** del motor de alertas (`T23`) | decidido |
 | Video | H.264 servido con `Range`/`206` (`T24`) | decidido |
 | GraphQL, gRPC, tRPC/oRPC, WebSocket, SOAP, webhooks entrantes | no se usan | disparadores en §12 |
-| Next.js como API | **no**: Next es frontend; no tiene lógica de negocio, SQL ni secretos (ADR-0040) | decidido |
+| La SPA como API | **no**: la SPA React es sólo interfaz; no tiene lógica de negocio, SQL ni secretos (ADR-0040, ADR-0049) | decidido |
 
-La lógica de dominio es una sola (`vaaet`, `vaaet_persistence`, `service.py`); REST, SSE y webhooks son adaptadores.
+La lógica de dominio es una sola (`vaaet`, `vaaet_persistence`, `services.py`); REST, SSE y webhooks son adaptadores.
 
 ## 2. Reglas duras
 
 1. **Semántica HTTP**: `GET` seguro y sin efectos; `PUT`/`DELETE` idempotentes; `POST` no idempotente salvo clave (§6). Nunca `200` con `"success": false`.
 2. **Errores sólo en `application/problem+json`** con el mapeo de ADR-0044 §5 y un test que recorre **todas** las excepciones públicas de `vaaet.exceptions` y `vaaet_persistence.exceptions`. Sin trazas, SQL, DSN, rutas internas ni nombres de tablas.
 3. **Autorización en cada endpoint** con `require(Permission.X)`; privado por defecto (skill de cuentas).
-4. **Entrada por allowlist**: modelos Pydantic con `extra="forbid"`, límites de longitud y rango; salida siempre por `response_model` explícito (nunca devolver filas o dicts crudos).
+4. **Entrada por allowlist**: modelos Pydantic con `extra="forbid"`, límites de longitud y rango; salida siempre por el schema de respuesta declarado en la operación Ninja (nunca devolver filas o dicts crudos).
 5. **Límites en todo**: body y upload (clips ≤ 200 MB y ≤ 120 s, `T25`), `limit` con máximo del servidor, filtros y orden por allowlist, consultas analíticas sólo sobre la allowlist de `contracts/metrics.yml`.
 6. **Sin bloquear el event loop**: en `async def` (SSE) no hay llamadas síncronas a la base ni a disco; van por `run_in_threadpool`. La CPU pesada (visión, inferencia) **nunca** corre en la API: va al worker.
 7. **Timeout en toda llamada saliente** (webhooks); reintentos sólo para fallos transitorios, acotados y con jitter, y fuera del request del usuario.
@@ -52,14 +52,14 @@ La lógica de dominio es una sola (`vaaet`, `vaaet_persistence`, `service.py`); 
 ### 3.1 Flujo (code-first)
 
 ```text
-schemas.py (Pydantic) + router.py → python -m vaaet_api.openapi_export → contracts/openapi/vaaet-api-v1.json
+schemas.py (Pydantic) + api.py (router Ninja) → python -m vaaet_api.openapi_export → contracts/openapi/vaaet-api-v1.json
 → openapi-typescript → vaaet-app/web/src/lib/api/generated/ → CI regenera ambos y falla si hay diff
 ```
 
 - El JSON exportado y el cliente generado se versionan y cambian **en el mismo PR** que el endpoint.
 - **Gate de ruptura natural**: como el cliente se regenera en el mismo PR, `tsc --noEmit` de la web falla ante un cambio incompatible que la web use. No cubre lo que la web todavía no consume: para eso, `oasdiff breaking` contra `develop` es una propuesta razonable.
 - *Propuestas* (herramientas nuevas): Spectral con un ruleset corto (operationId, errores documentados, `additionalProperties: false`) y Schemathesis contra la API levantada con PostgreSQL de prueba.
-- Cada operación tiene `operation_id` estable (FastAPI genera nombres feos por defecto: fijá `generate_unique_id_function` o `operation_id`), `responses` con los Problem Details posibles y el permiso requerido en la descripción.
+- Cada operación tiene `operation_id` estable (Ninja deriva el nombre de la función: fijá `operation_id` explícito para que el cliente TS no cambie al renombrar), `responses` con los Problem Details posibles y el permiso requerido en la descripción.
 
 ### 3.2 Convenciones (a fijar en `T20`)
 
@@ -146,12 +146,12 @@ progreso en vivo                   → evento SSE con el id del job
 
 ## 7. Runtime
 
-- **Threadpool y pool de conexiones alineados.** Los endpoints `def` corren en el threadpool de AnyIO (40 hilos por defecto), pero `.env.example` fija `VAAET_DB_POOL_SIZE=2` y `VAAET_DB_MAX_OVERFLOW=0` por proceso. Con más de 2 requests concurrentes a la base, el resto espera hasta `VAAET_DB_POOL_TIMEOUT` (30 s) y termina en `503`. En `T20` fijá juntos el tamaño del pool por engine, el límite del threadpool y `--limit-concurrency` de Uvicorn, y validalo con una prueba de carga del perfil demo.
+- **Threadpool y pool de conexiones alineados.** Las vistas síncronas corren en hilos bajo ASGI, pero `.env.example` fija `VAAET_DB_POOL_SIZE=2` y `VAAET_DB_MAX_OVERFLOW=0` por proceso. Con más de 2 requests concurrentes a la base, el resto espera hasta `VAAET_DB_POOL_TIMEOUT` (30 s) y termina en `503`. En `T20` fijá juntos el tamaño del pool por engine, la conexión del ORM y `--limit-concurrency` de uvicorn, y validalo con una prueba de carga del perfil demo.
 - **Un proceso**: no uses `--workers N` (rompe el fan-out SSE en memoria y los ring buffers). Escalar a más procesos exige mover el fan-out (ADR nuevo).
-- **SSE**: `async def` con revalidación de la familia de refresh por heartbeat (`auth-hybrid-jwt-refresh-python-ts` §3 y `references/fastapi-hybrid.md` §6), ring buffer de 900 eventos por fuente, `Last-Event-ID`, heartbeat de 15 s y buffering del proxy desactivado (Caddy `flush_interval -1`). Límite de conexiones SSE por usuario para que una pestaña olvidada no agote recursos.
+- **SSE**: única vista `async`, con revalidación de la sesión de Django en cada heartbeat (`auth-django-sessions-bff-python-ts` §3), ring buffer de 900 eventos por fuente, `Last-Event-ID`, heartbeat de 15 s y buffering del proxy desactivado (Caddy `flush_interval -1`). Límite de conexiones SSE por usuario para que una pestaña olvidada no agote recursos.
 - **Uploads**: `UploadFile` hacia disco temporal en streaming, verificación de tamaño mientras se lee (no confiar en `Content-Length`), límite también en Caddy (`request_body max_size`), validación del contenedor y la duración antes de encolar, y archivo movido al volumen de medios sólo si pasa.
-- **Timeouts**: Caddy ↔ Uvicorn (`--timeout-keep-alive` mayor que el idle del proxy), `statement_timeout`/`lock_timeout` de los roles SQL, timeout de webhooks. SSE no lleva timeout de lectura del proxy (sí heartbeat).
-- **Apagado**: `--timeout-graceful-shutdown` menor que el `stop_grace_period` de Compose; en el `lifespan`, cerrar los streams SSE con un evento para que el apagado no espere conexiones eternas y cerrar el `LISTEN` y los engines.
+- **Timeouts**: Caddy ↔ uvicorn (`--timeout-keep-alive` mayor que el idle del proxy), `statement_timeout`/`lock_timeout` de los roles SQL, timeout de webhooks. SSE no lleva timeout de lectura del proxy (sí heartbeat).
+- **Apagado**: `--timeout-graceful-shutdown` menor que el `stop_grace_period` de Compose; al recibir SIGTERM, cerrar los streams SSE con un evento para que el apagado no espere conexiones eternas y cerrar el `LISTEN` y los engines.
 - **Health**: hay dos rutas en los documentos (`/health` en ADR-0044 §5 y `application-architecture.md` §7; `/api/v1/health` en `T20`). Unificalas en `T20`. Contenido sugerido: proceso vivo, bundle validado (`RN-06`) y base accesible, redactado y fuera de las métricas de negocio.
 
 ## 8. Seguridad (OWASP API Top 10, en lo que aplica)
@@ -159,8 +159,8 @@ progreso en vivo                   → evento SSE con el id del job
 | Riesgo | En VAAET |
 |---|---|
 | API1 BOLA | casi todos los recursos son globales y se autorizan por permiso; los que tienen dueño (sesiones propias) filtran por `user_id` en la query y responden `404` si son ajenos |
-| API2 autenticación | access JWT EdDSA corto + refresh opaco rotado en cookies `HttpOnly`, `Origin` en mutaciones por cookie, revocación comprobada en mutaciones y rutas críticas (skill híbrida) |
-| API3 BOPLA | `extra="forbid"` en la entrada; `response_model` en la salida; cola HITL sin predicción del MLP; `role`/`is_active` sólo en endpoints de `users:manage` |
+| API2 autenticación | sesión de Django en cookie `HttpOnly`, CSRF + `Origin` en toda mutación, sesión leída de la base en cada request (`auth-django-sessions-bff-python-ts`) |
+| API3 BOPLA | `extra="forbid"` en la entrada; schema de respuesta en la salida; cola HITL sin predicción del MLP; `role`/`is_active` nunca asignables por la API (sólo el admin `/ops/`) |
 | API4 consumo de recursos | límites de §2.5, cola del worker acotada, `limit` máximo, allowlist analítica, timeouts SQL |
 | API5 BFLA | `require(Permission.X)` y matriz de 6 roles en tests |
 | API6 flujos sensibles | login (bloqueo por cuenta), upload de clips (worker de concurrencia 1 = recurso más caro) |
@@ -169,7 +169,7 @@ progreso en vivo                   → evento SSE con el id del job
 | API9 inventario | un único `/api/v1` documentado en el JSON versionado |
 | API10 APIs de terceros | respuestas de webhooks no se procesan más allá del código de estado |
 
-Rate limiting distribuido no aplica (no hay Redis ni varias réplicas); el límite por cuenta del login es de ADR-0046 §1, vigente por ADR-0048 §7; la limitación por IP es requisito previo a producción. Para clips, limitar jobs encolados por usuario es la defensa útil (*propuesta*).
+Rate limiting distribuido no aplica (no hay Redis ni varias réplicas); el bloqueo por cuenta del login es de ADR-0049 §5 (`django-axes`); la limitación por IP es requisito previo a producción. Para clips, limitar jobs encolados por usuario es la defensa útil (*propuesta*).
 
 ## 9. Observabilidad
 
@@ -182,7 +182,7 @@ Rate limiting distribuido no aplica (no hay Redis ni varias réplicas); el lími
 | Tipo | Qué | Cómo |
 |---|---|---|
 | Unidad | mapeo de errores, cursor, reglas de cola HITL | pytest |
-| API | cada endpoint con `TestClient` y `dependency_overrides` sobre fakes | `testing.md` |
+| API | cada endpoint con `pytest-django` y el cliente de pruebas (de Ninja o de Django con `enforce_csrf_checks=True`) sobre fakes | `testing.md` |
 | Integración | endpoints contra PostgreSQL 17 desechable, constraints, roles SQL | marca `postgres` |
 | Contrato | export + cliente sin drift; *propuesta*: oasdiff y Schemathesis | CI |
 | Seguridad | matriz de 6 roles (`401`/`403`), BOPLA (`extra` rechazado, campos ocultos), sesión ajena `404`, `Origin`, SSRF de webhooks | negativos generados desde `roles.md` |
@@ -194,7 +194,7 @@ Un `200` aislado no prueba idempotencia, autorización ni comportamiento bajo ca
 
 ## 11. Antipatrones
 
-`200` con error o todo `500` · verbos CRUD en la ruta · `GET` con efectos · errores fuera de RFC 9457 o con trazas/SQL · excepción pública sin mapeo · `code` ausente o cambiante · respuesta sin `response_model` · entrada sin `extra="forbid"` · `limit` ilimitado u orden interpolado · contrato o cliente generado desactualizados · `/v2` por un cambio · lógica de negocio en el router o en Next · visión o inferencia dentro de la API · llamada síncrona a la base dentro de `async def` · `--workers N` con SSE en memoria · threadpool de 40 contra un pool de 2 sin pensarlo · upload leído entero en RAM o confiando en `Content-Length` · `NOTIFY` tratado como entrega garantizada · webhook enviado dentro del request o sin timeout · URL de webhook sin validación SSRF · reintentos en varias capas o sin jitter · idempotencia en un dict en memoria · check-then-insert · predicción del MLP antes del `POST` HITL · `NaN` serializado como JSON inválido · redondear features en la API · logs con cookies o URLs de webhooks · métricas con ids · Redis, Kafka, gRPC, GraphQL, WebSocket o breakers sin un problema medido.
+`200` con error o todo `500` · verbos CRUD en la ruta · `GET` con efectos · errores fuera de RFC 9457 o con trazas/SQL · excepción pública sin mapeo · `code` ausente o cambiante · respuesta sin schema declarado · entrada sin `extra="forbid"` · `limit` ilimitado u orden interpolado · contrato o cliente generado desactualizados · `/v2` por un cambio · lógica de negocio en el router o en la SPA · visión o inferencia dentro de la API · llamada síncrona a la base dentro de `async def` · `--workers N` con SSE en memoria · concurrencia sin alinear con un pool de 2 · `csrf_exempt` o CORS · upload leído entero en RAM o confiando en `Content-Length` · `NOTIFY` tratado como entrega garantizada · webhook enviado dentro del request o sin timeout · URL de webhook sin validación SSRF · reintentos en varias capas o sin jitter · idempotencia en un dict en memoria · check-then-insert · predicción del MLP antes del `POST` HITL · `NaN` serializado como JSON inválido · redondear features en la API · logs con cookies o URLs de webhooks · métricas con ids · Redis, Kafka, gRPC, GraphQL, WebSocket o breakers sin un problema medido.
 
 ## 12. Disparadores para un ADR nuevo
 
@@ -215,5 +215,5 @@ Un `200` aislado no prueba idempotencia, autorización ni comportamiento bajo ca
 - Paginación keyset donde la colección crece; idempotencia resuelta (clave natural o `Idempotency-Key`) en `POST` con efectos, con prueba concurrente.
 - Trabajo pesado en el worker con `202` y recurso de seguimiento; eventos con reconciliación tras reconexión.
 - Webhooks con timeout, redacción, validación SSRF y entrega fuera del request.
-- Pool, threadpool y concurrencia de Uvicorn alineados y medidos; apagado ordenado con SSE; health unificado.
+- Pool y concurrencia de uvicorn alineados y medidos; apagado ordenado con SSE; health unificado.
 - Logs JSON redactados con `request_id`; decisiones pendientes de §3.2 y §7 resueltas en el plan y documentadas en un solo lugar.

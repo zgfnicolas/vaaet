@@ -131,7 +131,7 @@ Hoy no hay hooks de Git versionados: las barreras son los hooks `PreToolUse` de 
 | Control | Local (propuesta) | CI |
 |---|---|---|
 | Ruff, espacios, conflictos | `pre-commit` con `ruff-pre-commit` y `pre-commit-hooks` | Ya existe (`repository-quality`, jobs por componente) |
-| Secretos | `gitleaks` en `pre-commit` | Hoy ausente: activar *secret scanning* + *push protection* de GitHub (gratis en repos públicos, ver `github-repository-governance`) |
+| Secretos | `gitleaks` en `pre-commit` | Sin `gitleaks` local; del lado de GitHub, *secret scanning* + *push protection* activados desde 2026-12-08 (ver `github-repository-governance`) |
 | Formato del commit | `conventional-pre-commit` en `commit-msg` | Propuesta: validar el **título del PR** (es el commit con squash) |
 | Nombre de rama | — | Propuesta: patrón de §2 |
 

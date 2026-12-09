@@ -20,7 +20,7 @@ Skills hermanas: `python-project-configuration` (uv en CI), `js-project-configur
 | Token por defecto | `read`; Actions no puede aprobar PRs |
 | `ci.yml` | `push` y `pull_request` a `main`/`develop` con **`paths` a nivel de workflow**; jobs por componente, `postgres-integration`, `dvc-check`, `docs-links`; acciones por tag (`@v4`, `@v5`); sin `permissions`, `timeout-minutes` ni `concurrency`; instala con `pip` (hasta `T55`) |
 | `release.yml` | Tag `vX.Y.Z` → valida que esté en `main` y el `CHANGELOG.md`, publica el Release; `permissions: contents: write` a nivel de workflow; hook de deploy pendiente de `SPEC-11` |
-| Bots | Ni Dependabot ni Renovate |
+| Bots | Dependabot sólo para alertas y security updates (activado 2026-12-08); sin `dependabot.yml` ni Renovate para actualizaciones de versión |
 | Deploy | No existe. La demo AWS se despliega desde la CLI local (`aws login` con MFA, ADR-0043), no desde Actions |
 
 Cambiar workflows es infraestructura compartida: proponé el diff y esperá confirmación antes de tocar `.github/`. Rulesets y configuración del repo se cambian en GitHub (no en Git): describí el cambio, no lo ejecutes con `gh api` sin autorización explícita.

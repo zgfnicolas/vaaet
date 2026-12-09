@@ -2,14 +2,9 @@
 
 ## Reporte privado de vulnerabilidades
 
-No publiques vulnerabilidades ni secretos en Issues. El canal previsto es
-[GitHub Private Vulnerability Reporting](https://github.com/zgfnicolas/vaaet/security/advisories).
-
-El responsable debe habilitar esa opción en la configuración del repositorio y
-comprobar el formulario antes de anunciar este canal como operativo. Mientras no
-esté habilitado, no existe un canal público alternativo para divulgar detalles
-sensibles. GitHub documenta la activación para administradores en su
-[guía de configuración](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository).
+No publiques vulnerabilidades ni secretos en Issues. Reportalas de forma privada con
+[GitHub Private Vulnerability Reporting](https://github.com/zgfnicolas/vaaet/security/advisories/new),
+habilitado en el repositorio. Es el único canal para divulgar detalles sensibles.
 
 Al reportar, incluí una descripción redactada, el impacto y pasos mínimos de
 reproducción. No adjuntes DSN, contraseñas, certificados, videos privados ni

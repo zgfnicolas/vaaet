@@ -87,6 +87,43 @@ permanente.
    licencia AGPL y la atribución a Ultralytics.
 7. El acceso administrativo es exclusivamente con `shell` (Session Manager).
 
+## Clave de firma de la autenticación
+
+La API firma el access JWT con una clave Ed25519. La política (estados,
+tiempos, frecuencia y quién puede escribir `signing_keys`) vive sólo en
+[ADR-0048](../adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) §1; esta
+sección es el procedimiento. La privada vive en un parámetro SSM `SecureString`
+bajo el prefijo de la demo. Todos los cambios de `signing_keys` se ejecutan con
+la identidad administrativa por `shell`, nunca desde la API. El comando que
+automatiza estos pasos es `T58`
+([#143](https://github.com/zgfnicolas/vaaet/issues/143)); hasta entonces, el
+procedimiento es manual.
+
+**Rotación planificada**:
+
+1. Generar el par nuevo, guardar la privada en un parámetro SSM nuevo y
+   registrar la clave en estado `next`. Comprobar que aparece en
+   `/.well-known/jwks.json`. Reiniciar la API para que cargue la privada nueva.
+2. Pasado el caché del JWKS, promoverla a `active` en una sola transacción,
+   que deja la anterior en `retiring`.
+3. Pasado el TTL del access, pasar la anterior a `retired`, borrar su parámetro
+   SSM y dejar nulo su `private_ref`.
+
+**Compromiso** (la privada pudo filtrarse):
+
+1. Generar el par nuevo y guardar la privada en un parámetro SSM nuevo. Pasar
+   la clave comprometida a `compromised` y activar la nueva en la misma transacción,
+   sin el paso `next`.
+2. Reiniciar la API: carga la privada nueva (sin ella, login y refresh dan
+   `503`) y vacía su caché de claves. Desde ese momento rechaza los access
+   firmados con la clave comprometida. Las sesiones siguen vivas: el navegador
+   obtiene un access nuevo con su refresh.
+3. Borrar el parámetro SSM comprometido, dejar nulo su `private_ref` y seguir la
+   [respuesta ante exposición de credenciales](../../SECURITY.md#respuesta-ante-exposición-de-credenciales).
+   Si además hay sospecha sobre refresh tokens o cuentas, revocar todas las
+   familias de cada cuenta afectada con `DELETE /api/v1/users/{id}/sessions`
+   (`users:manage`).
+
 ## Retención y limpieza
 
 1. PostgreSQL reside en el volumen de la instancia, con clips aprobados o

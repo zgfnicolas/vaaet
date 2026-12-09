@@ -24,14 +24,14 @@ export function apiFor(cookieHeader: string) {
 }
 ```
 
-- Si una pantalla también llama desde el navegador, el cliente de navegador va en otro módulo sin `server-only`, con `credentials: "include"` y la URL pública.
-- El manejo de `401` (redirigir a `/login`) vive en un único helper, no en cada pantalla.
+- Si una pantalla también llama desde el navegador, el cliente de navegador va en otro módulo sin `server-only`, con `credentials: "same-origin"` y rutas relativas `/api/v1` (mismo origen).
+- El manejo de `401` vive en un único helper, no en cada pantalla: en el servidor, una redirección a la ruta cliente de renovación; en el navegador, `refreshSession()` y un reintento; si falla, `/login`.
 
 ## Sesión
 
-- El backend emite la cookie `HttpOnly` `vaaet_session` con un token opaco (sesión con estado, ADR-0046; no hay JWT). El frontend nunca la lee desde JS.
-- `middleware.ts` puede verificar la presencia de la cookie para redirigir rápido; el rol y los **permisos** para navegación salen de `GET /api/v1/auth/me`. Las guardas comparan permisos (`hitl:review`, `sources:manage`, …), no roles.
-- Un `401` significa sesión vencida o revocada: se redirige a `/login`. No hay refresh token ni reintento automático.
+- El backend emite dos cookies `HttpOnly`: el access JWT (`__Host-vaaet_at`) y el refresh opaco (`__Secure-vaaet_rt`, sólo hacia `/api/v1/auth/refresh`) (ADR-0048). El frontend nunca las lee desde JS; ante un `401`, renueva con `POST /api/v1/auth/refresh` (un solo refresh entre pestañas con Web Locks) y reintenta una vez.
+- `proxy.ts` (ex `middleware.ts`) puede verificar la presencia de la cookie del access para redirigir rápido; el rol y los **permisos** para navegación salen de `GET /api/v1/auth/me`. Las guardas comparan permisos (`hitl:review`, `sources:manage`, …), no roles.
+- Un `401` con la cookie del access presente significa «renovar»; si la renovación falla, la sesión está vencida o revocada y se va a `/login`. Detalle en `nextjs-frontend-engineering` §8 y `auth-hybrid-jwt-refresh-python-ts` §4.
 
 ## SSE con reconexión y cleanup
 

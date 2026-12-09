@@ -55,12 +55,15 @@ flowchart LR
 
 ## 2. Perfiles de acceso granulares (RBAC de 6 roles)
 
-Autenticación propia en FastAPI sobre `postgres-oltp` con **sesiones opacas con estado** ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md)):
+Autenticación propia en FastAPI sobre `postgres-oltp` con un **modelo híbrido** ([ADR-0048](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md)); vencimientos, claims y valores viven sólo en el ADR:
 
 - Contraseñas con `Argon2id` y bloqueo temporal por fallos.
-- Cookie `HttpOnly` `vaaet_session` con un token aleatorio, validado contra la tabla `sessions`, con revocación inmediata (vencimientos y valores en el ADR).
-- Los endpoints exigen **permisos** (`require(Permission.X)`), no roles.
-- Next.js nunca ve credenciales y obtiene rol y permisos de `GET /api/v1/auth/me`.
+- La API emite y firma un **access JWT corto con EdDSA** y publica sus claves públicas en `/.well-known/jwks.json`, ruta que Caddy y los `rewrites` envían a la API y que el middleware de Next excluye. La clave privada vive fuera de Git y de la base, y sólo la identidad administrativa registra o rota claves.
+- Un **refresh opaco con estado** (familias en `postgres-oltp`) se rota en cada uso; reutilizar uno ya rotado revoca la familia.
+- Ambos viajan en cookies `HttpOnly`, `Secure` y `SameSite=Strict` emitidas por la API; el refresh sólo se envía a `/api/v1/auth/refresh`. Las requests mutantes autenticadas por cookie exigen `Origin` del mismo origen; un cliente que no es navegador usa `Authorization: Bearer`.
+- Revocación inmediata en requests mutantes, rutas críticas y heartbeats SSE; las demás lecturas confían en la firma hasta que el access vence.
+- Los endpoints exigen **permisos** (`require(Permission.X)`), no roles ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3).
+- Next.js nunca ve ni guarda tokens y obtiene rol y permisos de `GET /api/v1/auth/me`.
 
 **La matriz de permisos y el catálogo vigentes viven sólo en [roles.md](roles.md)**; esta tabla resume módulos:
 

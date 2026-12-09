@@ -52,7 +52,7 @@ Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo
 
 **Objetivo**: habilitar el único servicio backend consumiendo exclusivamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`, `ADR-0040`).
 
-- Implementar `vaaet_api` como monolito modular por capas (`ADR-0044`): autenticación (`Argon2id` + sesiones opacas con estado en cookie `HttpOnly`, `ADR-0046`), RBAC de **6 roles granulares** con permisos (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
+- Implementar `vaaet_api` como monolito modular por capas (`ADR-0044`): autenticación (`Argon2id` + access JWT EdDSA y refresh opaco rotado en cookies `HttpOnly`, `ADR-0048`), RBAC de **6 roles granulares** con permisos (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
 - Implementar el **Gestor de Fuentes de Video** sobre `VideoSourcePort` con sus 3 conectores (Replay 24/7 determinista, Carga manual de clips acotados y RTSP/HLS autenticado de 60 s) y push SSE; los conectores 2 y 3 se ejecutan en el worker de jobs (`vaaet_ops.analysis_jobs`, concurrencia 1).
 - Implementar motor de alertas configurables (`JSONB` + *cooldown* + Webhook opcional), **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** `VAAET_HITL_BLIND_RATE=0.10`), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints de `ml_ops` (**Corte de reentrenamiento**).
 - Exportar y versionar el contrato `contracts/openapi/vaaet-api-v1.json`.

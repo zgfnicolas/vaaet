@@ -1,6 +1,6 @@
 ---
 name: typescript-engineering
-description: Escribir, revisar y refactorizar el TypeScript de VAAET — el frontend vaaet-app/web en Next.js (App Router, TS estricto, Tailwind) planificado en SPEC-09/SPEC-10 como Frontend/BFF liviano que sólo consume /api/v1 y SSE — de forma profesional y concisa. Cubre tsconfig estricto para un proyecto compilado por Next (bundler, no type stripping), type vs interface, cliente generado desde OpenAPI en lugar de tipos a mano, uniones discriminadas para RFC 9457, estados de fuentes y eventos SSE con exhaustividad never, branded types para IDs, errores con cause y Result para fallas esperables de UI, Server vs Client Components, sesión opaca en cookie HttpOnly sin credenciales en JavaScript, guardas por permiso sólo como UX, Bandeja HITL ciega, Canvas HUD a < 16 ms con requestAnimationFrame y estructuras O(1) por frame, SSE con reconexión y buffers acotados, tamaño y complejidad, y tooling (ESLint typescript-eslint, Playwright) con qué está decidido y qué requiere aprobación. Usala siempre que se escriba o revise .ts/.tsx, se diseñe una pantalla, hook, componente, cliente HTTP, manejo de SSE o canvas, se elija tsconfig/ESLint/librería JS, o se prepare trabajo de SPEC-09/SPEC-10, aunque no se diga "TypeScript".
+description: Escribir, revisar y refactorizar el TypeScript de VAAET — el frontend vaaet-app/web en Next.js (App Router, TS estricto, Tailwind) planificado en SPEC-09/SPEC-10 como Frontend/BFF liviano que sólo consume /api/v1 y SSE — de forma profesional y concisa. Cubre tsconfig estricto para un proyecto compilado por Next (bundler, no type stripping), type vs interface, cliente generado desde OpenAPI en lugar de tipos a mano, uniones discriminadas para RFC 9457, estados de fuentes y eventos SSE con exhaustividad never, branded types para IDs, errores con cause y Result para fallas esperables de UI, Server vs Client Components, access JWT y refresh en cookies HttpOnly sin credenciales en JavaScript (ADR-0048), guardas por permiso sólo como UX, Bandeja HITL ciega, Canvas HUD a < 16 ms con requestAnimationFrame y estructuras O(1) por frame, SSE con reconexión y buffers acotados, tamaño y complejidad, y tooling (ESLint typescript-eslint, Playwright) con qué está decidido y qué requiere aprobación. Usala siempre que se escriba o revise .ts/.tsx, se diseñe una pantalla, hook, componente, cliente HTTP, manejo de SSE o canvas, se elija tsconfig/ESLint/librería JS, o se prepare trabajo de SPEC-09/SPEC-10, aunque no se diga "TypeScript".
 ---
 
 # Ingeniería TypeScript en VAAET
@@ -24,7 +24,7 @@ ADR-0040 fija a Next.js como **Frontend/BFF liviano de UI**. De ahí salen regla
 | Hace | No hace |
 |---|---|
 | SSR, enrutado, layout, tema, gráficos ECharts, `<canvas>` HUD, formularios | acceder a PostgreSQL, DVC, R2, Drive, rutas de artefactos o módulos Python |
-| reenviar la cookie de sesión al backend desde Server Components o Route Handlers | lógica de negocio, SQL, umbrales, cálculo de estados o de features |
+| reenviar la cookie del access al backend desde Server Components para leer | lógica de negocio, SQL, umbrales, cálculo de estados o de features |
 | ocultar navegación según el rol recibido del backend | ser la autoridad de autorización (el backend valida cada request) |
 | mostrar errores RFC 9457 del backend | inventar códigos o mensajes de error de dominio |
 
@@ -122,7 +122,7 @@ export const TRAFFIC_STATE_TONE = {
 
 - El backend responde errores RFC 9457. Modelalos como una unión a partir del tipo generado y un único `parseProblem(response)` en el cliente.
 - Fallas esperables de UI (validación de formulario, 403, 409 al guardar una decisión HITL ya registrada, sesión expirada) → `Result` en el retorno del cliente o estado de formulario; la pantalla decide qué mostrar.
-- Fallas inesperadas (red caída, 5xx, bug) → `throw` con `cause` y las atrapa el `error.tsx` del segmento. Un `401` en cualquier llamada lleva a `/login` desde un único lugar.
+- Fallas inesperadas (red caída, 5xx, bug) → `throw` con `cause` y las atrapa el `error.tsx` del segmento. Un `401` se maneja en un único lugar: renovar una vez y, si falla, `/login`.
 - Mensajes al usuario en español, sin trazas ni detalles internos; el `detail` del backend ya viene saneado.
 - `catch` sólo para traducir, recuperar o limpiar; nunca vacío; preservar `cause`.
 
@@ -135,7 +135,7 @@ export type ApiResult<T> =
 ## 5. Componentes, estado y sesión
 
 - **Server Components por defecto**; `"use client"` sólo donde hay interacción, canvas, SSE o estado del navegador. Nunca importes en un Client Component un módulo que lea la cookie o variables privadas (usá `server-only`).
-- Sesión: token opaco con estado en la cookie `vaaet_session` (`HttpOnly`, `Secure`, `SameSite`; ADR-0046, sin JWT ni refresh). Las guardas usan los permisos de `/api/v1/auth/me`. El JavaScript del navegador nunca lee ni guarda el token (ni `localStorage` ni estado). Las mutaciones van por Server Actions o Route Handlers que reenvían la cookie, o directo al backend con `credentials: "include"` según lo que fije SPEC-09.
+- Sesión: access JWT EdDSA y refresh opaco rotado, ambos en cookies `HttpOnly`, `Secure`, `SameSite=Strict` emitidas por la API (ADR-0048). Las guardas usan los permisos de `/api/v1/auth/me`. El JavaScript del navegador nunca lee ni guarda tokens (ni `localStorage` ni estado). Las mutaciones van del navegador directo a `/api/v1` con `credentials: "same-origin"`, nunca por Server Actions ni Route Handlers que reenvíen (ADR-0048 §4). Ante un `401`: un único `POST /api/v1/auth/refresh` serializado entre pestañas y un reintento; si falla, `/login`.
 - Variables `NEXT_PUBLIC_*` son públicas: sólo la URL base de la API y flags no sensibles.
 - Guardas de rol (6 roles de `docs/roles.md`) en `middleware`/layout para UX: redirigen o muestran `403 Acceso restringido`. La autorización real es del backend; un test E2E verifica que un rol sin permiso recibe 403 también llamando a la API directamente.
 - Estado: servidor como fuente de verdad; estado local mínimo; sin store global hasta que haya un segundo consumidor real.

@@ -5,7 +5,7 @@ description: Implementar, revisar y operar el backend FastAPI de VAAET (vaaet-ap
 
 # Ingeniería del backend FastAPI de VAAET
 
-Guía operativa para agentes, derivada de SKL-PRO-FASTAPI-001 v2.0 y adaptada al repo. No reemplaza a [ADR-0040](../../../docs/adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §5–§10, [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md), [`application-architecture.md`](../../../docs/application-architecture.md), [`testing.md`](../../../docs/testing.md) ni a `SPEC-06` (#51), `SPEC-07` (#52), `SPEC-08` y `T20`–`T25`: ante conflicto, mandan ellos.
+Guía operativa para agentes, derivada de SKL-PRO-FASTAPI-001 v2.0 y adaptada al repo. No reemplaza a [ADR-0040](../../../docs/adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §5–§10, [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0048](../../../docs/adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md), [`application-architecture.md`](../../../docs/application-architecture.md), [`testing.md`](../../../docs/testing.md) ni a `SPEC-06` (#51), `SPEC-07` (#52), `SPEC-08` y `T20`–`T25`: ante conflicto, mandan ellos.
 
 Prioridades: correctitud (y reglas `RN-xx`) → seguridad → claridad → robustez → observabilidad → rendimiento → simplicidad.
 
@@ -15,7 +15,7 @@ Reparto con las skills hermanas (esta skill cubre **cómo se arma el servicio Fa
 |---|---|
 | Contrato HTTP, códigos, RFC 9457 y `EXCEPTION_MAP`, paginación, SSE, webhooks, límites, OWASP API | `api-engineering-python-ts` (y su `references/patterns.md`) |
 | Capas `router` → `service` → `vaaet_persistence` | `layered-architecture-python-ts` |
-| Sesiones, `Origin`, contraseñas, `require(Permission.X)` | `auth-stateful-sessions-bff-python-ts`, `auth-accounts-passwords-authorization-python-ts` |
+| Tokens, cookies, `Origin`, contraseñas, `require(Permission.X)` | `auth-hybrid-jwt-refresh-python-ts`, `auth-accounts-passwords-authorization-python-ts` |
 | SQL, `SKIP LOCKED`, `LISTEN/NOTIFY`, roles, Alembic | `postgresql-engineering` (DDL sólo en `vaaet-persistence`, `RN-12`) |
 | Worker y Medallón como etapas | `pipes-and-filters-data-engineering-python-ts` |
 | Lenguaje y estilo Python | `python-engineering`; workspace uv y extras: `python-project-configuration` |
@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="VAAET_", extra="ignore")
 
     env: Literal["development", "test", "demo"] = "development"   # vocabulario compartido con python-project-configuration
-    public_origin: str                                   # para el chequeo de Origin (ADR-0046)
+    public_origin: str                                   # para el chequeo de Origin y como `iss` del access (ADR-0048)
     model_revision: str                                  # model/prod-vX.Y.Z; rechaza "latest"
     model_dir: str
     contracts_dir: str
@@ -200,9 +200,9 @@ def update_rule(engines: Engines, actor: Principal, rule_id: int, cmd: UpdateRul
 
 - Excepciones de dominio propias en `core` (`NotAuthenticated`, `Forbidden`, `NotFound`, …) y las de `vaaet.exceptions` y `vaaet_persistence.exceptions` se traducen en **un** módulo con mapeo explícito y testeado. Formato, códigos y test: `api-engineering-python-ts` §4 y `references/patterns.md` §1 y §6. No crees un segundo esquema de categorías.
 - `RequestValidationError` → `422` sin el valor recibido (puede ser una contraseña). `raise … from exc` para conservar la causa. Un error se loguea una vez, en el handler.
-- **Autenticación**: sesión opaca con estado (`vaaet_session`, ADR-0046). No hay JWT, `PyJWT`, JWKS, `HTTPBearer` ni refresh. Código de referencia en `auth-stateful-sessions-bff-python-ts` `references/fastapi-session.md`.
-- **Autorización**: grueso con `require(Permission.X)` en el router; fino por recurso en el `service` (por ejemplo, `DELETE /auth/sessions/{id}` sólo si la sesión es del usuario, si no `404`). No hay tenants.
-- Chequeo de `Origin` en toda request mutante (ADR-0046); nunca se relaja para que Next "funcione".
+- **Autenticación**: access JWT EdDSA de 10 min + refresh opaco rotado en cookies `HttpOnly` (ADR-0048), con `Authorization: Bearer` aceptado y con precedencia sobre las cookies. `PyJWT[crypto]` se agrega en `T20` con confirmación. Código de referencia en `auth-hybrid-jwt-refresh-python-ts` `references/fastapi-hybrid.md`.
+- **Autorización**: grueso con `require(Permission.X)` en el router; fino por recurso en el `service` (por ejemplo, `DELETE /auth/sessions/{id}` sólo si la familia es del usuario, si no `404`). Mutaciones y permisos críticos usan el principal comprobado contra la base. No hay tenants.
+- Chequeo de `Origin` en toda request mutante sin `Authorization` (ADR-0048 §4); nunca se relaja para que Next "funcione".
 
 ## 8. Trabajo en background y periódico
 
@@ -248,7 +248,7 @@ def update_rule(engines: Engines, actor: Principal, rule_id: int, cmd: UpdateRul
 | Receta genérica | Por qué no | Disparador |
 |---|---|---|
 | SQLAlchemy async, `AsyncSession`, `lazy="raise"` | ADR-0044 §5 fija síncrono, sin ORM en la API | ADR nuevo |
-| JWT, PyJWT, JWKS, OIDC, `python-jose` | ADR-0046: sesiones opacas | ADR nuevo |
+| OIDC, proveedor externo, `python-jose`, HS256, otro algoritmo que EdDSA | ADR-0048: emisor propio con EdDSA | ADR nuevo |
 | Redis (rate limit, idempotencia, caché) | Sin Redis ni broker (ADR-0044 §6); la LRU de ROLAP es en proceso | Más de una réplica de `api` |
 | Celery, ARQ, APScheduler | Cola en PostgreSQL con concurrencia 1 | Throughput medido insuficiente |
 | `httpx` con retries, circuit breaker | Sólo hay webhooks salientes, best effort | Integración con un proveedor crítico |

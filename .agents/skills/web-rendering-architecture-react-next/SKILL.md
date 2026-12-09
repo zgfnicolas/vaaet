@@ -5,11 +5,11 @@ description: Decidir, implementar y revisar la estrategia de rendering y perform
 
 # Arquitectura de rendering y performance de `vaaet-app/web`
 
-Guía operativa para agentes, derivada de SKL-FE-ARCH-002 v3.0 y adaptada al repo. No reemplaza a [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §7 y §9, [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md), [`docs/design.md`](../../../docs/design.md), [`application-architecture.md`](../../../docs/application-architecture.md) ni a `SPEC-09` (#54), `SPEC-10`, `T30` (#87) y `T31` (#88): ante conflicto, mandan ellos.
+Guía operativa para agentes, derivada de SKL-FE-ARCH-002 v3.0 y adaptada al repo. No reemplaza a [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §7 y §9, [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0048](../../../docs/adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md), [`docs/design.md`](../../../docs/design.md), [`application-architecture.md`](../../../docs/application-architecture.md) ni a `SPEC-09` (#54), `SPEC-10`, `T30` (#87) y `T31` (#88): ante conflicto, mandan ellos.
 
 Prioridades: correctitud → seguridad → UX operativa (monitoreo y HITL) → accesibilidad → rendimiento → simplicidad.
 
-Skills hermanas: `nextjs-frontend-engineering` (estructura, capa de datos, mutaciones), `typescript-engineering` (lenguaje, SSE y canvas en `references/nextjs-bff.md`), `js-project-configuration` (toolchain, env), `auth-stateful-sessions-bff-python-ts` (cookie y `Origin`), `api-engineering-python-ts` (contrato, SSE del backend), `docker-production-containers` (imagen `standalone`, Caddy).
+Skills hermanas: `nextjs-frontend-engineering` (estructura, capa de datos, mutaciones), `typescript-engineering` (lenguaje, SSE y canvas en `references/nextjs-bff.md`), `js-project-configuration` (toolchain, env), `auth-hybrid-jwt-refresh-python-ts` (cookies, renovación y `Origin`), `api-engineering-python-ts` (contrato, SSE del backend), `docker-production-containers` (imagen `standalone`, Caddy).
 
 ## 0. Estado y condiciones de uso
 

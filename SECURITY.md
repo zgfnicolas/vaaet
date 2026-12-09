@@ -42,6 +42,11 @@ Más detalle sobre roles y operación PostgreSQL en
 3. Emitir una nueva identidad operativa y documentar el incidente sin destruir
    evidencia ni reescribir historial compartido sin coordinación administrativa.
 
+Si la credencial expuesta es la clave privada que firma los access JWT de
+`vaaet-app`, marcarla como `compromised` y activar una nueva según el
+[runbook de la demo AWS](docs/operations/aws-temporary-demo-runbook.md#clave-de-firma-de-la-autenticación)
+([ADR-0048](docs/adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md)).
+
 ## Versiones soportadas
 
 Las líneas activas del monorepo son `vaaet-core 0.2.2`,

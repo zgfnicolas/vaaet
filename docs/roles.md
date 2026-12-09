@@ -46,8 +46,8 @@ Definidos en `vaaet-persistence` ([ADR-0015](adr/0015-postgresql-namespaces-secu
 | `vaaet_olap_runner_role` *(planificado, Fase 1)* | `postgres-olap` (runner Medallón) | Escritura controlada sobre `bronze`, `silver`, `quarantine`, esquemas `gold_v*` y `ops.*`; consumo de `ops.run_requests` |
 | `vaaet_olap_extractor_role` *(planificado, Fase 1)* | `postgres-oltp` (runner Medallón) | `SELECT` dentro de `BEGIN READ ONLY` sobre `vaaet_raw`, `vaaet_ml` y `vaaet_feedback`; sin escritura |
 | `vaaet_olap_operator_role` *(planificado, Fase 2)* | `postgres-olap` (FastAPI `analytics`) | `INSERT` en `ops.run_requests` (corrida o rollback) y cambio de estado en `quarantine`; sin DDL ni escritura de capas |
-| `vaaet_app_runtime_role` *(planificado, Fase 1)* | `postgres-oltp` (FastAPI y worker) | CRUD de las tablas de la aplicación (usuarios, fuentes, reglas y eventos de alertas, `analysis_jobs`, `retraining_cuts`); sin acceso de escritura a `vaaet_raw`, `vaaet_ml` ni `vaaet_feedback` |
-| Identidad administrativa (`alembic`) | `postgres-oltp` y `postgres-olap` | Única autorizada para `alembic upgrade head` y `provision-roles.sql` (nunca en notebooks ni en FastAPI) |
+| `vaaet_app_runtime_role` *(planificado, Fase 1)* | `postgres-oltp` (FastAPI y worker) | CRUD de las tablas de la aplicación (usuarios, familias y tokens de refresh, fuentes, reglas y eventos de alertas, `analysis_jobs`, `retraining_cuts`); sólo `SELECT` en `signing_keys` ([ADR-0048](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) §1); sin acceso de escritura a `vaaet_raw`, `vaaet_ml` ni `vaaet_feedback` |
+| Identidad administrativa (`alembic`) | `postgres-oltp` y `postgres-olap` | Única autorizada para `alembic upgrade head`, `provision-roles.sql` y el comando de rotación de las claves de firma de `signing_keys` (nunca en notebooks ni en FastAPI) |
 
 ---
 
@@ -73,7 +73,7 @@ La API decide con qué rol SQL ejecuta cada acción (un engine por rol, [ADR-004
 
 ## 5. Catálogo de permisos de `vaaet-app`
 
-Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md)). El `StrEnum` `Permission` de `vaaet_api.core.security` y su mapeo rol → permisos deben coincidir con esta tabla; un test lo verifica. Cada usuario tiene un único rol, y `GET /api/v1/auth/me` devuelve sus permisos efectivos.
+Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, vigente con [ADR-0048](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md)). El `StrEnum` `Permission` de `vaaet_api.core.security` y su mapeo rol → permisos deben coincidir con esta tabla; un test lo verifica. Cada usuario tiene un único rol, y `GET /api/v1/auth/me` devuelve sus permisos efectivos.
 
 | Permiso | Acción de la matriz (§4) | `operator` | `hitl_reviewer` | `data_engineer` | `ml_engineer` | `admin` | `super_admin` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -90,7 +90,7 @@ Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-st
 
 Las filas «Entrenar/evaluar en laboratorio y promover bundle DVC» y «Ejecutar migraciones DDL» de §4 no son acciones de la aplicación web y no tienen permiso.
 
-Toda sesión válida puede ver y cerrar sus propias sesiones sin un permiso adicional.
+Toda sesión válida (familia de refresh, ADR-0048) puede ver y cerrar sus propias sesiones sin un permiso adicional.
 
 ---
 

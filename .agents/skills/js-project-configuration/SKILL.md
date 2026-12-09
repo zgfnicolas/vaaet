@@ -59,7 +59,7 @@ Archivos completos y comentados sólo donde hay una decisión: `vaaet-app/web/pa
 3. **Install scripts por allowlist** (`allowBuilds`) con `strictDepBuilds: true`; el diff de la allowlist se revisa como el del lockfile.
 4. **Cooldown activo** (`minimumReleaseAge`) y bots con el mismo plazo o mayor; excepciones sólo para fixes de seguridad, documentadas en el PR.
 5. **Sin dependencias Git, URL ni tarball** (`blockExoticSubdeps: true`).
-6. **Entorno validado al arrancar**; ningún secreto en `NEXT_PUBLIC_*`, en el bundle, en logs ni en la imagen. La web no maneja credenciales en JavaScript: la sesión es una cookie `HttpOnly` opaca (ADR-0046) y la web sólo habla con `/api/v1` del mismo origen.
+6. **Entorno validado al arrancar**; ningún secreto en `NEXT_PUBLIC_*`, en el bundle, en logs ni en la imagen. La web no maneja credenciales en JavaScript: el access JWT y el refresh viajan en cookies `HttpOnly` emitidas por la API (ADR-0048) y la web sólo habla con `/api/v1` del mismo origen.
 7. **Artefacto de producción** Next `standalone`, sin devDependencies, no-root y promovido por digest (`docker-production-containers`).
 
 ## 3. Política pnpm 11

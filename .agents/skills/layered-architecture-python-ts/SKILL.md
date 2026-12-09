@@ -5,7 +5,7 @@ description: Diseñar, revisar y refactorizar la arquitectura interna por capas 
 
 # Arquitectura por capas dentro de cada componente
 
-Guía operativa para agentes. No reemplaza a `AGENTS.md`, los `AGENTS.md` de cada componente, ADR-0044 (fuente única de esta arquitectura), ADR-0040, ADR-0046 ni `docs/sad.md`: ante conflicto, mandan ellos. `SPEC-xx` y `Txx` son GitHub Issues (`gh issue view <n>`).
+Guía operativa para agentes. No reemplaza a `AGENTS.md`, los `AGENTS.md` de cada componente, ADR-0044 (fuente única de esta arquitectura), ADR-0040, ADR-0046 §3, ADR-0048 ni `docs/sad.md`: ante conflicto, mandan ellos. `SPEC-xx` y `Txx` son GitHub Issues (`gh issue view <n>`).
 
 **Alcance**: capas *dentro* de un componente. Las fronteras *entre* componentes (quién instala a quién, contratos en `contracts/`, workspace) son de la skill `monorepo-architecture-python-ts`; cuánto construir y cuándo abstraer, de `pragmatic-engineering-complexity-control`; el estilo de código, de `python-engineering` y `typescript-engineering`. El flujo por etapas dentro de una capa de aplicación, de `pipes-and-filters-data-engineering-python-ts`.
 
@@ -109,7 +109,7 @@ vaaet_api/
 
 - Los dominios no se importan entre sí: lo compartido sube a `core`. La API no importa `vaaet_ml`, `vaaet_persistence.olap` ni `alembic` (contratos de import-linter en `T20`).
 - Endpoints con base de datos `def` (sync, threadpool); SSE `async def`. Un engine por rol SQL.
-- Autorización por **permiso**, nunca por rol (ADR-0046, `docs/roles.md` §5). La sesión es opaca con estado (ADR-0046 reemplaza el JWT de ADR-0044 §7).
+- Autorización por **permiso**, nunca por rol (ADR-0046 §3, `docs/roles.md` §5). La autenticación es híbrida: access JWT EdDSA emitido por el módulo `auth` de la API y refresh opaco con estado (ADR-0048, que reemplaza la sesión opaca de ADR-0046 y el JWT HS256 de ADR-0044 §7).
 - Errores: el service levanta excepciones de `vaaet`/`vaaet_persistence` o propias de la API; un único módulo de handlers las mapea a RFC 9457 (tabla en ADR-0044 §5). Un test exige mapeo para cada excepción pública.
 
 ### `vaaet-app/web` — planificado (`T30`), bloqueado por el hook

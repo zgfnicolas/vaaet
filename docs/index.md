@@ -11,7 +11,7 @@ VAAET es un monorepo con `vaaet-core` (`vaaet`, 0.2.2),
   - **Objetivo** (*planificado*, con la `SPEC-xx` que lo implementa): describe lo aprobado y pendiente. Un documento que mezcla ambos marca explícitamente lo planificado; lo no marcado se considera vigente.
 - Las guías operativas describen el estado vigente aunque un ADR ya haya decidido reemplazarlo (por ejemplo, Google Drive hasta `T09`, `pip` hasta `T55`); el ticket que implementa el cambio actualiza la guía en el mismo PR.
 - **Archivo histórico / hipótesis futura**: los documentos en [`archive/`](archive/README.md) no prometen API, Web App, costos, plazos ni servicios disponibles.
-- Los ADRs (`0021` a `0046`) y contratos prevalecen sobre resúmenes, README y guías.
+- Los ADRs (`0021` a `0048`) y contratos prevalecen sobre resúmenes, README y guías.
 
 ## Inicio para agentes de código
 
@@ -34,7 +34,7 @@ Leé las [instrucciones en `AGENTS.md`](../AGENTS.md) y los archivos locales del
 - [Catálogo de métricas y SLOs (`contracts/metrics.yml`)](../contracts/metrics.yml) · [Contrato de fuentes (`contracts/sources.yml`)](../contracts/sources.yml)
 - [Modelo de datos PostgreSQL (`vaaet-db-v3`)](data-model.md)
 - [Linaje de datos](data-lineage.md)
-- [Índice de ADRs (`0001`–`0046`)](adr/README.md) · [Arquitectura interna y toolchain (ADR-0044)](adr/0044-internal-layered-modular-architecture.md) · [Sesiones con estado y permisos (ADR-0046)](adr/0046-stateful-opaque-sessions-and-permission-catalog.md)
+- [Índice de ADRs (`0001`–`0048`)](adr/README.md) · [Arquitectura interna y toolchain (ADR-0044)](adr/0044-internal-layered-modular-architecture.md) · [Catálogo de permisos (ADR-0046)](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) · [Autenticación híbrida JWT + refresh (ADR-0048)](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md)
 - [Índice de diagramas](diagrams/index.md)
 
 ### Machine Learning y MLOps

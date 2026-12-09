@@ -22,7 +22,7 @@ Skills hermanas: `postgresql-engineering`, `fastapi-backend-engineering` (lifesp
 | Dueño del SQL | Sólo `vaaet-persistence` (ADR-0044 §3); la API, el worker y `vaaet-ml` llaman funciones |
 | Dueño del DDL | Alembic en `vaaet-persistence` (`RN-12`) |
 | Forma de los repositorios | Funciones sobre `Connection`, sin interfaces ni clases repositorio (ADR-0044) |
-| Tenancy | Ninguna, sin RLS (`postgresql-engineering` §10); autorización por permiso en la API (ADR-0046) |
+| Tenancy | Ninguna, sin RLS (`postgresql-engineering` §10); autorización por permiso en la API (ADR-0046 §3) |
 
 ¿Por qué no un ORM? El esquema es el contrato (19 features, `DOUBLE PRECISION`, comprobantes, roles por esquema); el SQL explícito y revisable es más fácil de auditar que un Unit of Work, el laboratorio trabaja con `DataFrame` y no con entidades, y las escrituras críticas son lotes con comprobante. Adoptar el ORM declarativo, SQLModel o async requiere un **ADR** con un motivo medible.
 
@@ -57,8 +57,8 @@ Skills hermanas: `postgresql-engineering`, `fastapi-backend-engineering` (lifesp
 ## 3. Forma de una función repositorio
 
 ```python
-# vaaet_persistence/app/sessions.py — forma orientativa. La tabla `sessions` y su
-# schema los fija T12 (ADR-0046); `<schema_app>` es un marcador, no un nombre decidido.
+# vaaet_persistence/app/refresh_families.py — forma orientativa. La tabla y su
+# schema los fija T12 (ADR-0048); `<schema_app>` es un marcador, no un nombre decidido.
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -66,12 +66,12 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-_TOUCH_SESSION_SQL = text(
+_TOUCH_FAMILY_SQL = text(
     """
-    UPDATE <schema_app>.sessions
-       SET last_seen_at = :now,
+    UPDATE <schema_app>.refresh_token_families
+       SET last_used_at = :now,
            idle_expires_at = LEAST(:new_idle_expires_at, absolute_expires_at)
-     WHERE token_hash = :token_hash
+     WHERE id = :family_id
        AND revoked_at IS NULL
        AND idle_expires_at > :now
        AND absolute_expires_at > :now
@@ -81,25 +81,25 @@ _TOUCH_SESSION_SQL = text(
 
 
 @dataclass(frozen=True, slots=True)
-class ActiveSession:
+class ActiveFamily:
     user_id: UUID
     absolute_expires_at: datetime
 
 
-def touch_session(
+def touch_family(
     connection: Connection,
     *,
-    token_hash: bytes,
+    family_id: UUID,
     now: datetime,
     new_idle_expires_at: datetime,
-) -> ActiveSession | None:
-    """Renueva una sesión vigente; ``None`` si está revocada o vencida."""
+) -> ActiveFamily | None:
+    """Renueva la inactividad de una familia vigente; ``None`` si está revocada o vencida."""
 
     row = (
         connection.execute(
-            _TOUCH_SESSION_SQL,
+            _TOUCH_FAMILY_SQL,
             {
-                "token_hash": token_hash,
+                "family_id": family_id,
                 "now": now,
                 "new_idle_expires_at": new_idle_expires_at,
             },
@@ -109,10 +109,10 @@ def touch_session(
     )
     if row is None:
         return None
-    return ActiveSession(user_id=row["user_id"], absolute_expires_at=row["absolute_expires_at"])
+    return ActiveFamily(user_id=row["user_id"], absolute_expires_at=row["absolute_expires_at"])
 ```
 
-El ejemplo muestra la forma, no la consulta completa. ADR-0046 exige además que el usuario siga activo (condición sobre `users`, cuyas columnas fija `T12`), y la renovación como máximo una vez por minuto la decide el llamador antes de invocar la función. `LEAST` garantiza que el vencimiento por inactividad nunca supere al absoluto.
+El ejemplo muestra la forma, no la consulta completa (la usa el heartbeat SSE de ADR-0048 §3; la rotación del refresh está en `auth-hybrid-jwt-refresh-python-ts`). ADR-0048 exige además que el usuario siga activo y que coincida `security_version` (condición sobre `users`, cuyas columnas fija `T12`), y la renovación como máximo una vez por minuto la decide el llamador antes de invocar la función. `LEAST` garantiza que el vencimiento por inactividad nunca supere al absoluto.
 
 - SQL como constante de módulo (`_NOMBRE_SQL`), revisable y testeable.
 - Argumentos keyword-only; el reloj (`now`) entra como parámetro para que el test lo controle.

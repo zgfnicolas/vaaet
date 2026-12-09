@@ -46,7 +46,7 @@ Cada fase se ejecuta en su propia rama/PR, preserva intactas las reglas `RN-01`.
 
 **Alcance**:
 - Habilitar `vaaet-app/api` instalando únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`, `ADR-0040`).
-- Implementar autenticación (`Argon2id` + sesión opaca con estado en cookie HTTP-only, `ADR-0046`), RBAC de **6 roles granulares** (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
+- Implementar autenticación (`Argon2id` + access JWT EdDSA y refresh opaco rotado en cookies HTTP-only, `ADR-0048`), RBAC de **6 roles granulares** (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
 - Implementar el Gestor de Fuentes de Video sobre `VideoSourcePort` (3 conectores: Replay 24/7, Carga manual de clips acotados y RTSP/HLS autenticado de 60 s) + push SSE.
 - Implementar alertas `JSONB` con *cooldown* + Webhook opcional, **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** `VAAET_HITL_BLIND_RATE=0.10`), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints `ml_ops` (**Corte de reentrenamiento**).
 - Entregar `docker-compose.yml` unificado (`postgres-oltp`, `postgres-olap`, `api`, `web`) para entorno `dev`.

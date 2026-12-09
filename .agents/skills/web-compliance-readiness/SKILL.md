@@ -5,13 +5,13 @@ description: Preparar y auditar como release gate el cumplimiento legal, de lice
 
 # Cumplimiento de la demo pública de VAAET
 
-Guía operativa para agentes, derivada de SKL-WEB-COMPLIANCE-001 v2.0 y adaptada al repo. **No es asesoramiento legal**: todo lo marcado ⚖️ se lista como pregunta concreta para quien corresponda (cátedra, institución o asesor). No reemplaza a [ADR-0022](../../../docs/adr/0022-agpl-public-demo-path.md), el [checklist AGPL](../../../docs/governance/agpl-demo-release-checklist.md), [`third-party-licenses.md`](../../../docs/governance/third-party-licenses.md), el [runbook AWS temporal](../../../docs/operations/aws-temporary-demo-runbook.md), [ADR-0043](../../../docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md), [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) ni a `RN-14`: ante conflicto, mandan ellos.
+Guía operativa para agentes, derivada de SKL-WEB-COMPLIANCE-001 v2.0 y adaptada al repo. **No es asesoramiento legal**: todo lo marcado ⚖️ se lista como pregunta concreta para quien corresponda (cátedra, institución o asesor). No reemplaza a [ADR-0022](../../../docs/adr/0022-agpl-public-demo-path.md), el [checklist AGPL](../../../docs/governance/agpl-demo-release-checklist.md), [`third-party-licenses.md`](../../../docs/governance/third-party-licenses.md), el [runbook AWS temporal](../../../docs/operations/aws-temporary-demo-runbook.md), [ADR-0043](../../../docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md), [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0048](../../../docs/adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) ni a `RN-14`: ante conflicto, mandan ellos.
 
 Regla rectora: **lo que construimos = lo que publicamos = lo que la interfaz dice = lo que hacemos con los datos.** Una diferencia material bloquea la demo.
 
 Prioridades: licencias (AGPL/Ultralytics) → privacidad → veracidad de lo que se afirma → transparencia del modelo → accesibilidad → indexación.
 
-Skills hermanas: `aws-demo-cloudformation-boto3` (deploy y teardown), `cicd-github-actions` (imágenes por digest, gates), `semantic-html-seo-a11y` (indexación y accesibilidad), `auth-stateful-sessions-bff-python-ts` (datos de sesión), `nextjs-frontend-engineering` (aviso AGPL en la UI), `production-readiness-audit`.
+Skills hermanas: `aws-demo-cloudformation-boto3` (deploy y teardown), `cicd-github-actions` (imágenes por digest, gates), `semantic-html-seo-a11y` (indexación y accesibilidad), `auth-hybrid-jwt-refresh-python-ts` (cookies y datos de sesión), `nextjs-frontend-engineering` (aviso AGPL en la UI), `production-readiness-audit`.
 
 ## 0. Contexto fijo (no lo re-derives)
 
@@ -34,7 +34,7 @@ Skills hermanas: `aws-demo-cloudformation-boto3` (deploy y teardown), `cicd-gith
 - La interfaz muestra el **enlace al código del tag**, la **licencia `AGPL-3.0-only`** y la **atribución a Ultralytics** en `/login`, `/compliance` y el pie, **antes** de que un usuario suba un video (checklist §4).
 - Ningún material de cámaras **SISE** ni dato HITL real como muestra pública (Ley 25.326, ADR-0037); videos de demo **sintéticos, redaccionados o con permiso** registrado en el inventario.
 - **Sin terceros en el navegador**: cero scripts, fuentes o pixels de otros orígenes. Las fuentes Geist se sirven con `next/font` desde el propio origen. Un host externo nuevo es un cambio de cumplimiento (§3).
-- Datos personales con finalidad, retención y borrado definidos (§4); `ip` y `user_agent` de sesiones se purgan a los 30 días (ADR-0046).
+- Datos personales con finalidad, retención y borrado definidos (§4); `ip` y `user_agent` de las familias de refresh se purgan a los 30 días (ADR-0048 §3).
 - Logs y evidencia **sin** secretos, DSN, tokens, cookies, contenido de video ni identificador de cuenta AWS (runbook).
 - Toda afirmación cuantitativa sobre el modelo (README, `/ml`, presentaciones) sale de métricas certificadas y reproducibles (§5).
 - Rutas privadas protegidas por sesión, no por `robots.txt` (`semantic-html-seo-a11y` §6).
@@ -86,7 +86,7 @@ test("el navegador no contacta orígenes de terceros", async ({ page, baseURL })
 | Dato | Finalidad | Retención | Borrado |
 |---|---|---|---|
 | Cuenta (usuario/email, rol, hash) | Acceso y RBAC | Mientras dure la demo o la cuenta | Baja por `super_admin`; todo se destruye con el stack |
-| Sesiones (`ip`, `user_agent`, tiempos) | Que el usuario reconozca sus sesiones; auditoría | 30 días tras vencer o revocarse (ADR-0046) | Purga del worker |
+| Sesiones: familias de refresh (`ip`, `user_agent`, tiempos) | Que el usuario reconozca sus sesiones; auditoría | 30 días tras vencer o revocarse (ADR-0048 §3) | Purga del worker |
 | Auditoría de acciones | Trazabilidad (HITL, cambios de rol, reglas) | La de la demo; 90 días si se extiende | Con el stack |
 | Notas y etiquetas HITL | Ground truth y reentrenamiento | Según el protocolo de anotación | Nunca públicas; no se suben a la demo datos HITL reales |
 | Videos y clips | Análisis | La de la demo | Con el stack; sin snapshots ni copias (runbook) |
@@ -97,13 +97,13 @@ test("el navegador no contacta orígenes de terceros", async ({ page, baseURL })
   - **Aviso de privacidad breve en `/login`** (`design.md` §9), enlazado desde `/compliance`: responsable, finalidad (acceso y auditoría), datos (usuario, IP y navegador de la sesión), retención, cómo pedir acceso, rectificación o supresión, y contacto. Criterio de aceptación de `T31` (#88).
   - **Minimizar datos** para que las preguntas abiertas casi no apliquen: sólo cuentas de la cátedra y operadores de la demo, y clips sin personas ni patentes identificables.
   - **Clips de la demo** (criterio a volcar en el inventario del checklist AGPL y en el runbook al preparar `T51`), en este orden de preferencia: (1) grabados por el proyecto a distancia, sin primeros planos de personas ni patentes legibles; (2) con licencia que permita redistribuirlos; (3) con rostros y patentes difuminados. Cada clip se registra en el inventario del checklist AGPL; nunca material SISE.
-  - **Retención de la auditoría** (a registrar en el runbook en `T51`): la de la demo (se destruye con el stack). Si la demo supera 7 días o queda permanente, 90 días y se revisa. Las sesiones siguen con la purga de 30 días de ADR-0046.
+  - **Retención de la auditoría** (a registrar en el runbook en `T51`): la de la demo (se destruye con el stack). Si la demo supera 7 días o queda permanente, 90 días y se revisa. Las sesiones siguen con la purga de 30 días de ADR-0048 §3.
 - **Preguntas ⚖️ pendientes**, a consultar con la cátedra o la institución antes de una demo con usuarios externos:
   1. ¿Las bases de la demo requieren inscripción ante la AAIP, dado su carácter académico y temporal?
   2. ¿Qué permiso documentado alcanza para un clip de vía pública grabado por el proyecto, si se usara uno con personas o patentes visibles?
 - Derechos (acceso, rectificación, supresión): con pocas cuentas, el canal es el contacto del responsable y la acción del `super_admin`; documentarlo en el aviso. Plazos de referencia de la ley: acceso 10 días corridos, rectificación/supresión 5 días hábiles ⚖️.
 - Incidente de seguridad: detener la demo, retirar el acceso público (runbook §"Si una comprobación falla"), rotar credenciales, registrar evidencia no sensible y evaluar notificación ⚖️.
-- Sin cookies no esenciales (criterio técnico ⚖️): `vaaet_session` es estrictamente necesaria y el tema se guarda en `localStorage` como preferencia funcional. En este estado no hay banner de consentimiento; agregar cualquier tracker lo cambia (§8).
+- Sin cookies no esenciales (criterio técnico ⚖️): las cookies de autenticación (`__Host-vaaet_at` y `__Secure-vaaet_rt`, ADR-0048) son estrictamente necesarias y el tema se guarda en `localStorage` como preferencia funcional. En este estado no hay banner de consentimiento; agregar cualquier tracker lo cambia (§8).
 
 ## 5. Veracidad y transparencia del modelo
 

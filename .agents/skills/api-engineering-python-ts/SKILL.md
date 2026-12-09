@@ -5,16 +5,16 @@ description: Diseñar, implementar, revisar y operar la API REST de VAAET con pr
 
 # Ingeniería de la API REST de VAAET
 
-Guía operativa para agentes, derivada de SKL-API-001 v2.0 y adaptada al repo. No reemplaza a ADR-0037, ADR-0040, [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §5–§9, [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md), [`application-architecture.md`](../../../docs/application-architecture.md) §7, [`testing.md`](../../../docs/testing.md) ni a los issues `SPEC-06` (#51), `SPEC-07` (#52), `SPEC-08` y `T20`–`T25`: ante conflicto, mandan ellos.
+Guía operativa para agentes, derivada de SKL-API-001 v2.0 y adaptada al repo. No reemplaza a ADR-0037, ADR-0040, [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §5–§9, [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0048](../../../docs/adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md), [`application-architecture.md`](../../../docs/application-architecture.md) §7, [`testing.md`](../../../docs/testing.md) ni a los issues `SPEC-06` (#51), `SPEC-07` (#52), `SPEC-08` y `T20`–`T25`: ante conflicto, mandan ellos.
 
 Prioridades: correctitud (y reglas `RN-xx`) → seguridad → contrato → resiliencia → observabilidad → rendimiento → simplicidad.
 
-Skills hermanas: `layered-architecture-python-ts` (`router` → `service` → `vaaet_persistence`), `auth-stateful-sessions-bff-python-ts` y `auth-accounts-passwords-authorization-python-ts` (sesión, `Origin`, permisos), `pipes-and-filters-data-engineering-python-ts` (worker y Medallón), `postgresql-engineering` (SQL, `SKIP LOCKED`, `LISTEN/NOTIFY`), `typescript-engineering` (cliente generado y SSE en la web), `docker-production-containers` (Uvicorn, Caddy, apagado).
+Skills hermanas: `layered-architecture-python-ts` (`router` → `service` → `vaaet_persistence`), `auth-hybrid-jwt-refresh-python-ts` y `auth-accounts-passwords-authorization-python-ts` (tokens, cookies, `Origin`, permisos), `pipes-and-filters-data-engineering-python-ts` (worker y Medallón), `postgresql-engineering` (SQL, `SKIP LOCKED`, `LISTEN/NOTIFY`), `typescript-engineering` (cliente generado y SSE en la web), `docker-production-containers` (Uvicorn, Caddy, apagado).
 
 ## 0. Estado y condiciones de uso
 
 - **Planificado.** `vaaet-app/api` no existe y está bloqueado por el hook hasta `T20`. Esta skill orienta planes y revisiones de `T20`–`T25` y `SPEC-08`.
-- **Ya decidido** (no se rediscute sin ADR): un único backend FastAPI, `/api/v1`, SQLAlchemy **síncrono**, endpoints con base `def` y SSE `async def`, **Uvicorn de un proceso** (el fan-out SSE vive en memoria), worker de jobs separado con cola en `vaaet_ops.analysis_jobs` y concurrencia 1, `LISTEN/NOTIFY` sin Redis ni broker, RFC 9457, sesión opaca con estado (no JWT), permisos de `roles.md` §5, contrato exportado con `python -m vaaet_api.openapi_export`.
+- **Ya decidido** (no se rediscute sin ADR): un único backend FastAPI, `/api/v1`, SQLAlchemy **síncrono**, endpoints con base `def` y SSE `async def`, **Uvicorn de un proceso** (el fan-out SSE vive en memoria), worker de jobs separado con cola en `vaaet_ops.analysis_jobs` y concurrencia 1, `LISTEN/NOTIFY` sin Redis ni broker, RFC 9457, access JWT EdDSA corto + refresh opaco rotado en cookies `HttpOnly` (ADR-0048), permisos de `roles.md` §5, contrato exportado con `python -m vaaet_api.openapi_export`.
 - Toda librería o herramienta nueva (httpx, stamina, OpenTelemetry, Spectral, oasdiff, Schemathesis, slowapi…) es una dependencia: requiere aprobación y registro de licencia. Por eso aparecen como **propuestas**.
 - Toda tabla nueva (claves de idempotencia, versiones para ETag) es una migración de `T12` o posterior: plan aprobado.
 
@@ -148,7 +148,7 @@ progreso en vivo                   → evento SSE con el id del job
 
 - **Threadpool y pool de conexiones alineados.** Los endpoints `def` corren en el threadpool de AnyIO (40 hilos por defecto), pero `.env.example` fija `VAAET_DB_POOL_SIZE=2` y `VAAET_DB_MAX_OVERFLOW=0` por proceso. Con más de 2 requests concurrentes a la base, el resto espera hasta `VAAET_DB_POOL_TIMEOUT` (30 s) y termina en `503`. En `T20` fijá juntos el tamaño del pool por engine, el límite del threadpool y `--limit-concurrency` de Uvicorn, y validalo con una prueba de carga del perfil demo.
 - **Un proceso**: no uses `--workers N` (rompe el fan-out SSE en memoria y los ring buffers). Escalar a más procesos exige mover el fan-out (ADR nuevo).
-- **SSE**: `async def` con revalidación de sesión por heartbeat (skill de sesiones), ring buffer de 900 eventos por fuente, `Last-Event-ID`, heartbeat de 15 s y buffering del proxy desactivado (Caddy `flush_interval -1`). Límite de conexiones SSE por usuario para que una pestaña olvidada no agote recursos.
+- **SSE**: `async def` con revalidación de la familia de refresh por heartbeat (`auth-hybrid-jwt-refresh-python-ts` §3 y `references/fastapi-hybrid.md` §6), ring buffer de 900 eventos por fuente, `Last-Event-ID`, heartbeat de 15 s y buffering del proxy desactivado (Caddy `flush_interval -1`). Límite de conexiones SSE por usuario para que una pestaña olvidada no agote recursos.
 - **Uploads**: `UploadFile` hacia disco temporal en streaming, verificación de tamaño mientras se lee (no confiar en `Content-Length`), límite también en Caddy (`request_body max_size`), validación del contenedor y la duración antes de encolar, y archivo movido al volumen de medios sólo si pasa.
 - **Timeouts**: Caddy ↔ Uvicorn (`--timeout-keep-alive` mayor que el idle del proxy), `statement_timeout`/`lock_timeout` de los roles SQL, timeout de webhooks. SSE no lleva timeout de lectura del proxy (sí heartbeat).
 - **Apagado**: `--timeout-graceful-shutdown` menor que el `stop_grace_period` de Compose; en el `lifespan`, cerrar los streams SSE con un evento para que el apagado no espere conexiones eternas y cerrar el `LISTEN` y los engines.
@@ -159,7 +159,7 @@ progreso en vivo                   → evento SSE con el id del job
 | Riesgo | En VAAET |
 |---|---|
 | API1 BOLA | casi todos los recursos son globales y se autorizan por permiso; los que tienen dueño (sesiones propias) filtran por `user_id` en la query y responden `404` si son ajenos |
-| API2 autenticación | sesión opaca con estado, `Origin` en mutaciones (skill de sesiones) |
+| API2 autenticación | access JWT EdDSA corto + refresh opaco rotado en cookies `HttpOnly`, `Origin` en mutaciones por cookie, revocación comprobada en mutaciones y rutas críticas (skill híbrida) |
 | API3 BOPLA | `extra="forbid"` en la entrada; `response_model` en la salida; cola HITL sin predicción del MLP; `role`/`is_active` sólo en endpoints de `users:manage` |
 | API4 consumo de recursos | límites de §2.5, cola del worker acotada, `limit` máximo, allowlist analítica, timeouts SQL |
 | API5 BFLA | `require(Permission.X)` y matriz de 6 roles en tests |
@@ -169,7 +169,7 @@ progreso en vivo                   → evento SSE con el id del job
 | API9 inventario | un único `/api/v1` documentado en el JSON versionado |
 | API10 APIs de terceros | respuestas de webhooks no se procesan más allá del código de estado |
 
-Rate limiting distribuido no aplica (no hay Redis ni varias réplicas); el límite por cuenta del login es de ADR-0046. Para clips, limitar jobs encolados por usuario es la defensa útil (*propuesta*).
+Rate limiting distribuido no aplica (no hay Redis ni varias réplicas); el límite por cuenta del login es de ADR-0046 §1, vigente por ADR-0048 §7; la limitación por IP es requisito previo a producción. Para clips, limitar jobs encolados por usuario es la defensa útil (*propuesta*).
 
 ## 9. Observabilidad
 

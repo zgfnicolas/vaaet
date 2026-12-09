@@ -1,0 +1,3 @@
+interface:
+  display_name: "Auth Hybrid JWT + Refresh (VAAET)"
+  short_description: "Access JWT EdDSA, refresh rotado y cookies de ADR-0048"

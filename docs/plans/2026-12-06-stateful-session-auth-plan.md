@@ -1,6 +1,6 @@
 # Plan — Sesiones con estado y permisos granulares (ADR-0046)
 
-Estado: **Completado (fases 1 y 2)** · Decisión: [ADR-0046](../adr/0046-stateful-opaque-sessions-and-permission-catalog.md) · Fecha: 2026-12-06
+Estado: **Completado (fases 1 y 2); sesión, cookie y endpoints reemplazados por [ADR-0048](../adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) y su [plan](2026-12-08-hybrid-jwt-auth-plan.md)** · Decisión: [ADR-0046](../adr/0046-stateful-opaque-sessions-and-permission-catalog.md) · Fecha: 2026-12-06
 
 Se ejecuta una fase por vez, con revisión humana al terminar cada una. Sólo cambia documentación e issues: `vaaet-app` todavía no existe y no se escribe código.
 

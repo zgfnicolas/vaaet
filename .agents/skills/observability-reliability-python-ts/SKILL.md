@@ -128,7 +128,7 @@ El mapeo a HTTP es el de ADR-0044 §5. Esta skill sólo agrega cómo se observa 
 | Clase | HTTP | Nivel de log | Señal |
 |---|---|---|---|
 | Validación, `PersistenceValidationError` | 422 | `INFO` | conteo por `route` |
-| Sin sesión / sin permiso | 401 / 403 | `INFO`; `WARNING` si se repite por sesión | auditoría de sesiones (ADR-0046) |
+| Sin sesión / sin permiso | 401 / 403 | `INFO`; `WARNING` si se repite por sesión | eventos de autenticación (ADR-0048 §5); un `401` por `exp` vencido es normal y lo resuelve el refresh |
 | Inexistente | 404 | `INFO` | — |
 | `PersistenceConflictError` | 409 | `INFO` | conteo por `operation` |
 | `DatabaseOperationError`, `DatabaseNotConfiguredError` | 503 (`Retry-After`: propuesta) | `ERROR` con `sqlstate` | conteo por `sqlstate` |

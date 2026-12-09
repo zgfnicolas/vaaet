@@ -5,7 +5,7 @@ description: Implementar y revisar HTML semántico, accesibilidad WCAG 2.2 AA (b
 
 # HTML semántico, accesibilidad e indexación en `vaaet-app/web`
 
-Guía operativa para agentes, derivada de SKL-WEB-SEO-A11Y-001 v2.0 y adaptada al repo. No reemplaza a [`docs/design.md`](../../../docs/design.md) (baseline de accesibilidad y componentes), [ADR-0022](../../../docs/adr/0022-agpl-public-demo-path.md) (visibilidad de `/compliance`), [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) ni a `SPEC-09` (#54), `T30` (#87) y `T31` (#88).
+Guía operativa para agentes, derivada de SKL-WEB-SEO-A11Y-001 v2.0 y adaptada al repo. No reemplaza a [`docs/design.md`](../../../docs/design.md) (baseline de accesibilidad y componentes), [ADR-0022](../../../docs/adr/0022-agpl-public-demo-path.md) (visibilidad de `/compliance`), [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0048](../../../docs/adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) ni a `SPEC-09` (#54), `T30` (#87) y `T31` (#88).
 
 Prioridades: correctitud → accesibilidad → contenido → privacidad de rutas → rendimiento. En VAAET el SEO es casi todo **no indexar**.
 
@@ -69,7 +69,7 @@ Skills hermanas: `ux-laws-react` (comportamiento y feedback), `tailwind-shadcn-d
 | 1.4.10 Reflow | `360px` sin scroll horizontal, salvo matrices de confusión y tablas anchas permitidas |
 | 1.4.13 Hover/foco | Tooltip de definición en `MetricCard`: descartable con `Esc`, recorrible y persistente |
 | 2.1.1 / 2.1.4 Teclado y atajos | Todo operable; atajos de una tecla (`H`, etiquetas HITL) inactivos dentro de inputs y desactivables |
-| 2.2.1 Tiempo | Sesión de 60 min por inactividad (ADR-0046): avisar antes de vencer o, al menos, preservar lo escrito y explicar el reingreso |
+| 2.2.1 Tiempo | Sesión (familia de refresh) de 60 min por inactividad y 8 h absolutas (ADR-0048): avisar antes de vencer o, al menos, preservar lo escrito y explicar el reingreso |
 | 2.2.2 Pausar | Pulso de `LIVE` y de Candidato de incidente: se detiene con `prefers-reduced-motion`; el video tiene pausa |
 | 2.4.2 Títulos | `metadata.title` único por pantalla (`"Bandeja HITL · VAAET"`) |
 | 2.4.7 / 2.4.11 (2.2) Foco | Visible y no tapado por la topbar sticky (`scroll-padding-top`) |

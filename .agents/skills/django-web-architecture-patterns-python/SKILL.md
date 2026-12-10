@@ -60,6 +60,16 @@ Subir de nivel se justifica con una medición o un incidente y un ADR; nunca "po
 
 ## 3. Estructura (ADR-0049 §2)
 
+**Capas, no MTV.** `vaaet_api` sigue las capas de ADR-0044 y no el MTV clásico de Django. La tabla de equivalencias y las excepciones están en ADR-0049 §2, «Capas frente a MTV». En la práctica:
+
+- `api.py` es la V: sólo HTTP;
+- `services.py` es la capa de aplicación que MTV no tiene;
+- no hay templates propios;
+- la M existe sólo en `accounts` (active record acotado a `vaaet_web`);
+- el admin `/ops/` es el único MTV completo, y sus acciones delegan en `accounts.services`.
+
+Ante la duda de dónde va algo, manda `layered-architecture-python-ts`.
+
 ```
 vaaet-app/api/
 ├── pyproject.toml

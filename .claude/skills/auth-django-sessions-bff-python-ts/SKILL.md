@@ -60,7 +60,9 @@ Código de referencia: [`references/django-sessions.md`](references/django-sessi
 
 **Sesiones propias**: `GET /api/v1/auth/sessions` lista las del usuario (marca la actual); `DELETE /api/v1/auth/sessions/{id}` borra una propia (otra → `404`). El id expuesto es un identificador opaco derivado (hash), nunca la `session_key`.
 
-**Cambio de rol, desactivación o reset** (admin `/ops/`): el service actualiza el usuario y borra **todas** sus sesiones en la misma transacción. **Cambio de la propia contraseña**: `update_session_auth_hash` sobre la actual (rota) y borra las demás.
+**Cambio de la propia contraseña**: `POST /api/v1/auth/password` (CSRF) verifica la actual, valida la nueva, llama a `update_session_auth_hash` (la sesión actual sigue viva con id nuevo) y borra las demás sesiones del usuario en la misma transacción (ADR-0049 §6).
+
+**Cambio de rol, desactivación o reset** (admin `/ops/`): el service actualiza el usuario y borra **todas** sus sesiones en la misma transacción.
 
 **SSE**: se abre con sesión válida; cada heartbeat (15 s) re-comprueba la sesión con `sync_to_async`, mediante una función de `accounts.services` que `config/` inyecta en `streams` (las apps no se importan entre sí). Si no vale, emite `session_expired` y cierra. La SPA, al recibirlo, vuelve a `/me` y de ahí a login.
 

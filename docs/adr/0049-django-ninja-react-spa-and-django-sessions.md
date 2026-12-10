@@ -127,6 +127,7 @@ vaaet-app/api/src/vaaet_api/
 | `GET /api/v1/auth/me` | sesión válida | Usuario, rol y permisos efectivos |
 | `GET /api/v1/auth/sessions` | sesión válida | Sesiones propias activas |
 | `DELETE /api/v1/auth/sessions/{id}` | sesión válida | Cierra una sesión propia |
+| `POST /api/v1/auth/password` | sesión válida, con CSRF | Verifica la contraseña actual, valida la nueva con los validadores de Django, rota la sesión actual y borra las demás del usuario en la misma transacción (`204`); `400` sin revelar cuál falló si la actual no coincide |
 
 La gestión de usuarios (alta, rol, desactivación y revocación de todas las sesiones de una cuenta) se hace en el admin de Django (§7), no por la API. Los endpoints `/api/v1/users` aparecen recién cuando un cliente que no sea el admin los necesite.
 
@@ -134,7 +135,7 @@ La gestión de usuarios (alta, rol, desactivación y revocación de todas las se
 
 - Sólo para `super_admin` (`users:manage`) y sólo sobre los modelos propios de `accounts`: usuarios y sesiones.
 - Las acciones (cambiar el rol, desactivar, revocar sesiones) llaman a los `services` de `accounts`, no a lógica propia del admin.
-- Ruta no obvia (`/ops/`), mismo login, misma sesión y el mismo bloqueo por fallos: el `AdminSite` propio delega su login en el mismo service que `POST /api/v1/auth/login`, y el middleware de vencimientos trata como inválida una sesión sin marca de login (falla cerrado). Reemplaza la pantalla React `/admin/users` (`T37`). El panel de gobernanza AGPL sigue en React.
+- Ruta no obvia (`/ops/`), mismo login, misma sesión y el mismo bloqueo por fallos: el `AdminSite` propio delega su login en el mismo service que `POST /api/v1/auth/login`, y el middleware de vencimientos trata como inválida una sesión sin marca de login (falla cerrado). Reemplaza la pantalla React `/admin/users` (`T37`). El panel de gobernanza AGPL sigue en React, en `/admin/governance` (`super_admin`, `docs/design.md`).
 - No se registran en el admin modelos sobre tablas de Alembic (`managed = False`): duplicarían la definición del esquema y saltearían `vaaet-persistence`.
 
 ### 8. `vaaet-app/web`: React SPA

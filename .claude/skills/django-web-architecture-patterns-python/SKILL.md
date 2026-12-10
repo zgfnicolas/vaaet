@@ -183,12 +183,12 @@ from vaaet_api.platform.startup import validate_bundle_or_die, build_engines, st
 
 validate_bundle_or_die()       # validate_manifest() (RN-06): si falla, el proceso no arranca
 build_engines()                # un Engine síncrono por rol SQL (ADR-0044 §8), una sola vez
-start_stream_hub()             # fan-out SSE en memoria + hilo LISTEN/NOTIFY
+start_stream_hub()             # fan-out SSE en memoria + escucha de LISTEN/NOTIFY (mecanismo a decidir en T24)
 application = get_asgi_application()
 ```
 
 - Recursos pesados una vez por proceso, nunca al importar un módulo de dominio ni por request.
-- Apagado ordenado: al recibir SIGTERM, cerrar los SSE abiertos, detener el listener y `dispose()` de los engines.
+- Apagado ordenado: al recibir SIGTERM, cerrar los SSE abiertos, detener la escucha de LISTEN/NOTIFY y `dispose()` de los engines.
 - **Sin CORS**: mismo origen (Caddy en demo, proxy de Vite en dev). Instalar `django-cors-headers` es un cambio de topología con ADR.
 
 ## 6. Router Ninja, service y transacción

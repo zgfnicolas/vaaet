@@ -52,7 +52,7 @@ Skill hermana: `auth-django-sessions-bff-python-ts` (sesión, cookies, CSRF, `Or
 |---|---|---|
 | **Política de contraseñas** | NIST SP 800-63B-4: mínimo **15** caracteres (no hay MFA), aceptar ≥ 64, sin composición ni expiración, lista de bloqueo (`CommonPasswordValidator` + contexto «vaaet» y email), permitir pegar | sin MFA, la contraseña es el único factor |
 | **Alta del primer `super_admin`** | comando de un solo uso (`manage.py` propio) que lee la contraseña de un secreto montado y se niega si ya existe un `super_admin`; `createsuperuser` sólo en `dev` | nunca un usuario por defecto con contraseña conocida |
-| **Cambio de la propia contraseña** | `POST /api/v1/auth/password` con la actual; `update_session_auth_hash` y borrar las demás sesiones (ADR-0049 §4) | ADR-0049 define el efecto pero no lista el endpoint |
+| **Cambio de la propia contraseña** | `POST /api/v1/auth/password` con la actual; `update_session_auth_hash` (rota la sesión actual) y borrar las demás sesiones en la misma transacción | decidido en ADR-0049 §4 y §6 |
 | **Reset por `super_admin`** | contraseña temporal fijada en `/ops/` con cambio obligatorio en el siguiente login; borra todas las sesiones | no hay correo para un reset clásico |
 | **Último `super_admin`** | impedir desactivar o degradar al último `super_admin` activo | evita dejar el sistema sin administración |
 | **Borrado de cuentas** | desactivar en lugar de borrar; las validaciones HITL registran `reviewer_pseudonym` como `reviewer_id` (único, inmutable, sin email ni nombre; ADR-0049 §5) | trazabilidad sin PII extra |

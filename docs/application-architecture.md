@@ -125,7 +125,7 @@ Respaldados por `postgres-olap`, `contracts/metrics.yml` y `vaaet-persistence[an
 
 | App de Django | Endpoints base | Roles mínimos |
 |---|---|---|
-| `accounts` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}` (ADR-0049 §6); gestión de usuarios en el admin `/ops/` | Público / sesión válida / `super_admin` (admin) |
+| `accounts` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`, `POST /api/v1/auth/password` (ADR-0049 §6); gestión de usuarios en el admin `/ops/` | Público / sesión válida / `super_admin` (admin) |
 | `streams` | `GET/POST/PATCH /api/v1/sources`, `POST /api/v1/sources/{id}/control`, `GET /api/v1/sources/{id}/events` (SSE), `POST /api/v1/jobs/analyze-clip` | `operator` (lectura) / `super_admin`, `admin` (gestión) |
 | `alerts` | `GET/PUT /api/v1/alerts/rules`, `GET /api/v1/alerts/history` | `operator` / `admin` |
 | `hitl` | `GET /api/v1/hitl/queue?mode=priority|blind`, `POST /api/v1/hitl/validations` | `hitl_reviewer` |

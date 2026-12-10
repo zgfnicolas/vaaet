@@ -64,6 +64,20 @@ vaaet-app/api/src/vaaet_api/
 
 - Paquete `vaaet_api`, miembro del workspace uv, Python `>=3.12,<3.14`. Instala `vaaet-core[vision,inference]` y `vaaet-persistence[analytics]`; nunca `vaaet-ml` (ADR-0040).
 - Las apps de dominio no se importan entre sí; lo compartido va a `platform`, que tiene una parte sin Django (settings, engines, `Permission`, errores de dominio) que puede usar el worker, y una parte web (handlers, middleware). Lo que otra app necesita de `accounts` (por ejemplo, comprobar que una sesión sigue vigente desde el SSE) se inyecta desde `config/`, la raíz de composición; la dirección es `platform` ← apps ← `config`. Sólo `accounts` define modelos de Django. Los demás dominios no tienen modelos: leen y escriben con los repositorios de `vaaet-persistence` (§3).
+- **Capas frente a MTV**: se mantiene la arquitectura por capas de ADR-0044 (entrypoints → aplicación → dominio ← infraestructura). De MTV, el patrón propio de Django para apps que renderizan HTML, sólo se adopta lo que encaja:
+
+  | MTV | En `vaaet_api` | Capa de ADR-0044 |
+  |---|---|---|
+  | Template | No hay: la UI es la SPA y la API devuelve JSON. Sólo el admin `/ops/` usa los templates de Django | — |
+  | View | Vistas de Ninja en `api.py`: parsean, exigen el permiso, llaman al service y responden | Entrypoint |
+  | — | `services.py` y `selectors.py`: casos de uso y transacción | Aplicación |
+  | Model | Sólo en `accounts`. Los datos del laboratorio van por `vaaet_persistence` y las reglas viven en `vaaet` | Infraestructura y dominio |
+
+  Excepciones acotadas:
+  - `accounts` usa modelos del ORM (active record), porque `User`, sesiones, `django-axes` y el admin dependen de ellos. No tiene reglas del tránsito, y la frontera es el esquema `vaaet_web`;
+  - el admin `/ops/` es MTV completo de Django, pero sus acciones llaman a `accounts.services` y no duplican reglas.
+
+  No se adoptan los fat models, la lógica en vistas, schemas o admin, las señales para reglas de negocio ni `ATOMIC_REQUESTS`: la transacción la abre el service.
 - **Dos accesos a la base, con fronteras claras**:
   - el ORM de Django, con su propia conexión al esquema `vaaet_web` (`search_path=vaaet_web`), sólo para `accounts`, sesiones, `django-axes` y el admin;
   - los engines SQLAlchemy síncronos por rol SQL (ADR-0044 §8), creados una vez al arrancar, para todo lo demás. Una conexión y una transacción por request en el `service`.

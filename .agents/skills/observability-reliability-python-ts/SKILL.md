@@ -56,7 +56,7 @@ Un objeto JSON por línea, a stdout. Campos estables:
 `event` usa nombres estables `dominio.entidad.acción` (`jobs.segment.completed`, `hitl.validation.persisted`, `olap.publication.failed`); el mensaje humano va aparte.
 
 ```python
-# vaaet_api/core/logging.py — forma orientativa; nombres finales en T20.
+# vaaet_api/platform/logging.py — forma orientativa; nombres finales en T20.
 import contextvars
 import json
 import logging

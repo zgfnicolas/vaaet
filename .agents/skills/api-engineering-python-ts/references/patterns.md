@@ -101,7 +101,7 @@ class AlertRuleOut(BaseModel):
     webhook_configured: bool
 ```
 
-`router.py` declara `response_model=AlertRuleOut`; el `service` devuelve tipos de dominio y el router los mapea.
+`api.py` declara `response=AlertRuleOut` en el router Ninja; el service devuelve tipos de dominio y la vista los mapea.
 
 ## 3. Paginación keyset
 
@@ -151,18 +151,14 @@ Con índice `(created_at DESC, id DESC)` (o empezando por el filtro, por ejemplo
 ## 4. Concurrencia optimista (*propuesta*, requiere columna `version`)
 
 ```python
-@router.put("/alerts/rules/{rule_id}", response_model=AlertRuleOut)
-def replace_rule(
-    rule_id: int,
-    body: AlertRuleIn,
-    response: Response,
-    if_match: Annotated[str | None, Header()] = None,
-    _: Principal = Depends(require(Permission.ALERTS_CONFIGURE)),
-    engines: Engines = Depends(get_engines),
-) -> AlertRuleOut:
+# alerts/api.py
+@router.put("/rules/{rule_id}", response=AlertRuleOut)
+def replace_rule(request: HttpRequest, response: HttpResponse, rule_id: int, body: AlertRuleIn) -> AlertRuleOut:
+    require(request, Permission.ALERTS_CONFIGURE)  # 403 si falta; la sesión ya la validó el middleware
+    if_match = request.headers.get("If-Match")
     if if_match is None:
         raise PreconditionRequired()              # 428
-    rule = service.replace_rule(engines, rule_id, body, expected_version=parse_etag(if_match))
+    rule = services.replace_rule(engines(), rule_id, body, expected_version=parse_etag(if_match))
     # El service hace UPDATE … WHERE id = :id AND version = :v; si no hay fila → VersionMismatch (412)
     response.headers["ETag"] = f'"{rule.version}"'
     return AlertRuleOut.model_validate(rule)

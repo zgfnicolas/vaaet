@@ -9,7 +9,7 @@ Guía operativa para agentes, derivada de SKL-JS-CONFIG-001 y adaptada al repo. 
 
 **Principio rector:** un clon limpio + `pnpm install --frozen-lockfile` producen el mismo árbol, el mismo build y la misma imagen en la laptop, en CI y en la demo. Prioridades: reproducibilidad → seguridad de la supply chain → correctitud → simplicidad → velocidad.
 
-Skills hermanas: `typescript-engineering` (tsconfig, ESLint, tipos), `layered-architecture-python-ts` (`app/` → `features/` → `components/ui`/`lib`), `docker-production-containers` (imagen `web`), `python-project-configuration` (contraparte uv).
+Skills hermanas: `typescript-engineering` (tsconfig, ESLint, tipos), `layered-architecture-python-ts` (`app/` → `features/` → `shared/{ui,api,lib}`), `react-interface-engineering` (la SPA), `docker-production-containers` (el build de la SPA dentro de la imagen de `caddy`), `python-project-configuration` (contraparte uv).
 
 ## 0. Estado y condiciones de uso
 

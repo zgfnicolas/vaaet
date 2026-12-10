@@ -57,13 +57,13 @@ Madurez por control (opcional, útil en revisiones periódicas): 0 ausente · 1 
 
 ## 4. Gates automáticos
 
-Existentes (por componente, ver `AGENTS.md`): `ruff`, `pyright`, `pytest` (con `-m postgres` en PG 17 donde aplique), `compileall`, auditoría de notebooks, enlaces Markdown y `git diff --check`. Previstos por specs: `tsc --noEmit`, lint y `next build` (SPEC-09), Playwright para los 6 roles (T37), smoke en frío de Compose (T39), verificador AGPL (T40), `cfn-lint` y tests con `Stubber` (SPEC-13).
+Existentes (por componente, ver `AGENTS.md`): `ruff`, `pyright`, `pytest` (con `-m postgres` en PG 17 donde aplique), `compileall`, auditoría de notebooks, enlaces Markdown y `git diff --check`. Previstos por specs: `tsc --noEmit`, lint y `vite build` (SPEC-09), Playwright para los 6 roles (T37), smoke en frío de Compose (T39), verificador AGPL (T40), `cfn-lint` y tests con `Stubber` (SPEC-13).
 
 Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; detalle y ejemplos en `references/gates.md`):
 
 | Gate | Qué atrapa | Severidad que previene |
 |---|---|---|
-| escaneo de secretos (gitleaks) en historia y en imágenes | claves (incluida la privada de firma Ed25519), DSN, tokens | P0 |
+| escaneo de secretos (gitleaks) en historia y en imágenes | claves (incluida la `SECRET_KEY` de Django), DSN, tokens | P0 |
 | SCA (osv-scanner / pip-audit / `pnpm audit`) | CVEs en dependencias | P0–P1 |
 | secretos y source maps en `dist/` de la SPA | claves en el bundle del cliente | P0 |
 | matriz RBAC negativa generada desde el mapa ruta × rol | `401/403` faltantes | P1 |

@@ -53,7 +53,7 @@ La lógica de dominio es una sola (`vaaet`, `vaaet_persistence`, `services.py`);
 
 ```text
 schemas.py (Pydantic) + api.py (router Ninja) → python -m vaaet_api.openapi_export → contracts/openapi/vaaet-api-v1.json
-→ openapi-typescript → vaaet-app/web/src/lib/api/generated/ → CI regenera ambos y falla si hay diff
+→ openapi-typescript → vaaet-app/web/src/shared/api/generated/ → CI regenera ambos y falla si hay diff
 ```
 
 - El JSON exportado y el cliente generado se versionan y cambian **en el mismo PR** que el endpoint.

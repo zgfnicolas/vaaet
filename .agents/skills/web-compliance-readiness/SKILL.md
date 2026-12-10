@@ -33,7 +33,7 @@ Skills hermanas: `aws-demo-cloudformation-boto3` (deploy y teardown), `cicd-gith
 - **Gate AGPL** (ADR-0022, `T40`): sin checklist completo, sin filas `Pendiente` en el inventario de activos y sin tag público inmutable, no hay deploy. `deploy` de `T51` lo verifica.
 - La interfaz muestra el **enlace al código del tag**, la **licencia `AGPL-3.0-only`** y la **atribución a Ultralytics** en `/login`, `/compliance` y el pie, **antes** de que un usuario suba un video (checklist §4).
 - Ningún material de cámaras **SISE** ni dato HITL real como muestra pública (Ley 25.326, ADR-0037); videos de demo **sintéticos, redaccionados o con permiso** registrado en el inventario.
-- **Sin terceros en el navegador**: cero scripts, fuentes o pixels de otros orígenes. Las fuentes Geist se sirven con `next/font` desde el propio origen. Un host externo nuevo es un cambio de cumplimiento (§3).
+- **Sin terceros en el navegador**: cero scripts, fuentes o pixels de otros orígenes. Las fuentes Geist se autoalojan en el build de la SPA y se sirven desde el propio origen. Un host externo nuevo es un cambio de cumplimiento (§3).
 - Datos personales con finalidad, retención y borrado definidos (§4); `ip` y `user_agent` de las sesiones se borran con la sesión: al cerrar sesión, al revocarla o en la primera purga posterior a su vencimiento (el login purga como máximo una vez por hora, ADR-0049 §4); todo se destruye con el stack de la demo.
 - Logs y evidencia **sin** secretos, DSN, tokens, cookies, contenido de video ni identificador de cuenta AWS (runbook).
 - Toda afirmación cuantitativa sobre el modelo (README, `/ml`, presentaciones) sale de métricas certificadas y reproducibles (§5).

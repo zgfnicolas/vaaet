@@ -46,7 +46,7 @@ Skills hermanas: `postgresql-engineering`, `django-web-architecture-patterns-pyt
 | Consumidor | Engine | Transacción |
 |---|---|---|
 | Notebook o workflow del laboratorio | `get_engine(settings)` con el perfil del workflow; se dispone al terminar | La función pública (`persist_*`) o el workflow con `engine.begin()` |
-| API (`T20`+) | **Un engine por rol SQL**, creado en `lifespan` y dispuesto al cerrar | Una conexión y transacción por request, abierta en el `service` (`with engine.begin() as conn:`) |
+| API (`T20`+) | **Un engine por rol SQL**, creado una vez al arrancar (`config/asgi.py`, expuesto por `platform`) y dispuesto al recibir SIGTERM | Una conexión y transacción por request, abierta en el `service` (`with engine.begin() as conn:`) |
 | Worker (`SPEC-07`) | Engine propio del rol del worker | Una transacción corta por toma de job y otra por resultado |
 | Migraciones | Identidad administradora, `NullPool`, sólo `db-migrate` | La de Alembic |
 
@@ -151,7 +151,7 @@ Sin I/O externo dentro de una transacción (regla de `postgresql-engineering` §
 ## 7. Arquitectura
 
 - `vaaet_persistence` es infraestructura: el dominio (`vaaet` core, `review_domain`) no importa SQLAlchemy.
-- La API recibe `Connection` o `Engine` por dependencia desde `lifespan`; los `routers` no ven SQL ni `Row`.
+- La API obtiene el `Engine` del rol desde `platform` (creado al arrancar en `config/asgi.py`); las vistas de `api.py` no ven SQL ni `Row`.
 - Tablas de la aplicación en el módulo planificado `vaaet_persistence.app`; capa semántica (`semantic`) y runner Medallón (`olap`) con su propia cadena Alembic.
 - Propuesta para `T20`: un contrato `lint-imports` en `vaaet_api` que prohíba importar `sqlalchemy` fuera de la composición (`main.py`, dependencias), para que el SQL siga sólo en `vaaet_persistence`.
 

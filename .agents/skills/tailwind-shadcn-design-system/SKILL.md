@@ -14,7 +14,7 @@ Skills hermanas: `ux-laws-react` (comportamiento, feedback, formularios), `seman
 ## 0. Estado y decisiones
 
 - `vaaet-app/web` no existe hasta `T30`; no crees archivos antes.
-- **Decidido**: Tailwind CSS (versión exacta en el lockfile de `T30`; v4 es lo esperado), `lucide-react`, Geist/Geist Mono con `next/font`, ECharts.
+- **Decidido**: Tailwind CSS (versión exacta en el lockfile de `T30`; v4 es lo esperado), `lucide-react`, Geist/Geist Mono autoalojadas en el build de Vite (paquete `geist`), ECharts.
 - **No decidido ni aprobado** (cada uno es una dependencia nueva, con registro en `docs/governance/third-party-licenses.md`):
 
 | Pieza | Para qué serviría | Recomendación |

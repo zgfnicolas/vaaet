@@ -16,7 +16,7 @@ Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o
 
 - `vaaet-app/web/package.json` con `"private": true`, lockfile versionado y `packageManager` fijado; instalación en CI con `pnpm install --frozen-lockfile` (pnpm es el único gestor JS, ADR-0044).
 - Node 26 LTS fijado en `vaaet-app/web/.nvmrc` y `engines`, no en la raíz mientras sea la única app TS.
-- Job de CI propio con `working-directory: vaaet-app/web`: `lint`, `tsc --noEmit`, tests, `next build`.
+- Job de CI propio con `working-directory: vaaet-app/web`: `lint`, `tsc --noEmit`, tests, `vite build`.
 - Vocabulario de scripts alineado con Python para que el día de mañana un orquestador los lea sin renombrar: `lint`, `typecheck`, `test`, `test:e2e`, `build`, `contracts:generate`.
 
 ## 2. Contrato OpenAPI y cliente TS
@@ -30,7 +30,7 @@ Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o
   run: pnpm exec openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/shared/api/generated/vaaet-api-v1.ts
   working-directory: vaaet-app/web
 - name: Sin drift
-  run: git diff --exit-code contracts/openapi/ vaaet-app/web/src/lib/api/schema.gen.ts
+  run: git diff --exit-code contracts/openapi/ vaaet-app/web/src/shared/api/generated/
 - name: Sin breaking changes no intencionales
   run: oasdiff breaking "origin/develop:contracts/openapi/vaaet-api-v1.json" contracts/openapi/vaaet-api-v1.json --fail-on ERR
 ```

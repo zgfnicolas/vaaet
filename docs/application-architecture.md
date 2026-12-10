@@ -2,17 +2,17 @@
 
 Estado: **Especificación aprobada para implementación por fases** (`vaaet-app/` permanece reservado sin código hasta iniciar la fase correspondiente) · Última actualización: 2026-12-06
 
-Este documento especifica la arquitectura funcional y técnica de la futura aplicación web (`vaaet-app/`), su integración con el almacén analítico Medallón ([analytics-architecture.md](analytics-architecture.md)), el sistema de diseño UX/UI ([design.md](design.md)) y su puente bidireccional con el laboratorio de 5 notebooks (`vaaet-ml/`). Se rige por [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md), [ADR-0022](adr/0022-agpl-public-demo-path.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md), [ADR-0037](adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [ADR-0044](adr/0044-internal-layered-modular-architecture.md) y [GLOSSARY.md](../GLOSSARY.md). La estructura interna de `vaaet-app/api` y `vaaet-app/web` (capas, worker, SSE, sesión, OpenAPI, Compose) se decide en ADR-0044 y no se repite acá.
+Este documento especifica la arquitectura funcional y técnica de la futura aplicación web (`vaaet-app/`), su integración con el almacén analítico Medallón ([analytics-architecture.md](analytics-architecture.md)), el sistema de diseño UX/UI ([design.md](design.md)) y su puente bidireccional con el laboratorio de 5 notebooks (`vaaet-ml/`). Se rige por [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md), [ADR-0022](adr/0022-agpl-public-demo-path.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md), [ADR-0037](adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [ADR-0044](adr/0044-internal-layered-modular-architecture.md), [ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) y [GLOSSARY.md](../GLOSSARY.md). La estructura interna de `vaaet-app/api` y `vaaet-app/web` (capas, worker, SSE, OpenAPI, Compose) se decide en ADR-0044, precisada por ADR-0049 para el framework, la SPA y la sesión, y no se repite acá.
 
 ---
 
-## 1. Arquitectura lógica: Next.js Frontend + Backend único FastAPI ↔ Laboratorio
+## 1. Arquitectura lógica: React SPA + Backend único Django ↔ Laboratorio
 
 ```mermaid
 flowchart LR
     subgraph WEB["vaaet-app (Docker Compose)"]
-        NEXT["Next.js Frontend / BFF liviano\n(UI, ECharts, Canvas HUD, HITL, Tableros)"]
-        API["FastAPI Backend Único (/api/v1 + SSE, RFC 9457)\nDominios: auth | streams | hitl | alerts | analytics | ml_ops\nInstala vaaet-core + vaaet-persistence[analytics]"]
+        NEXT["React SPA estática (servida por Caddy)\n(UI, ECharts, Canvas HUD, HITL, Tableros)"]
+        API["Django + Ninja: backend único y BFF (/api/v1 + SSE, RFC 9457, admin /ops/)\nApps: accounts | streams | hitl | alerts | analytics | ml_ops\nInstala vaaet-core + vaaet-persistence[analytics]"]
         SRC["VideoSourcePort\n1. Replay 24/7 | 2. Carga clips | 3. RTSP/HLS"]
         WRK["Worker de jobs\n(analysis_jobs, concurrencia 1)"]
     end
@@ -31,7 +31,7 @@ flowchart LR
         NB5["05_evaluate_models_and_eda (read-only 1..N)"]
     end
 
-    NEXT <-->|"REST /api/v1 + SSE"| API
+    NEXT <-->|"mismo origen: REST /api/v1 + SSE\ncookie de sesión HttpOnly + CSRF"| API
     API --> SRC
     SRC --> WRK
     WRK -->|"telemetría y predicciones"| OLTP
@@ -48,22 +48,23 @@ flowchart LR
 ```
 
 **Reglas de frontera inviolables**:
-- **Next.js es sólo Frontend / BFF liviano de UI** (`ADR-0040`): maneja SSR, enrutado, gráficos ECharts, `<canvas>` HUD y cookies HTTP-only; nunca contiene lógica de negocio SQL ni accede a PostgreSQL, DVC, R2, Drive ni módulos Python.
-- **Todo el backend vive en un único servicio modular FastAPI**: instala únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`), valida todo bundle v3 *manifest-first* (`RN-06`) y estandariza errores en **RFC 9457**.
+- **La SPA React es sólo interfaz** ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §8): enrutado en el cliente, gráficos ECharts y `<canvas>` HUD. No guarda credenciales, no contiene lógica de negocio ni accede a PostgreSQL, DVC, R2, Drive ni módulos Python.
+- **Todo el backend vive en un único servicio modular Django + Django Ninja**, que además es el BFF del navegador: instala únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`), valida todo bundle v3 *manifest-first* (`RN-06`) y estandariza errores en **RFC 9457**. El ORM de Django sólo toca el esquema `vaaet_web`; todo dato de VAAET pasa por `vaaet-persistence` (ADR-0049 §3).
 
 ---
 
 ## 2. Perfiles de acceso granulares (RBAC de 6 roles)
 
-Autenticación propia en FastAPI sobre `postgres-oltp` con un **modelo híbrido** ([ADR-0048](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md)); vencimientos, claims y valores viven sólo en el ADR:
+Autenticación propia en Django sobre `postgres-oltp` con **sesiones de Django como BFF** ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md)); vencimientos y valores viven sólo en el ADR:
 
-- Contraseñas con `Argon2id` y bloqueo temporal por fallos.
-- La API emite y firma un **access JWT corto con EdDSA** y publica sus claves públicas en `/.well-known/jwks.json`, ruta que Caddy y los `rewrites` envían a la API y que el middleware de Next excluye. La clave privada vive fuera de Git y de la base, y sólo la identidad administrativa registra o rota claves.
-- Un **refresh opaco con estado** (familias en `postgres-oltp`) se rota en cada uso; reutilizar uno ya rotado revoca la familia.
-- Ambos viajan en cookies `HttpOnly`, `Secure` y `SameSite=Strict` emitidas por la API; el refresh sólo se envía a `/api/v1/auth/refresh`. Las requests mutantes autenticadas por cookie exigen `Origin` del mismo origen; un cliente que no es navegador usa `Authorization: Bearer`.
-- Revocación inmediata en requests mutantes, rutas críticas y heartbeats SSE; las demás lecturas confían en la firma hasta que el access vence.
+- Contraseñas con Argon2 y bloqueo temporal por fallos con `django-axes`.
+- El navegador sólo tiene una **cookie de sesión opaca** (`HttpOnly`, `Secure`, `SameSite=Strict`); la sesión vive en PostgreSQL (esquema `vaaet_web`) y nunca hay un JWT en el navegador.
+- Toda mutación exige el token CSRF de Django en `X-CSRFToken` y un `Origin` del mismo origen. Sin CORS.
+- Revocar es borrar la sesión: rige en el siguiente request, también en los heartbeats SSE. Cambiar el rol, desactivar la cuenta o resetear la contraseña borra todas las sesiones del usuario.
 - Los endpoints exigen **permisos** (`require(Permission.X)`), no roles ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3).
-- Next.js nunca ve ni guarda tokens y obtiene rol y permisos de `GET /api/v1/auth/me`.
+- La SPA obtiene rol y permisos de `GET /api/v1/auth/me`; sus guardas son sólo UX.
+- La gestión de usuarios se hace en el admin de Django (`/ops/`), sólo para `super_admin`.
+- El JWT EdDSA queda reservado para servicios internos o clientes que no son navegador, con sus disparadores (ADR-0049 §10).
 
 **La matriz de permisos y el catálogo vigentes viven sólo en [roles.md](roles.md)**; esta tabla resume módulos:
 
@@ -83,7 +84,7 @@ Autenticación propia en FastAPI sobre `postgres-oltp` con un **modelo híbrido*
 1. **Desacoplamiento de video y HUD**:
    - `vaaet-core` mantiene su pipeline síncrono (`RN-03`) y agrega exportación opcional de trazas por cuadro (`FrameOverlay`: `frame_idx`, `timestamp_ms`, bounding boxes, `track_id`, clase vehicular y velocidad estimada) sin quemar píxeles.
    - El video se sirve en **H.264 limpio** para `<video>` HTML5.
-   - FastAPI emite por **SSE** los `FrameOverlay` y cierres de **Ventana operativa** (cada 60 s con **Estado de circulación** `0..2`, confianza y `accident_rule_triggered`). Next.js dibuja la **Superposición visual (HUD)** sobre `<canvas>` con encendido/apagado de latencia cero.
+   - La API emite por **SSE** los `FrameOverlay` y cierres de **Ventana operativa** (cada 60 s con **Estado de circulación** `0..2`, confianza y `accident_rule_triggered`). La SPA dibuja la **Superposición visual (HUD)** sobre `<canvas>` con encendido/apagado de latencia cero.
 2. **Interfaz general con 3 conectores intercambiables (`super_admin` / `admin`)**:
    - **Conector 1 — Replay de Clips Autorizados** *(predeterminado en Demo AWS)*: bucle continuo determinista a 30 FPS con trazas pre-calculadas por `vaaet-core`.
    - **Conector 2 — Carga manual de Clips (`.mp4` / H.264 acotados)**: procesamiento bajo demanda en el worker de jobs (cola `vaaet_ops.analysis_jobs`, concurrencia 1; clips ≤ 200 MB y ≤ 120 s, ADR-0044) con salida persistida y comprobante transaccional (`RN-13`).
@@ -122,12 +123,12 @@ Respaldados por `postgres-olap`, `contracts/metrics.yml` y `vaaet-persistence[an
 
 ## 7. Contrato HTTP preliminar (`/api/v1`, errores RFC 9457)
 
-| Dominio FastAPI | Endpoints base | Roles mínimos |
+| App de Django | Endpoints base | Roles mínimos |
 |---|---|---|
-| `auth` | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `CRUD /api/v1/users` | Público / `super_admin` |
+| `accounts` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`, `POST /api/v1/auth/password` (ADR-0049 §6); gestión de usuarios en el admin `/ops/` | Público / sesión válida / `super_admin` (admin) |
 | `streams` | `GET/POST/PATCH /api/v1/sources`, `POST /api/v1/sources/{id}/control`, `GET /api/v1/sources/{id}/events` (SSE), `POST /api/v1/jobs/analyze-clip` | `operator` (lectura) / `super_admin`, `admin` (gestión) |
 | `alerts` | `GET/PUT /api/v1/alerts/rules`, `GET /api/v1/alerts/history` | `operator` / `admin` |
 | `hitl` | `GET /api/v1/hitl/queue?mode=priority|blind`, `POST /api/v1/hitl/validations` | `hitl_reviewer` |
 | `analytics` | `GET /api/v1/analytics/health`, `POST /api/v1/analytics/query` (*allowlist* `metrics.yml`), `GET /api/v1/analytics/mining/{eda|stl|outliers|clusters|markov}`, `POST /api/v1/analytics/runs`, `POST /api/v1/analytics/rollback` (encolan en `ops.run_requests`; los ejecuta `olap-runner`) | Lectura: `data_engineer`, `ml_engineer`, `super_admin` · corridas/rollback: `data_engineer`, `super_admin` |
 | `ml_ops` | `GET /api/v1/ml/performance`, `GET /api/v1/ml/drift`, `GET/POST /api/v1/ml/retraining-cuts`, `GET /api/v1/ml/active-revision` | `ml_engineer`; revisión activa (sólo lectura): `ml_engineer`, `admin`, `super_admin` |
-| `platform` (en `core`, no es dominio) | `GET /health`, `GET /api/v1/meta/compliance` | Público |
+| `platform` (no es dominio) | `GET /health`, `GET /api/v1/meta/compliance` | Público |

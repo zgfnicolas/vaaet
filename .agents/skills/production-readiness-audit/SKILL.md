@@ -1,6 +1,6 @@
 ---
 name: production-readiness-audit
-description: Auditar si VAAET (vaaet-app/api FastAPI + vaaet-app/web Next.js + Docker Compose + demo AWS) está listo para exponerse — antes del ensayo y de cada presentación de la demo pública AGPL-3.0, al cerrar SPEC-11/SPEC-13, antes de un tag de release o en revisiones periódicas. Cubre inventario, gates automáticos en CI, reglas de negocio RN-xx como integridad de datos, seguridad (Argon2id, access JWT EdDSA y refresh rotado en cookies HttpOnly, clave de firma fuera de Git, permisos de 6 roles, RFC 9457, secretos), licencia y activos (checklist AGPL, atribución Ultralytics, cero material SISE), privacidad de video, accesibilidad WCAG, performance del perfil demo-cpu, operación (teardown, costo cero, TLS sslip.io, SSE) y un informe con hallazgos P0–P3, evidencia, dueño y retest, más veredicto GO/NO GO. Usala siempre que se pregunte si algo "está listo", "se puede mostrar", "se puede taggear/desplegar", se pida revisar la demo, el checklist AGPL o el runbook AWS, aunque no se diga "auditoría".
+description: Auditar si VAAET (vaaet-app/api Django + Django Ninja + vaaet-app/web SPA React servida por Caddy + Docker Compose + demo AWS) está listo para exponerse — antes del ensayo y de cada presentación de la demo pública AGPL-3.0, al cerrar SPEC-11/SPEC-13, antes de un tag de release o en revisiones periódicas. Cubre inventario, gates automáticos en CI, reglas de negocio RN-xx como integridad de datos, seguridad (Argon2, sesión de Django en cookie HttpOnly con CSRF y Origin, SECRET_KEY fuera de Git, admin /ops/ sólo super_admin, permisos de 6 roles, RFC 9457, secretos), licencia y activos (checklist AGPL, atribución Ultralytics, cero material SISE), privacidad de video, accesibilidad WCAG, performance del perfil demo-cpu, operación (teardown, costo cero, TLS sslip.io, SSE) y un informe con hallazgos P0–P3, evidencia, dueño y retest, más veredicto GO/NO GO. Usala siempre que se pregunte si algo "está listo", "se puede mostrar", "se puede taggear/desplegar", se pida revisar la demo, el checklist AGPL o el runbook AWS, aunque no se diga "auditoría".
 ---
 
 # Auditoría de preparación para producción — VAAET
@@ -28,7 +28,7 @@ Determiná sólo lo que varía: **commit/tag auditado, entorno y gate** (`ensayo
 - Auditá un **commit o tag concreto** en un entorno equivalente al de la demo (mismo `docker-compose.yml` y perfil). Sin commit fijo, los resultados no son repetibles.
 - **Nunca reportes como ejecutado algo que no corriste.** Validaciones de Colab, GPU, AWS real, TLS, navegadores o lectores de pantalla quedan como `needs-human` con el procedimiento para hacerlas. Esto es regla del proyecto, no cortesía.
 - Todo lo automatizable termina como gate en CI; lo manual, como ítem del checklist con evidencia.
-- Un secreto filtrado está comprometido: se revoca y rota (SSM Parameter Store, roles SQL, credenciales R2; para refresh tokens, revocar las familias afectadas; para la clave privada de firma, pasarla a `compromised` y activar otra según el runbook), no sólo se borra del árbol. La historia de Git también cuenta.
+- Un secreto filtrado está comprometido: se revoca y rota (SSM Parameter Store, roles SQL, credenciales R2; para sesiones, borrarlas; para la `SECRET_KEY` de Django, rotarla sin fallback y borrar todas las sesiones según el runbook), no sólo se borra del árbol. La historia de Git también cuenta.
 - La evidencia que guardes no lleva identificador de cuenta AWS, DSN, IP privadas, URLs firmadas, secretos ni contenido de video.
 - Dominios que no aplican se marcan **N/A con motivo** (p. ej. "pagos: no existen"), no se omiten en silencio ni se inflan con controles genéricos.
 
@@ -57,15 +57,15 @@ Madurez por control (opcional, útil en revisiones periódicas): 0 ausente · 1 
 
 ## 4. Gates automáticos
 
-Existentes (por componente, ver `AGENTS.md`): `ruff`, `pyright`, `pytest` (con `-m postgres` en PG 17 donde aplique), `compileall`, auditoría de notebooks, enlaces Markdown y `git diff --check`. Previstos por specs: `tsc --noEmit`, lint y `next build` (SPEC-09), Playwright para los 6 roles (T37), smoke en frío de Compose (T39), verificador AGPL (T40), `cfn-lint` y tests con `Stubber` (SPEC-13).
+Existentes (por componente, ver `AGENTS.md`): `ruff`, `pyright`, `pytest` (con `-m postgres` en PG 17 donde aplique), `compileall`, auditoría de notebooks, enlaces Markdown y `git diff --check`. Previstos por specs: `tsc --noEmit`, lint y `vite build` (SPEC-09), Playwright para los 6 roles (T37), smoke en frío de Compose (T39), verificador AGPL (T40), `cfn-lint` y tests con `Stubber` (SPEC-13).
 
 Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; detalle y ejemplos en `references/gates.md`):
 
 | Gate | Qué atrapa | Severidad que previene |
 |---|---|---|
-| escaneo de secretos (gitleaks) en historia y en imágenes | claves (incluida la privada de firma Ed25519), DSN, tokens | P0 |
-| SCA (osv-scanner / pip-audit / `npm audit`) | CVEs en dependencias | P0–P1 |
-| secretos y source maps en `.next/static` | claves en el bundle del cliente | P0 |
+| escaneo de secretos (gitleaks) en historia y en imágenes | claves (incluida la `SECRET_KEY` de Django), DSN, tokens | P0 |
+| SCA (osv-scanner / pip-audit / `pnpm audit`) | CVEs en dependencias | P0–P1 |
+| secretos y source maps en `dist/` de la SPA | claves en el bundle del cliente | P0 |
 | matriz RBAC negativa generada desde el mapa ruta × rol | `401/403` faltantes | P1 |
 | contrato HITL ciego: el JSON de `queue` no contiene campos del MLP | sesgo de confirmación | P1 |
 | headers de seguridad y 404 real (Playwright) | HSTS, CSP, `nosniff`, `X-Powered-By` | P2 |
@@ -75,7 +75,7 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 ## 5. Checklist por dominio
 
 ### 5.1 Seguridad
-- Contraseñas con **Argon2id** y bloqueo tras 5 fallos; access JWT EdDSA de 10 min y refresh opaco rotado en cookies `__Host-vaaet_at` y `__Secure-vaaet_rt` (`HttpOnly`, `Secure`, `SameSite=Strict`) en `demo` (ADR-0048); logout, cambio de rol y desactivación revocan las familias en el servidor, y las mutaciones, rutas críticas y SSE lo notan de inmediato; vencimientos de 60 min de inactividad y 8 h absolutos. La clave privada de firma vive en SSM, nunca en la imagen, el repo ni la base; `vaaet_app_runtime_role` sólo lee `signing_keys`. La limitación por IP del login es requisito previo a producción (ADR-0048 §7).
+- Contraseñas con **Argon2** y bloqueo tras 5 fallos (`django-axes`); sesión de Django en `__Host-vaaet_session` (`HttpOnly`, `Secure`, `SameSite=Strict`) y CSRF en `__Host-vaaet_csrf` más `Origin` en toda mutación, sin CORS, en `demo` (ADR-0049 §4); logout, cambio de rol y desactivación borran las sesiones y el siguiente request y el heartbeat SSE lo notan; vencimientos de 60 min de inactividad y 8 h absolutos. La `SECRET_KEY` vive en SSM y se monta como archivo, nunca en la imagen, el repo, variables de entorno ni la base. `/ops/` sólo admite `super_admin`. `manage.py check --deploy` sin advertencias. El bloqueo por cuenta + IP es requisito previo a producción (ADR-0049 §5).
 - RBAC de 6 roles con **fallo cerrado** (`403` por defecto) en cada endpoint; matriz positiva y negativa probada (SPEC-06). Autorización por objeto donde hay recursos por usuario.
 - Errores **RFC 9457** redactados: sin trazas, SQL, rutas internas ni nombres de tabla.
 - Cada operación usa el **rol SQL de mínimo privilegio** de [`docs/roles.md`](../../../docs/roles.md) (p. ej. `vaaet_reviewer_role` para HITL, `vaaet_inference_role` para el worker, `vaaet_olap_reader_role` para la capa semántica, o el rol que definan SPEC-04/SPEC-06 para auth y alertas); nunca superuser (`RN-12`).

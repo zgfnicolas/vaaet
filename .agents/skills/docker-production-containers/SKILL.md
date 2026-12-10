@@ -1,6 +1,6 @@
 ---
 name: docker-production-containers
-description: Diseñar, escribir, revisar y operar las imágenes y el docker-compose.yml de VAAET (SPEC-11: postgres-oltp y postgres-olap en PostgreSQL 17, db-migrate y model-init de un solo uso, api y worker FastAPI con YOLO + Keras en CPU, olap-runner, web Next.js, perfiles dev-s3 con MinIO y demo con Caddy) — Dockerfiles multi-stage con uv (uv sync --locked --no-dev --package) y pnpm, PyTorch CPU-only, sin pesos ni bundles embebidos, usuario no-root, secretos como archivos, redes internas y un solo puerto publicado, volúmenes y layout de PostgreSQL 17, healthchecks sin curl, señales y apagado con jobs en curso, límites de memoria para TensorFlow + PyTorch en la instancia demo, logs JSON, escaneo y publicación en GHCR por digest bajo AGPL-3.0. Usala siempre que se escriba o revise un Dockerfile, .dockerignore, docker-compose.yml o un workflow que construye o publica imágenes, se diseñe un servicio nuevo, healthcheck, volumen o red, se prepare T38/T39/T40/T46/T53, o se discuta cómo correr la API, el worker o las bases en contenedores, aunque no se diga "Docker".
+description: Diseñar, escribir, revisar y operar las imágenes y el docker-compose.yml de VAAET (SPEC-11: postgres-oltp y postgres-olap en PostgreSQL 17, db-migrate y model-init de un solo uso, api Django (uvicorn ASGI) y worker con YOLO + Keras en CPU, olap-runner, perfiles dev-s3 con MinIO y demo con Caddy, que incluye el build estático de la SPA React (ADR-0049, sin servicio web)) — Dockerfiles multi-stage con uv (uv sync --locked --no-dev --package) y pnpm, PyTorch CPU-only, sin pesos ni bundles embebidos, usuario no-root, secretos como archivos, redes internas y un solo puerto publicado, volúmenes y layout de PostgreSQL 17, healthchecks sin curl, señales y apagado con jobs en curso, límites de memoria para TensorFlow + PyTorch en la instancia demo, logs JSON, escaneo y publicación en GHCR por digest bajo AGPL-3.0. Usala siempre que se escriba o revise un Dockerfile, .dockerignore, docker-compose.yml o un workflow que construye o publica imágenes, se diseñe un servicio nuevo, healthcheck, volumen o red, se prepare T38/T39/T40/T46/T53, o se discuta cómo correr la API, el worker o las bases en contenedores, aunque no se diga "Docker".
 ---
 
 # Contenedores Docker en VAAET
@@ -11,9 +11,9 @@ Prioridades: seguridad y licencia → reproducibilidad y trazabilidad → correc
 
 ## 0. Estado y condiciones de uso
 
-- **Hoy no existe ningún Dockerfile ni `docker-compose.yml`.** Llegan por tickets de `SPEC-11`, en este orden: `T38` (bases, `db-migrate`, perfil `dev-s3`; bloqueado por `T55`), `T39` (Dockerfiles de `api`, `web`, `olap-runner`, `model-init` y smoke E2E), `T40` (perfil `demo`, verificador AGPL), `T53` (publicación en GHCR). Cada spec de las fases 1–3 agrega a Compose los servicios que introduce.
+- **Hoy no existe ningún Dockerfile ni `docker-compose.yml`.** Llegan por tickets de `SPEC-11`, en este orden: `T38` (bases, `db-migrate`, perfil `dev-s3`; bloqueado por `T55`), `T39` (Dockerfiles de `api`, de `caddy` con la SPA, `olap-runner`, `model-init` y smoke E2E), `T40` (perfil `demo`, verificador AGPL), `T53` (publicación en GHCR). Cada spec de las fases 1–3 agrega a Compose los servicios que introduce.
 - Las imágenes Python necesitan `uv.lock` (`T55`, `SPEC-14`); sin él no hay build reproducible. No escribas Dockerfiles con `pip install -e` como atajo.
-- `vaaet-app/` está bloqueado por el hook hasta `T20`/`T30`: los Dockerfiles de `api` y `web` viven ahí y se crean con esos tickets habilitados.
+- `vaaet-app/` está bloqueado por el hook hasta `T20`/`T30`: los Dockerfiles de `api` y de `caddy` con la SPA viven ahí y se crean con esos tickets habilitados.
 - Agregar herramientas al CI (hadolint, Trivy, cosign, Renovate) o imágenes base nuevas es agregar dependencias: proponelo con evidencia y esperá aprobación.
 
 Antes de escribir, relevá por servicio: proceso y comando, puerto, cómo se apaga, qué escribe en disco y dónde, qué secretos lee, de qué depende y qué pasa si no está.
@@ -28,14 +28,13 @@ Dockerfile + `.dockerignore` + fragmento de `docker-compose.yml`, completos y ej
 |---|---|---|---|---|
 | `postgres-oltp` | `postgres:17` por digest | — | permanente, volumen nombrado | sólo `127.0.0.1` en desarrollo |
 | `postgres-olap` | `postgres:17` por digest | — | permanente, reconstruible por backfill | sólo `127.0.0.1` en desarrollo |
-| `db-migrate` | imagen de `vaaet-persistence` con `[admin]` | identidad administradora | un solo uso: ambas cadenas Alembic + `provision-roles.sql`, idempotente | no |
+| `db-migrate` | imagen de `vaaet-persistence` con `[admin]` para Alembic; `manage.py migrate` necesita Django y `vaaet_api.accounts` (imagen de `api` o un segundo paso, a fijar en `T38`/`T39`) | identidad administradora | un solo uso: ambas cadenas Alembic + `provision-roles.sql` (incluye el esquema `vaaet_web` y `vaaet_web_role`) + `manage.py migrate --settings=vaaet_api.config.settings_migrate` sólo para `vaaet_web` (ADR-0049 §3 y §9; único servicio con `VAAET_ADMIN_DB_*`), idempotente | no |
 | `model-init` | mínima con `dvc[s3]`, **sin paquetes VAAET** | credenciales S3 de lectura | un solo uso: `dvc get` del tag `VAAET_MODEL_REVISION` a un volumen | no |
-| `api` | `vaaet_api` (`vaaet-core[vision,inference]`, `vaaet-persistence[analytics]`, extra planificado en `T13`) | engines por rol (ADR-0044 §8) | permanente, Uvicorn **un proceso** | no (detrás de Caddy o de Next) |
+| `api` | `vaaet_api` (`vaaet-core[vision,inference]`, `vaaet-persistence[analytics]`, extra planificado en `T13`) | engines por rol (ADR-0044 §8) | permanente, uvicorn **un proceso** (`vaaet_api.config.asgi`) | no (detrás de Caddy, o del proxy de Vite en desarrollo) |
 | `worker` | **misma imagen que `api`**, entrypoint `python -m vaaet_api.worker` | `vaaet_inference_role`, `vaaet_app_runtime_role` | permanente, concurrencia 1 | no |
 | `olap-runner` | imagen de `vaaet-persistence[analytics]` | `vaaet_olap_extractor_role` + `vaaet_olap_runner_role` | permanente, ciclo de 60 s + programado cada 30 min | no |
-| `web` | Next.js `standalone` | sólo HTTP a `api` | permanente | no (detrás de Caddy) |
 | `minio` | perfil `dev-s3` | — | desarrollo | `127.0.0.1` |
-| `caddy` | perfil `demo` | — | TLS (sslip.io) | **único** con `80`/`443` |
+| `caddy` | perfil `demo`; imagen multi-stage con el `dist/` de la SPA | sirve la SPA y hace de proxy de `/api/*` y `/ops/*` a `api` | TLS (sslip.io) | **único** con `80`/`443` |
 
 El archivo se llama `docker-compose.yml` porque así lo fijan ADR-0044, `docs/stack.md` y los tickets; no lo renombres a `compose.yaml` sin decisión. `vaaet-ml` nunca tiene imagen: es laboratorio (ADR-0040).
 
@@ -54,7 +53,7 @@ El archivo se llama `docker-compose.yml` porque así lo fijan ADR-0044, `docs/st
 
 ## 3. Dockerfiles
 
-Ejemplos completos en `references/dockerfiles.md` (api/worker, olap-runner, model-init, web). Decisiones que no se negocian:
+Ejemplos completos en `references/dockerfiles.md` (api/worker, olap-runner, model-init, caddy con la SPA). Decisiones que no se negocian:
 
 **Python (uv):**
 - Base `python:3.12-slim-bookworm@sha256:…` para `api`/`worker` (piso 3.12 en `vaaet_api`, ADR-0044 §5); `olap-runner` y `db-migrate` usan la misma minor para compartir caché.
@@ -63,7 +62,7 @@ Ejemplos completos en `references/dockerfiles.md` (api/worker, olap-runner, mode
 - Runtime: copia sólo el `.venv` y el código; `PATH=/app/.venv/bin:$PATH`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`; usuario numérico propio; `CMD` en forma exec (`["uvicorn", "vaaet_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]`).
 - `opencv-python-headless` (ya es la variante del core): sin `libgl` ni X11 en la imagen. Paquetes de sistema en una sola capa con `--no-install-recommends` y limpieza de listas.
 
-**Web (pnpm):** Node 26 por digest, `corepack` con la versión de `packageManager`, `pnpm install --frozen-lockfile` en el stage de dependencias, `next build` con `output: "standalone"`, runtime con `node server.js` como usuario `node`, `NODE_ENV=production` sólo en runtime.
+**SPA (pnpm):** Node 26 por digest sólo en los stages de build, `corepack` con la versión de `packageManager`, `pnpm install --frozen-lockfile`, `vite build`; la imagen final es `caddy` con `dist/` copiado. No hay Node en runtime.
 
 **Metadatos:** labels OCI `org.opencontainers.image.source` (repo público), `revision` (SHA), `licenses="AGPL-3.0-only"`. Estos labels corresponden a la **vía pública AGPL** (ADR-0022) y sólo valen con el checklist completo; en `demo`, `source` apunta al tag público que expone `/api/v1/meta/compliance`. Una imagen bajo licencia Enterprise es otra vía, con sus propios metadatos, y no se publica en GHCR público.
 
@@ -73,7 +72,7 @@ Ejemplos completos en `references/dockerfiles.md` (api/worker, olap-runner, mode
 
 Esqueleto en `references/compose.md`. Reglas:
 
-- **Redes**: `edge` (caddy ↔ web ↔ api) y `data` con `internal: true` (api, worker, olap-runner, db-migrate ↔ postgres-*). `model-init` necesita salida a R2/S3: va en una red propia con egress, no en `data`.
+- **Redes**: `edge` (caddy ↔ api) y `data` con `internal: true` (api, worker, olap-runner, db-migrate ↔ postgres-*). `model-init` necesita salida a R2/S3: va en una red propia con egress, no en `data`.
 - **Orden de arranque**: `postgres-*` healthy → `db-migrate` (`service_completed_successfully`) → `model-init` (`service_completed_successfully`) → `api`/`worker`/`olap-runner`. `depends_on` ordena el arranque; no reemplaza reconexión con backoff en la app.
 - **Perfiles**: por defecto (desarrollo), `dev-s3` (agrega `minio`), `demo` (agrega `caddy`). Producción no existe: el perfil `prod-gpu` está sólo documentado (ADR-0042).
 - Desarrollo publica bases y API en `127.0.0.1`; `demo` sólo `caddy`.
@@ -93,7 +92,7 @@ Nada de negocio en la capa escribible del contenedor. Un volumen no es un backup
 
 ## 6. Salud, señales y ciclo de vida
 
-- **Healthchecks sin `curl`**: `python -c` con `urllib.request` contra `/health` (api) o un script del paquete; `pg_isready` para PostgreSQL; `node` con `fetch` para web.
+- **Healthchecks sin `curl`**: `python -c` con `urllib.request` contra `/health` (api) o un script del paquete; `pg_isready` para PostgreSQL.
 - Liveness barata y sin base de datos (evita reinicios en cascada). La API sólo queda *ready* después de validar el bundle con `validate_manifest()`; si falla, **no arranca** (`RN-06`) y el contenedor sale con código distinto de 0.
 - Docker standalone no reinicia contenedores `unhealthy`; `restart: unless-stopped` actúa cuando el proceso termina. Si la app detecta un estado irrecuperable, que salga.
 - **Apagado**: SIGTERM → dejar de aceptar → cerrar streams SSE → cerrar engines → exit 0.
@@ -146,5 +145,5 @@ Pruebas de falla del smoke: bundle corrupto (la API no arranca), `postgres-oltp`
 
 ## Referencias del skill
 
-- `references/dockerfiles.md` — Dockerfiles de referencia: api/worker con uv y PyTorch CPU, olap-runner, model-init y web con pnpm.
+- `references/dockerfiles.md` — Dockerfiles de referencia: api/worker con uv y PyTorch CPU, olap-runner, model-init y caddy con la SPA (pnpm en el build).
 - `references/compose.md` — esqueleto de `docker-compose.yml` con redes, perfiles, volúmenes, secretos y orden de arranque.

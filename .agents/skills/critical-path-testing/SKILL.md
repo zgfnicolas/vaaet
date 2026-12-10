@@ -9,7 +9,7 @@ Guía operativa para agentes, derivada de SKL-TEST-CRIT-001 v2.1 y adaptada al r
 
 Regla de oro: **probar lo importante, en la capa correcta, con evidencia de que el test falla ante el defecto que debe detectar.**
 
-Metodología: clásica. Los tests se escriben junto al código del ticket o sobre código existente, en el mismo PR. Si el usuario pide rojo-verde-refactor, usá la skill `tdd`. Skills hermanas: `postgresql-engineering` y `orm-persistence-python` (pruebas de persistencia), `fastapi-backend-engineering`, `nextjs-frontend-engineering`, `semantic-html-seo-a11y` (accesibilidad), `cicd-github-actions` (gates).
+Metodología: clásica. Los tests se escriben junto al código del ticket o sobre código existente, en el mismo PR. Si el usuario pide rojo-verde-refactor, usá la skill `tdd`. Skills hermanas: `postgresql-engineering` y `orm-persistence-python` (pruebas de persistencia), `django-web-architecture-patterns-python`, `react-interface-engineering`, `semantic-html-seo-a11y` (accesibilidad), `cicd-github-actions` (gates).
 
 ## 0. Antes de escribir tests
 
@@ -77,7 +77,7 @@ def test_policy_never_emits_accident(probabilities):
 
 ### 3.3 API (`vaaet-app/api`, desde `T20`)
 
-- `TestClient` + `dependency_overrides` sobre fakes para la lógica del endpoint; integración `postgres` para los efectos.
+- `pytest-django` con el cliente de pruebas (de Ninja, o de Django con `enforce_csrf_checks=True` cuando importan cookies y CSRF) sobre fakes para la lógica del endpoint; integración `postgres` para los efectos.
 - Por endpoint protegido: matriz de los 6 roles (`docs/roles.md` §4–§5) generada desde el mapa rol → permisos, sin copiarlo a mano; `401`, `403`, `404`, `409` y errores RFC 9457 con el `type` correcto.
 - Verificá el efecto persistido, no sólo el status.
 
@@ -105,7 +105,7 @@ Getters, mapeos 1:1 y forwarding (Pyright strict) · métodos privados (se prueb
 
 | Área | Hoy | Propuesta |
 |---|---|---|
-| Seguridad | Tests de roles SQL y redacción de secretos en errores | Secret scanning y push protection (ver `github-repository-governance`); tests de sesión y headers desde `T20`/`T31` |
+| Seguridad | Tests de roles SQL y redacción de secretos en errores | Secret scanning y push protection (ver `github-repository-governance`); tests de sesión, CSRF y headers desde `T20`/`T31` (AUTH-01, SES-01, SES-02, CSRF-01) |
 | Accesibilidad | — | axe en E2E de recorridos P0 |
 | Rendimiento | HUD < 16 ms por frame (criterio de `SPEC-10`) | Medición manual en la demo; k6 sólo con aprobación y contra la demo propia |
 | Equivalencia del detector | Control manual (`RN-15`, `needs-human`) | — |

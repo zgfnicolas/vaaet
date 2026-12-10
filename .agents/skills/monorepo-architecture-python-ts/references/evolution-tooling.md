@@ -16,21 +16,21 @@ Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o
 
 - `vaaet-app/web/package.json` con `"private": true`, lockfile versionado y `packageManager` fijado; instalación en CI con `pnpm install --frozen-lockfile` (pnpm es el único gestor JS, ADR-0044).
 - Node 26 LTS fijado en `vaaet-app/web/.nvmrc` y `engines`, no en la raíz mientras sea la única app TS.
-- Job de CI propio con `working-directory: vaaet-app/web`: `lint`, `tsc --noEmit`, tests, `next build`.
+- Job de CI propio con `working-directory: vaaet-app/web`: `lint`, `tsc --noEmit`, tests, `vite build`.
 - Vocabulario de scripts alineado con Python para que el día de mañana un orquestador los lea sin renombrar: `lint`, `typecheck`, `test`, `test:e2e`, `build`, `contracts:generate`.
 
 ## 2. Contrato OpenAPI y cliente TS
 
 ```yaml
 # extracto de job de CI (propuesta)
-- name: Exportar OpenAPI desde FastAPI
+- name: Exportar OpenAPI desde Django Ninja
   run: uv run python -m vaaet_api.openapi_export
   working-directory: vaaet-app/api
 - name: Generar cliente TS
-  run: pnpm exec openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/lib/api/schema.gen.ts
+  run: pnpm exec openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/shared/api/generated/vaaet-api-v1.ts
   working-directory: vaaet-app/web
 - name: Sin drift
-  run: git diff --exit-code contracts/openapi/ vaaet-app/web/src/lib/api/schema.gen.ts
+  run: git diff --exit-code contracts/openapi/ vaaet-app/web/src/shared/api/generated/
 - name: Sin breaking changes no intencionales
   run: oasdiff breaking "origin/develop:contracts/openapi/vaaet-api-v1.json" contracts/openapi/vaaet-api-v1.json --fail-on ERR
 ```
@@ -52,7 +52,7 @@ vaaet-persistence = { workspace = true }
 ```
 
 Consecuencias a evaluar en el ADR:
-- **Una sola resolución** para todos los miembros: TensorFlow, Ultralytics y FastAPI deben convivir en un único `uv.lock` para 3.10–3.13. Si no resuelve, workspaces separados.
+- **Una sola resolución** para todos los miembros: TensorFlow, Ultralytics y Django deben convivir en un único `uv.lock` para 3.10–3.13. Si no resuelve, workspaces separados.
 - **`.venv` compartido**: un miembro puede importar lo que declara otro (dependencia fantasma). Exige deptry por miembro y tests de la imagen final con sólo sus dependencias.
 - CI: `uv sync --locked --package <miembro>` por job para seguir probando fronteras.
 - Imagen de `api`: `uv sync --frozen --no-dev --package <api> --no-editable` copiando sólo los manifiestos necesarios.

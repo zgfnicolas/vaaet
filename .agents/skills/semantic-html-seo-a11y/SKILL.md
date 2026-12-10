@@ -1,15 +1,15 @@
 ---
 name: semantic-html-seo-a11y
-description: Implementar y revisar HTML semántico, accesibilidad WCAG 2.2 AA (baseline de docs/design.md) y la política de indexación de vaaet-app/web (Next.js App Router; bloqueado hasta T30) — landmarks, un h1, encabezados, enlaces vs botones, formularios accesibles, patrones APG (diálogo, drawer, tabs, combobox, tabla de datos), live regions para SSE y alertas, video con canvas HUD y gráficos ECharts con alternativa en tabla, foco en cambios de ruta, status HTTP reales (404, 403, 401 → /login) incluso con streaming, y una app privada que no se indexa: noindex en todo (incluidas /login y /compliance, por decisión), autenticación en lo privado, robots.ts que bloquea todo, sin sitemap ni datos estructurados. Indica qué no aplica (slugs con historial, facetas, hreflang, rich results, migraciones SEO) y sus disparadores. Usala siempre que se escriba o revise markup, un componente interactivo, un formulario, metadata, robots, status de una ruta o una auditoría de accesibilidad de vaaet-app/web, aunque no se diga "accesibilidad" o "SEO".
+description: Implementar y revisar HTML semántico, accesibilidad WCAG 2.2 AA (baseline de docs/design.md) y la política de indexación de vaaet-app/web (SPA React con Vite, ADR-0049; bloqueado hasta T30) — landmarks, un h1, encabezados, enlaces vs botones, formularios accesibles, patrones APG (diálogo, drawer, tabs, combobox, tabla de datos), live regions para SSE y alertas, video con canvas HUD y gráficos ECharts con alternativa en tabla, foco en cambios de ruta, status HTTP reales emitidos por la API (404, 403, 401 → /login) y traducidos a vistas por la SPA, y una app privada que no se indexa: noindex en todo (incluidas /login y /compliance, por decisión), autenticación en lo privado, robots.txt que bloquea todo, sin sitemap ni datos estructurados. Indica qué no aplica (slugs con historial, facetas, hreflang, rich results, migraciones SEO) y sus disparadores. Usala siempre que se escriba o revise markup, un componente interactivo, un formulario, metadata, robots, status de una ruta o una auditoría de accesibilidad de vaaet-app/web, aunque no se diga "accesibilidad" o "SEO".
 ---
 
 # HTML semántico, accesibilidad e indexación en `vaaet-app/web`
 
-Guía operativa para agentes, derivada de SKL-WEB-SEO-A11Y-001 v2.0 y adaptada al repo. No reemplaza a [`docs/design.md`](../../../docs/design.md) (baseline de accesibilidad y componentes), [ADR-0022](../../../docs/adr/0022-agpl-public-demo-path.md) (visibilidad de `/compliance`), [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0048](../../../docs/adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) ni a `SPEC-09` (#54), `T30` (#87) y `T31` (#88).
+Guía operativa para agentes, derivada de SKL-WEB-SEO-A11Y-001 v2.0 y adaptada al repo. No reemplaza a [`docs/design.md`](../../../docs/design.md) (baseline de accesibilidad y componentes), [ADR-0022](../../../docs/adr/0022-agpl-public-demo-path.md) (visibilidad de `/compliance`), [ADR-0046](../../../docs/adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, [ADR-0049](../../../docs/adr/0049-django-ninja-react-spa-and-django-sessions.md) ni a `SPEC-09` (#54), `T30` (#87) y `T31` (#88).
 
 Prioridades: correctitud → accesibilidad → contenido → privacidad de rutas → rendimiento. En VAAET el SEO es casi todo **no indexar**.
 
-Skills hermanas: `ux-laws-react` (comportamiento y feedback), `tailwind-shadcn-design-system` (foco, targets y estados visuales), `nextjs-frontend-engineering` (rutas, `notFound()`, `proxy.ts`), `web-rendering-architecture-react-next` (streaming y status), `web-compliance-readiness` (AGPL y privacidad).
+Skills hermanas: `ux-laws-react` (comportamiento y feedback), `tailwind-shadcn-design-system` (foco, targets y estados visuales), `react-interface-engineering` (rutas, estados de vista, guardas), `web-compliance-readiness` (AGPL y privacidad).
 
 ## 0. Contexto fijo
 
@@ -69,9 +69,9 @@ Skills hermanas: `ux-laws-react` (comportamiento y feedback), `tailwind-shadcn-d
 | 1.4.10 Reflow | `360px` sin scroll horizontal, salvo matrices de confusión y tablas anchas permitidas |
 | 1.4.13 Hover/foco | Tooltip de definición en `MetricCard`: descartable con `Esc`, recorrible y persistente |
 | 2.1.1 / 2.1.4 Teclado y atajos | Todo operable; atajos de una tecla (`H`, etiquetas HITL) inactivos dentro de inputs y desactivables |
-| 2.2.1 Tiempo | Sesión (familia de refresh) de 60 min por inactividad y 8 h absolutas (ADR-0048): avisar antes de vencer o, al menos, preservar lo escrito y explicar el reingreso |
+| 2.2.1 Tiempo | Sesión de 60 min por inactividad y 8 h absolutas (ADR-0049 §4): avisar antes de vencer o, al menos, preservar lo escrito y explicar el reingreso |
 | 2.2.2 Pausar | Pulso de `LIVE` y de Candidato de incidente: se detiene con `prefers-reduced-motion`; el video tiene pausa |
-| 2.4.2 Títulos | `metadata.title` único por pantalla (`"Bandeja HITL · VAAET"`) |
+| 2.4.2 Títulos | `document.title` único por pantalla (React 19 `<title>` en el componente de la ruta) (`"Bandeja HITL · VAAET"`) |
 | 2.4.7 / 2.4.11 (2.2) Foco | Visible y no tapado por la topbar sticky (`scroll-padding-top`) |
 | 2.5.7 (2.2) Arrastre | Si se agrega reordenamiento o recorte con arrastre, alternativa con botones |
 | 2.5.8 (2.2) Target | ≥ 24 px; 44 px en acciones críticas táctiles (`design.md` §5) |
@@ -92,40 +92,40 @@ Skills hermanas: `ux-laws-react` (comportamiento y feedback), `tailwind-shadcn-d
 - **Video + canvas HUD**: el `<canvas>` es decorativo para lectores de pantalla (`aria-hidden="true"`) porque la información esencial está en el panel textual; los controles del video son accesibles por teclado.
 - `aria-hidden` nunca sobre algo enfocable; para sacar un área de la interacción, `inert`.
 - Sin overlays de accesibilidad.
-- Cambio de ruta: Next anuncia el título; mover el foco al `<h1>` en cambios de vista grandes o de paso.
+- Cambio de ruta: una SPA no anuncia la navegación por sí sola; actualizá el título y mové el foco al `<h1>` (o anunciá el título en una live region) en cada cambio de ruta.
 
-## 5. Status HTTP y streaming
+## 5. Status HTTP en una SPA
+
+La SPA es estática: Caddy devuelve `index.html` con `200` para toda ruta de la aplicación (fallback, ADR-0049 §8). Los status reales los emite la **API**; la SPA los traduce a vistas accesibles.
 
 | Situación | Respuesta |
 |---|---|
-| Ruta privada sin cookie | `proxy.ts` → redirección a `/login?next=…` (sólo rutas relativas propias) |
-| Cookie inválida o vencida | `401` de la API → redirección a `/login` |
-| Rol sin permiso | Vista "Acceso restringido" con status `403` cuando la ruta lo pueda emitir |
-| Recurso inexistente (`/monitor/123`) | `notFound()` → `404` |
-| Error inesperado | `error.tsx` con reintento; `500` |
+| Ruta privada sin sesión | `/api/v1/auth/me` → `401`; la SPA navega a `/login?next=…` (sólo rutas relativas propias) |
+| Sesión vencida o revocada | `401` de la API (o `session_expired` en el SSE) → `/login` |
+| Rol sin permiso | La API responde `403`; la SPA muestra "Acceso restringido" sin datos |
+| Recurso inexistente (`/monitor/123`) | La API responde `404`; la SPA muestra la vista de no encontrado con su `<h1>` y título |
+| Error inesperado | Error boundary de la ruta con reintento |
 
-- Con `loading.tsx` o `<Suspense>` que envuelve la página, la respuesta ya salió con `200`: resolvé la existencia del recurso **antes** del límite de streaming y verificá el status con una request real (Playwright `request.get`, no visualmente).
+- Verificá los status con requests reales a la API (Playwright `request.get`), y las vistas con el navegador.
+- Rutas de la SPA inexistentes (`/no-existe`): vista 404 del router; el `200` del HTML es aceptable porque la app no se indexa (§6).
 
 ## 6. Indexación
 
-```ts
-// app/robots.ts — forma orientativa
-import type { MetadataRoute } from "next";
-
-export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: "*", disallow: "/" } };   // app privada: no se rastrea nada salvo decisión
-}
+```text
+# vaaet-app/web/public/robots.txt — app privada: no se rastrea nada salvo decisión
+User-agent: *
+Disallow: /
 ```
 
-```ts
-// app/layout.tsx (privado) — metadata por defecto
-export const metadata = { robots: { index: false, follow: false } };
+```html
+<!-- index.html -->
+<meta name="robots" content="noindex, nofollow" />
 ```
 
-- Rutas privadas: `noindex` en metadata **y** autenticación. `noindex` sólo funciona si el bot puede leer la página; por eso la protección real es la sesión.
-- `/compliance` y `/login`: también `noindex` (§0). Indexarlas exige revisar esa decisión; entonces harían falta `metadata.robots.index = true`, `alternates.canonical` absoluta y un `robots.ts` que las permita.
-- Refuerzo opcional: `X-Robots-Tag: noindex, nofollow` en todas las respuestas desde Caddy (cubre también assets y respuestas no HTML).
-- Sin `sitemap.ts`, sin Open Graph y sin JSON-LD mientras no haya páginas indexables.
+- Rutas privadas: `noindex` **y** autenticación. `noindex` sólo funciona si el bot puede leer la página; la protección real es la sesión.
+- `/compliance` y `/login`: también `noindex` (§0). Indexarlas exige revisar esa decisión y, en una SPA, probablemente prerenderizarlas.
+- `X-Robots-Tag: noindex, nofollow` en todas las respuestas desde Caddy (cubre assets, `/api/` y `/ops/`).
+- Sin sitemap, sin Open Graph y sin JSON-LD mientras no haya páginas indexables.
 - Crawlers de IA: la política por defecto es la misma (no rastrear la app). Documentala si cambia.
 - Frames de video y miniaturas: sólo con sesión, nunca URLs públicas (`design.md` §7.3).
 
@@ -136,16 +136,16 @@ export const metadata = { robots: { index: false, follow: false } };
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("ruta privada sin sesión redirige a /login", async ({ request }) => {
-  const r = await request.get("/monitor", { maxRedirects: 0 });
-  expect([302, 307]).toContain(r.status());
-  expect(r.headers()["location"]).toMatch(/^\/login\?next=%2Fmonitor$|\/login\?next=\/monitor$/);
+test("ruta privada sin sesión lleva a /login con next", async ({ page }) => {
+  await page.goto("/monitor");
+  await expect(page).toHaveURL(/\/login\?next=%2Fmonitor$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("fuente inexistente devuelve 404 real", async ({ page }) => {
-  await loginAs(page, "operator");
-  const r = await page.goto("/monitor/no-existe");
-  expect(r?.status()).toBe(404);
+test("la API devuelve 404 real para una fuente inexistente", async ({ request }) => {
+  await loginWithApi(request, "operator");
+  const r = await request.get("/api/v1/sources/no-existe");
+  expect(r.status()).toBe(404);
 });
 
 test("/login sin violaciones A/AA detectables", async ({ page }) => {
@@ -179,5 +179,5 @@ Todo con `div` · `div onClick` / `role="button"` sin teclado · `<button>` que 
 
 - Landmarks, skip link, un `h1`, títulos únicos, orden de foco correcto.
 - Componentes con patrón APG o nativos; live regions correctas; gráficos con tabla; HUD con equivalente textual.
-- Status reales verificados por request; rutas privadas con autenticación y `noindex`; `/login` y `/compliance` con `noindex`.
-- axe sin violaciones en flujos críticos (`/login`, `/monitor`, `/hitl`, `/admin/users`) y pruebas manuales declaradas.
+- Status reales de la API verificados por request; rutas privadas con autenticación y `noindex`; `/login` y `/compliance` con `noindex`.
+- axe sin violaciones en flujos críticos (`/login`, `/monitor`, `/hitl`, `/admin/governance`) y pruebas manuales declaradas.

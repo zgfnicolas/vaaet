@@ -1,6 +1,6 @@
 # Dockerfiles de referencia
 
-Ilustrativos: rutas, nombres de miembros del workspace y versiones exactas los fijan `T55` (uv), `T39` (imágenes) y `T30` (web). Reemplazá cada `<digest>` por el real y mantenelo actualizado con PR. Ninguno de estos archivos existe todavía en el repo.
+Ilustrativos: rutas, nombres de miembros del workspace y versiones exactas los fijan `T55` (uv), `T39` (imágenes) y `T30` (SPA). Reemplazá cada `<digest>` por el real y mantenelo actualizado con PR. Ninguno de estos archivos existe todavía en el repo.
 
 ## api / worker (`vaaet-app/api/Dockerfile`)
 
@@ -49,7 +49,7 @@ USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
   CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
-CMD ["uvicorn", "vaaet_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["uvicorn", "vaaet_api.config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
 ```
 
 - `--no-editable` instala los miembros como paquetes, así el runtime no necesita el árbol de fuentes.
@@ -59,7 +59,7 @@ CMD ["uvicorn", "vaaet_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--
 
 ## olap-runner y db-migrate (`vaaet-persistence/Dockerfile`)
 
-Misma estructura con `--package vaaet-persistence` y los extras que correspondan (`--extra analytics` para el runner; `--extra admin` para `db-migrate`, que además copia `alembic.ini` y las migraciones). Dos targets en un mismo Dockerfile (`runner`, `migrate`) evitan duplicar el stage de build. `db-migrate` termina con exit 0 y Compose lo trata como `service_completed_successfully`.
+Misma estructura con `--package vaaet-persistence` y los extras que correspondan (`--extra analytics` para el runner; `--extra admin` para `db-migrate`, que además copia `alembic.ini` y las migraciones). Dos targets en un mismo Dockerfile (`runner`, `migrate`) evitan duplicar el stage de build. `db-migrate` termina con exit 0 y Compose lo trata como `service_completed_successfully`. El paso `manage.py migrate --settings=vaaet_api.config.settings_migrate` para `vaaet_web` necesita Django y `vaaet_api`, que esta imagen no tiene: si corre en la imagen de `api` con un comando propio o en una etapa separada se decide en `T38`/`T39` (ADR-0049 §9).
 
 ## model-init (`docker/model-init/Dockerfile` o la ruta que fije `T39`)
 
@@ -94,7 +94,9 @@ exec dvc get "$VAAET_REPO_URL" vaaet-ml/artifacts/traffic-state \
 
 Las credenciales S3 llegan como archivo de secreto (por ejemplo `AWS_SHARED_CREDENTIALS_FILE=/run/secrets/registry_s3_credentials`), no como variable visible. Ruta del artefacto, nombre del script y variables son ilustrativos hasta `T39`.
 
-## web (`vaaet-app/web/Dockerfile`)
+## caddy con la SPA (`vaaet-app/web/Dockerfile`, perfil `demo`)
+
+No hay servicio `web` ni Node en producción (ADR-0049 §9): la imagen de `caddy` se construye en varias etapas e incluye el build estático de la SPA.
 
 ```dockerfile
 # syntax=docker/dockerfile:1
@@ -103,26 +105,49 @@ RUN corepack enable
 WORKDIR /app
 
 FROM base AS deps
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN pnpm build                      # next.config: output: "standalone"
+RUN pnpm build                      # vite build → dist/
 
-FROM node:26-bookworm-slim@sha256:<digest> AS runtime
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
-WORKDIR /app
-COPY --from=build /app/.next/standalone ./
-COPY --from=build /app/.next/static ./.next/static
-COPY --from=build /app/public ./public
-USER node
-EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-CMD ["node", "server.js"]
+FROM caddy:2@sha256:<digest> AS runtime
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv/web
 ```
 
-`NODE_ENV=production` sólo en runtime: en el stage de build omitiría las devDependencies. La ruta de healthcheck la define `T30`; si no existe, usá la raíz.
+```caddyfile
+# deploy/Caddyfile (extracto, orientativo)
+{$VAAET_PUBLIC_HOST} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Robots-Tag "noindex, nofollow"
+	}
+	handle /api/* {
+		reverse_proxy api:8000 {
+			flush_interval -1        # SSE sin buffering
+		}
+	}
+	handle /ops/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv/web
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html  # fallback de rutas de la SPA
+		file_server
+	}
+}
+```
+
+- `index.html` sin caché compartida; los assets con hash, inmutables.
+- La CSP del admin de Django (`/ops/`) puede necesitar estilos propios: verificala en `T39`, sin relajar la de la SPA.
+- El healthcheck de `caddy` no hace falta para la SPA; el de `api` sigue siendo `/health`.

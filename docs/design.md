@@ -2,7 +2,7 @@
 
 Estado: **Normativo para `vaaet-app/web`** · Última actualización: 2026-12-08
 
-Este documento fija el lenguaje visual, los tokens de diseño, la accesibilidad, el catálogo de componentes y el inventario completo de pantallas del frontend Next.js de VAAET. La estética se inspira en **Vercel / Geist Design System**: interfaz técnica monocromática de altísimo contraste, bordes finos (`1px`), tipografía precisa con números tabulares y color reservado exclusivamente para semántica operativa (estados de tráfico, alertas, calidad de datos y acciones críticas).
+Este documento fija el lenguaje visual, los tokens de diseño, la accesibilidad, el catálogo de componentes y el inventario completo de pantallas de la SPA React de VAAET ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md)). La estética se inspira en **Vercel / Geist Design System**: interfaz técnica monocromática de altísimo contraste, bordes finos (`1px`), tipografía precisa con números tabulares y color reservado exclusivamente para semántica operativa (estados de tráfico, alertas, calidad de datos y acciones críticas).
 
 Para arquitectura funcional y endpoints consultá [application-architecture.md](application-architecture.md); para el vocabulario de producto consultá [GLOSSARY.md](../GLOSSARY.md).
 
@@ -19,7 +19,7 @@ Para arquitectura funcional y endpoints consultá [application-architecture.md](
 
 ## 2. Tipografía
 
-### 2.1 Familias tipográficas (vía `next/font/google` / paquete `geist`)
+### 2.1 Familias tipográficas (paquete `geist` autoalojado en el build de Vite, sin CDN de fuentes)
 
 | Rol | Familia principal | Fallback | Uso |
 |---|---|---|---|
@@ -172,7 +172,7 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 
 ## 9. Inventario completo de pantallas (`vaaet-app/web`)
 
-| # | Ruta Next.js | Pantalla | Roles permitidos | Bloques principales |
+| # | Ruta de la SPA | Pantalla | Roles permitidos | Bloques principales |
 |---|---|---|---|---|
 | 1 | `/login` | Inicio de sesión | Público | Tarjeta centrada minimalista, email/usuario + contraseña, errores RFC 9457, aviso legal AGPL-3.0 y aviso de privacidad breve (responsable, finalidad, datos de sesión, retención, derechos y contacto; enlazado desde `/compliance`) |
 | 2 | `/monitor` | Monitoreo en vivo *(home operativa)* | Todos los autenticados | `VideoHudPlayer` con toggle HUD, estado de la última **Ventana operativa**, telemetría en vivo (velocidad, volumen, pesados, calidad) y feed de alertas SSE |
@@ -181,7 +181,7 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 | 5 | `/sources` | Gestor de Fuentes de Video y Clips | `admin`, `super_admin` | Listado de conectores `VideoSourcePort` (Replay 24/7, Carga manual de clips H.264 con progreso de Worker, RTSP/HLS autenticado), botones Start/Stop y estado `continuity_id` |
 | 6 | `/analytics` | Data Warehousing, ROLAP y Minería Vial | `data_engineer`, `ml_engineer`, `super_admin` | **Salud Medallón** (versión `gold`, frescura, conteos en **Cuarentena de datos**, botón corrida manual / rollback para `data_engineer`), explorador ROLAP (`ROLLUP`/`CUBE` desde `metrics.yml`) y gráficos de minería clásica (STL+MAD, `Isolation Forest`, Clustering+ARI+PCA, Cadenas de Markov) |
 | 7 | `/ml` | Rendimiento, Deriva y Ciclo de Modelos | `ml_engineer`, `super_admin` | KPIs certificados (`F1-macro`, `Normal↔Congested`, `ECE`, `Kappa`, falsos/100 h), monitor de **Deriva de covariables** (PSI/KS por feature), chequeo estratificado de Paradoja de Simpson, progreso de **Memoria proxy decreciente** (`300/300/100`), catálogo de revisiones `vaaet-registry` y acción **Registrar Corte de reentrenamiento** |
-| 8 | `/admin/users` | Gestión de usuarios, roles y gobernanza | `super_admin` | CRUD de cuentas con asignación de los 6 roles RBAC, auditoría de sesiones, estado de cumplimiento AGPL-3.0 y controles de cierre seguro de demo |
+| 8 | `/admin/governance` | Gobernanza de la demo | `super_admin` | Estado de cumplimiento AGPL-3.0 y controles de cierre seguro de demo. Las cuentas, los roles y las sesiones se gestionan en el admin de Django (`/ops/`, ADR-0049 §7), fuera del design system |
 | 9 | `/compliance` | Licencia AGPL-3.0 y Atribuciones | Público | Tag Git público exacto, enlace al repositorio fuente, licencia `AGPL-3.0-only`, atribución Ultralytics y resumen del inventario de activos aprobados |
 
 **Indexación**: ninguna ruta se indexa, tampoco las públicas (`/login`, `/compliance`): todas llevan `noindex` y `robots.txt` bloquea el rastreo. AGPL exige acceso al código desde la interfaz, no presencia en buscadores, y la demo es temporal. Las rutas privadas se protegen con sesión, no con `noindex`.

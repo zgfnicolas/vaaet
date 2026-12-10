@@ -144,7 +144,7 @@ jobs:
       # … setup uv y pnpm como arriba …
       - run: uv run python -m vaaet_api.openapi_export
       - run: pnpm --dir vaaet-app/web gen:api
-      - run: git diff --exit-code -- contracts/openapi vaaet-app/web/src/lib/api/generated
+      - run: git diff --exit-code -- contracts/openapi vaaet-app/web/src/shared/api/generated
 ```
 
 - Los comandos de validación por componente son los de `AGENTS.md`; esta forma sólo cambia cómo se instalan.

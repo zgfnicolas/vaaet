@@ -12,7 +12,7 @@ Este roadmap organiza la evolución del proyecto en fases secuenciales con crite
 | 3 | `SPEC-09`, `SPEC-10` |
 | 4 | `SPEC-11`, `SPEC-13` |
 
-Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo `postgres-olap` y `olap-runner` en `SPEC-04`, `api` y `worker` en `SPEC-06`/`SPEC-07`, `web` en `SPEC-09`); `SPEC-11` cierra los perfiles `demo` y `dev-s3`, las imágenes y el CI/CD.
+Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo `postgres-olap` y `olap-runner` en `SPEC-04`, `api` y `worker` en `SPEC-06`/`SPEC-07`); la SPA de `SPEC-09` no agrega servicio: Vite la sirve en desarrollo y el build entra en la imagen de `caddy` del perfil `demo` (ADR-0049 §9). `SPEC-11` cierra los perfiles `demo` y `dev-s3`, las imágenes y el CI/CD.
 
 ---
 
@@ -48,11 +48,11 @@ Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo
 
 ---
 
-## Fase 2 — Backend único modular `vaaet-app/api` (FastAPI `/api/v1` + SSE + RBAC de 6 roles)
+## Fase 2 — Backend único modular `vaaet-app/api` (Django + Django Ninja `/api/v1` + SSE + RBAC de 6 roles)
 
 **Objetivo**: habilitar el único servicio backend consumiendo exclusivamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`, `ADR-0040`).
 
-- Implementar `vaaet_api` como monolito modular por capas (`ADR-0044`): autenticación (`Argon2id` + access JWT EdDSA y refresh opaco rotado en cookies `HttpOnly`, `ADR-0048`), RBAC de **6 roles granulares** con permisos (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
+- Implementar `vaaet_api` como monolito modular por capas (`ADR-0044`): autenticación con sesiones de Django como BFF (Argon2, cookie `HttpOnly`, CSRF + `Origin`, `django-axes` y admin `/ops/` para usuarios, `ADR-0049`), RBAC de **6 roles granulares** con permisos (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
 - Implementar el **Gestor de Fuentes de Video** sobre `VideoSourcePort` con sus 3 conectores (Replay 24/7 determinista, Carga manual de clips acotados y RTSP/HLS autenticado de 60 s) y push SSE; los conectores 2 y 3 se ejecutan en el worker de jobs (`vaaet_ops.analysis_jobs`, concurrencia 1).
 - Implementar motor de alertas configurables (`JSONB` + *cooldown* + Webhook opcional), **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** `VAAET_HITL_BLIND_RATE=0.10`), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints de `ml_ops` (**Corte de reentrenamiento**).
 - Exportar y versionar el contrato `contracts/openapi/vaaet-api-v1.json`.
@@ -61,14 +61,14 @@ Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo
 
 ---
 
-## Fase 3 — Frontend `vaaet-app/web` (Next.js UI/BFF + Canvas HUD + HITL + Tableros diferenciados)
+## Fase 3 — Frontend `vaaet-app/web` (React SPA + Canvas HUD + HITL + Tableros diferenciados)
 
 **Objetivo**: entregar la interfaz web completa diferenciada por rol, consumiendo exclusivamente `/api/v1` y SSE.
 
 - Monitoreo con reproductor H.264 limpio, **Superposición visual (HUD)** en `<canvas>` activable con latencia cero, centro de alertas y Gestor de Fuentes de Video (`admin`, `super_admin`).
 - **Bandeja HITL** (`hitl_reviewer`) con visor `±2 min`, ocultamiento del juicio del modelo hasta confirmar la **Etiqueta validada** y exigencia de nota + contexto para **Accidente confirmado** (`RN-05`).
 - Tablero `data_engineer` (salud Medallón, frescura visible, cuarentena, rollback, cubos ROLAP y minería vial) y tablero `ml_engineer` (F1/ECE/Kappa, **Deriva de covariables** PSI/KS, chequeo de Paradoja de Simpson, progreso de memoria proxy y registro de **Corte de reentrenamiento**), separando siempre observado vs. estimado.
-- Cliente generado desde OpenAPI (`openapi-typescript` + `openapi-fetch`) con verificación de *drift* en CI; capas `app/` → `features/` → `components/ui` y `lib/`.
+- Cliente generado desde OpenAPI (`openapi-typescript` + `openapi-fetch`) con verificación de *drift* en CI; capas `app/` → `features/` → `shared/` (`ADR-0049` §8).
 - Aviso legal visible con enlace al tag público, licencia `AGPL-3.0-only` y atribución a Ultralytics.
 
 **Criterio de salida**: recorrido completo validado en `dev` Docker Compose para los 6 roles RBAC.

@@ -1,6 +1,6 @@
 ---
 name: tailwind-shadcn-design-system
-description: Implementar, revisar y mantener el design system de vaaet-app/web (bloqueado hasta T30) con Tailwind CSS v4 a partir de docs/design.md (estética Vercel/Geist, tokens --bg-*/--border-*/--text-*/--accent-* y semánticos de tránsito, tema por data-theme="light"|"dark" sin FOUC, 7 estados interactivos, bordes 1px, escala 4px, radios 6/8/12/full, lucide strokeWidth 1.5, Geist Mono tabular-nums) — @theme inline que mapea los tokens del documento, cascade layers, clases estáticamente detectables, variantes de estado (focus-visible, aria-*, data-*, user-invalid, motion-reduce, forced-colors, pointer-coarse), container queries, primitivos de components/ui (Button, Input, Select, Card, TrafficStatePill, MetricCard, DataTable, Modal, Drawer, Toast, Skeleton, EmptyState, ErrorBanner, AppShell) sin lógica de feature ni margen externo. shadcn/ui, Radix/Base UI, CVA, clsx, tailwind-merge y tw-animate-css NO están aprobados: la skill explica cuándo y cómo proponerlos. Usala siempre que se escriban clases, se cree o modifique un primitivo, se toque el theme, globals.css, tailwind, colores, tema oscuro o estados visuales, o se prepare T30/SPEC-09/SPEC-10, aunque no se diga "Tailwind".
+description: Implementar, revisar y mantener el design system de vaaet-app/web (bloqueado hasta T30) con Tailwind CSS v4 a partir de docs/design.md (estética Vercel/Geist, tokens --bg-*/--border-*/--text-*/--accent-* y semánticos de tránsito, tema por data-theme="light"|"dark" sin FOUC, 7 estados interactivos, bordes 1px, escala 4px, radios 6/8/12/full, lucide strokeWidth 1.5, Geist Mono tabular-nums) — @theme inline que mapea los tokens del documento, cascade layers, clases estáticamente detectables, variantes de estado (focus-visible, aria-*, data-*, user-invalid, motion-reduce, forced-colors, pointer-coarse), container queries, primitivos de shared/ui (Button, Input, Select, Card, TrafficStatePill, MetricCard, DataTable, Modal, Drawer, Toast, Skeleton, EmptyState, ErrorBanner, AppShell) sin lógica de feature ni margen externo. shadcn/ui, Radix/Base UI, CVA, clsx, tailwind-merge y tw-animate-css NO están aprobados: la skill explica cuándo y cómo proponerlos. Usala siempre que se escriban clases, se cree o modifique un primitivo, se toque el theme, globals.css, tailwind, colores, tema oscuro o estados visuales, o se prepare T30/SPEC-09/SPEC-10, aunque no se diga "Tailwind".
 ---
 
 # Design system de `vaaet-app/web` con Tailwind v4
@@ -9,12 +9,12 @@ Guía operativa para agentes, derivada de SKL-FE-TW-001 v3.0 y adaptada al repo.
 
 Prioridades: correctitud → accesibilidad → consistencia con `design.md` → reutilización → simplicidad.
 
-Skills hermanas: `ux-laws-react` (comportamiento, feedback, formularios), `semantic-html-seo-a11y` (semántica y WCAG), `nextjs-frontend-engineering` (estructura y capas), `web-rendering-architecture-react-next` (tema sin FOUC, hidratación), `js-project-configuration` (dependencias).
+Skills hermanas: `ux-laws-react` (comportamiento, feedback, formularios), `semantic-html-seo-a11y` (semántica y WCAG), `react-interface-engineering` (estructura y capas), `js-project-configuration` (dependencias).
 
 ## 0. Estado y decisiones
 
 - `vaaet-app/web` no existe hasta `T30`; no crees archivos antes.
-- **Decidido**: Tailwind CSS (versión exacta en el lockfile de `T30`; v4 es lo esperado), `lucide-react`, Geist/Geist Mono con `next/font`, ECharts.
+- **Decidido**: Tailwind CSS (versión exacta en el lockfile de `T30`; v4 es lo esperado), `lucide-react`, Geist/Geist Mono autoalojadas en el build de Vite (paquete `geist`), ECharts.
 - **No decidido ni aprobado** (cada uno es una dependencia nueva, con registro en `docs/governance/third-party-licenses.md`):
 
 | Pieza | Para qué serviría | Recomendación |
@@ -37,7 +37,7 @@ Mientras `T30` no apruebe la librería, los ejemplos de esta guía usan Tailwind
 - Foco: anillo de `2px` en `--accent-interactive` con `outline-offset: 2px` (`design.md` §4) que **sobreviva a `forced-colors`** (usar `outline`, no sólo `box-shadow`/`ring`).
 - Los 7 estados (`default`, `hover`, `active`, `focus-visible`, `disabled`, `loading`, `error`) en todo control interactivo.
 - `prefers-reduced-motion`: sin pulsos ni desplazamientos (§7.2 del documento).
-- Primitivos en `components/ui`: sin lógica de feature, sin margen externo, con variantes semánticas (`intent="primary"`), no `className` con colores para casos ordinarios.
+- Primitivos en `shared/ui`: sin lógica de feature, sin margen externo, con variantes semánticas (`intent="primary"`), no `className` con colores para casos ordinarios.
 - HTML semántico primero: Tailwind nunca justifica un `<div>` en lugar de `<button>`, `<a>` o `<table>`.
 
 ## 2. Theme: `design.md` → Tailwind v4
@@ -102,7 +102,7 @@ Mientras `T30` no apruebe la librería, los ejemplos de esta guía usan Tailwind
 - `@theme inline` porque los tokens referencian variables que cambian por `data-theme`; sin `inline`, el tema oscuro no se aplica en subárboles.
 - El tema oscuro se resuelve **por tokens**: `dark:` sólo para excepciones puntuales.
 - El nombre de las utilities (`bg-surface`, `text-fg-secondary`, `border-border-hover`) se fija en `T30` y se documenta en `design.md`; no inventes alias por pantalla.
-- **Sin FOUC**: script inline mínimo en `<head>` que fija `data-theme` (preferencia guardada o `system`) antes de pintar; `suppressHydrationWarning` sólo en `<html>` (`web-rendering-architecture-react-next` §6).
+- **Sin FOUC**: script inline mínimo en `<head>` que fija `data-theme` (preferencia guardada o `system`) antes de pintar, en `index.html` (la CSP de Caddy debe permitirlo por hash, no con `unsafe-inline`).
 - Contraste: `design.md` fija WCAG 2.2 AA; verificá cada par texto/fondo (4,5:1) y bordes de controles y foco (3:1) en ambos temas. Ojo con `--text-muted` sobre `--bg-subtle`: usarlo sólo para texto no esencial o deshabilitado.
 
 ## 3. Estados con variantes (antes que JavaScript)
@@ -120,7 +120,7 @@ Mientras `T30` no apruebe la librería, los ejemplos de esta guía usan Tailwind
 | Alto contraste | `forced-colors:` para indicadores que dependen de color de fondo |
 
 ```tsx
-// components/ui/traffic-state-pill.tsx — mapa completo, detectable y tipado
+// shared/ui/traffic-state-pill.tsx — mapa completo, detectable y tipado
 const STATE_CLASS = {
   normal:    "text-state-normal bg-state-normal-bg border-state-normal-border",
   reduced:   "text-state-reduced bg-state-reduced-bg border-state-reduced-border",
@@ -155,9 +155,9 @@ export function TrafficStatePill({ state, label }: Readonly<{ state: TrafficStat
 - `tabular-nums font-mono` en todo valor numérico (KPI, velocidades, conteos, timestamps).
 - Sin scroll horizontal a `360px` salvo matrices y tablas explícitamente permitidas.
 
-## 5. Primitivos (`components/ui`)
+## 5. Primitivos (`shared/ui`)
 
-- Catálogo de `T30`: `Button`, `Input`, `Select`, `Card`, `TrafficStatePill`, `MetricCard`, `DataTable`, `Modal`, `Drawer`, `Toast`, `Skeleton`, `EmptyState`, `ErrorBanner`, más `AppShell` (`design.md` §8). Los compuestos de dominio (`VideoHudPlayer`, `HitlBlindReviewCard`, `AnalyticsChartCard`, `AlertRuleEditor`) van en `features/<dominio>`, no en `components/ui`.
+- Catálogo de `T30`: `Button`, `Input`, `Select`, `Card`, `TrafficStatePill`, `MetricCard`, `DataTable`, `Modal`, `Drawer`, `Toast`, `Skeleton`, `EmptyState`, `ErrorBanner`, más `AppShell` (`design.md` §8). Los compuestos de dominio (`VideoHudPlayer`, `HitlBlindReviewCard`, `AnalyticsChartCard`, `AlertRuleEditor`) van en `features/<dominio>`, no en `shared/ui`.
 - API chica y semántica: `intent` (`primary` | `secondary` | `ghost` | `danger`), `size` (`sm` 32 px | `md` 36 px | `lg` 40 px), `loading`. **Una sola** `intent="primary"` por vista.
 - `type="button"` por defecto en `Button`.
 - Un link con aspecto de botón sigue siendo `<Link>`/`<a>` (exportá las clases del botón como función o mapa).
@@ -179,7 +179,7 @@ export function TrafficStatePill({ state, label }: Readonly<{ state: TrafficStat
 
 ## 8. Antipatrones
 
-Tokens con nombres distintos de `design.md` · colores fuera de la semántica del documento · `bg-${x}` · CSS sin `@layer` · `@theme` sin `inline` para tokens por tema · `dark:` en cada color · foco sólo con `ring` o `outline: none` sin reemplazo · estado sólo por color · pulsos sin `motion-reduce` · varias acciones primarias · `components/ui` con lógica de dominio · `<div onClick>` · `transition-all` · `z-[9999]` · agregar shadcn, Radix, CVA o `tailwind-merge` sin aprobación · mezclar Radix y Base UI · editar primitivos copiados sin documentar.
+Tokens con nombres distintos de `design.md` · colores fuera de la semántica del documento · `bg-${x}` · CSS sin `@layer` · `@theme` sin `inline` para tokens por tema · `dark:` en cada color · foco sólo con `ring` o `outline: none` sin reemplazo · estado sólo por color · pulsos sin `motion-reduce` · varias acciones primarias · `shared/ui` con lógica de dominio · `<div onClick>` · `transition-all` · `z-[9999]` · agregar shadcn, Radix, CVA o `tailwind-merge` sin aprobación · mezclar Radix y Base UI · editar primitivos copiados sin documentar.
 
 ## 9. Definition of Done
 

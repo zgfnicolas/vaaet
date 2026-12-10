@@ -233,9 +233,18 @@ Las crean migraciones `0007+` de la cadena OLTP (`SPEC-04`, `T12`) y la cadena O
 |---|---|---|---|
 | `vaaet_ops.retraining_cuts` | `postgres-oltp` | **Corte de reentrenamiento** inmutable (`cut_id`, timestamp, motivo, autor) que delimita el lote del notebook `03_retrain_hitl_classifier` | `vaaet_app_runtime_role` (API `ml_ops` o `vaaet_ml.workflows.cuts`) |
 | `vaaet_ops.analysis_jobs` | `postgres-oltp` | Cola de jobs del worker (`queued`, `running`, `succeeded`, `failed`), tomada con `FOR UPDATE SKIP LOCKED`, concurrencia 1; incluye `heartbeat_at` y `attempts` para recuperar jobs huérfanos | `vaaet_app_runtime_role` (API y worker) |
-| `users` | `postgres-oltp` | Cuentas de la aplicación: hash `Argon2id`, `role` con `CHECK` sobre los 6 roles de ADR-0040, estado activo, bloqueo temporal por fallos (`failed_login_count`, `locked_until`) y `security_version` (entero desde 1; se incrementa al cambiar rol o contraseña, al desactivar la cuenta y al restablecer la contraseña desde administración, e invalida todas las familias de refresh, [ADR-0048](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md)) | `vaaet_app_runtime_role` |
-| `refresh_token_families` | `postgres-oltp` | Una familia por login y dispositivo, la «sesión» de [ADR-0048](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md): `user_id` (`ON DELETE RESTRICT`), `security_version` al emitir, `created_at` (momento del login), `last_used_at`, `idle_expires_at` (60 min), `absolute_expires_at` (8 h), `revoked_at`, `revoked_reason` (`CHECK` sobre un conjunto cerrado que incluye `reuse_detected`), `user_agent` e `ip` | `vaaet_app_runtime_role` (API; el worker purga) |
-| `refresh_tokens` | `postgres-oltp` | Refresh opacos rotados de cada familia: `family_id` (`ON DELETE CASCADE`), `token_hash` único (SHA-256; el token en claro no se guarda), `parent_id` único, `created_at`, `used_at` y `replaced_by`. La validez la gobierna la familia; presentar uno ya rotado fuera de la gracia de 10 s revoca la familia | `vaaet_app_runtime_role` (API; el worker purga) |
-| `signing_keys` | `postgres-oltp` | Claves de firma EdDSA del access JWT: `kid` (clave primaria), `alg` (`EdDSA`), `public_jwk`, `private_ref` (parámetro SSM o archivo local, nunca su contenido; nulo al retirarla), `status` (`next`, `active`, `retiring`, `retired`, `compromised`; índice único parcial: una sola `active`), `created_at`, `activated_at` y `retired_at` | Identidad administrativa (comando de rotación); `vaaet_app_runtime_role` sólo `SELECT` |
 | Fuentes de video, reglas y eventos de alertas | `postgres-oltp` | Tablas de la aplicación (`SPEC-06`, `SPEC-07`); reglas en `JSONB` validado | `vaaet_app_runtime_role` |
 | `ops.run_requests` | `postgres-olap` | Pedidos de corrida Medallón o rollback de `gold` emitidos por la API y consumidos por `olap-runner` | `vaaet_olap_operator_role` (inserta), `vaaet_olap_runner_role` (consume) |
+
+### Esquema `vaaet_web` (Django, ADR-0049)
+
+Las tablas de identidad **no** son de Alembic: las crean y migran las migraciones de Django en el esquema `vaaet_web` de `postgres-oltp` ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §3), con la identidad administrativa en `db-migrate`. Las usa sólo Django, con `vaaet_web_role`. Ninguna tabla de Alembic tiene clave foránea hacia este esquema: las referencias a una persona usan el id del usuario (UUID) o el pseudónimo `reviewer_id`.
+
+| Tabla | Propósito |
+|---|---|
+| Usuario (`accounts.User`) | Cuenta de la aplicación: id UUID, email único sin distinguir mayúsculas, hash Argon2, `role` con `CHECK` sobre los 6 roles de ADR-0040, `is_active`, `is_staff` (derivado del rol) y `reviewer_pseudonym` (único e inmutable; es el `reviewer_id` de sus validaciones HITL, nunca el email ni el nombre) |
+| Sesión (`accounts.Session`) | Sesión opaca de Django con `user_id` (indexado), `created_at`, `last_activity`, `ip` y `user_agent`; revocar es borrar la fila |
+| Tablas de `django-axes` | Intentos y bloqueos de login por cuenta (y por IP en producción) |
+| Log del admin y `contenttypes` | Tablas del framework que usa el admin de Django (`/ops/`) |
+
+Las columnas definitivas las fija `T20`.

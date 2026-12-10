@@ -1,6 +1,6 @@
 ---
 name: typescript-engineering
-description: Escribir, revisar y refactorizar el TypeScript de VAAET — el frontend vaaet-app/web en Next.js (App Router, TS estricto, Tailwind) planificado en SPEC-09/SPEC-10 como Frontend/BFF liviano que sólo consume /api/v1 y SSE — de forma profesional y concisa. Cubre tsconfig estricto para un proyecto compilado por Next (bundler, no type stripping), type vs interface, cliente generado desde OpenAPI en lugar de tipos a mano, uniones discriminadas para RFC 9457, estados de fuentes y eventos SSE con exhaustividad never, branded types para IDs, errores con cause y Result para fallas esperables de UI, Server vs Client Components, access JWT y refresh en cookies HttpOnly sin credenciales en JavaScript (ADR-0048), guardas por permiso sólo como UX, Bandeja HITL ciega, Canvas HUD a < 16 ms con requestAnimationFrame y estructuras O(1) por frame, SSE con reconexión y buffers acotados, tamaño y complejidad, y tooling (ESLint typescript-eslint, Playwright) con qué está decidido y qué requiere aprobación. Usala siempre que se escriba o revise .ts/.tsx, se diseñe una pantalla, hook, componente, cliente HTTP, manejo de SSE o canvas, se elija tsconfig/ESLint/librería JS, o se prepare trabajo de SPEC-09/SPEC-10, aunque no se diga "TypeScript".
+description: Escribir, revisar y refactorizar el TypeScript de VAAET — el frontend vaaet-app/web, una SPA React 19 con Vite (TS estricto, Tailwind, ADR-0049) planificada en SPEC-09/SPEC-10 que sólo consume /api/v1 y SSE del mismo origen — de forma profesional y concisa. Cubre tsconfig estricto para un proyecto compilado por Vite (bundler, no type stripping), type vs interface, cliente generado desde OpenAPI en lugar de tipos a mano, uniones discriminadas para RFC 9457, estados de fuentes y eventos SSE con exhaustividad never, branded types para IDs, errores con cause y Result para fallas esperables de UI, sesión de Django en cookie HttpOnly sin credenciales en JavaScript salvo el token CSRF (ADR-0049), guardas por permiso sólo como UX, Bandeja HITL ciega, Canvas HUD a < 16 ms con requestAnimationFrame y estructuras O(1) por frame, SSE con reconexión y buffers acotados, tamaño y complejidad, y tooling (ESLint typescript-eslint, Playwright) con qué está decidido y qué requiere aprobación. Usala siempre que se escriba o revise .ts/.tsx, se diseñe una pantalla, hook, componente, cliente HTTP, manejo de SSE o canvas, se elija tsconfig/ESLint/librería JS, o se prepare trabajo de SPEC-09/SPEC-10, aunque no se diga "TypeScript".
 ---
 
 # Ingeniería TypeScript en VAAET
@@ -13,26 +13,26 @@ Prioridades: correctitud → seguridad → legibilidad → simplicidad → mante
 
 - **Hoy no existe TypeScript en el repo.** `vaaet-app/` está reservado: no se crea código, `package.json` ni scaffolding hasta que el ticket de SPEC-09 lo habilite (`.claude/rules/app-boundary.md`; el hook `PreToolUse` bloquea la ruta). Si te piden código TS antes, detenete y pedí el ticket.
 - Esta skill sirve ya para **revisar propuestas, redactar tickets y diseñar** el frontend; las reglas de §1–§12 aplican desde el primer commit de `vaaet-app/web`.
-- Decidido en `docs/adr/0044-internal-layered-modular-architecture.md` §7 y §10: Node 26 LTS, pnpm, capas `app/` → `features/<dominio>/` → `components/ui/` y `lib/` (sin imports entre features), cliente `openapi-typescript` + `openapi-fetch`, Zod sólo para SSE y entradas no tipadas, Vitest, Playwright, ECharts. Las versiones exactas de Next, React y TypeScript se fijan en el lockfile al hacer el scaffold (`T30`). Cualquier otra dependencia requiere aprobación.
+- Decidido en `docs/adr/0044-internal-layered-modular-architecture.md` §7 y §10: Node 26 LTS, pnpm, capas `app/` → `features/<dominio>/` → `shared/{ui,api,lib}` (ADR-0049 §8; una feature importa otra sólo por su `index.ts`), cliente `openapi-typescript` + `openapi-fetch`, Zod sólo para SSE y entradas no tipadas, Vitest, Playwright, ECharts. Las versiones exactas de React, Vite, React Router, TanStack Query y TypeScript se fijan en el lockfile al hacer el scaffold (`T30`). Cualquier otra dependencia requiere aprobación.
 
-Antes de escribir, determiná: pantalla y rol(es) de `docs/design.md`; si es Server o Client Component; qué endpoint de `/api/v1` o canal SSE consume; tamaño de los datos (cajas por frame, filas de tablas, puntos de series).
+Antes de escribir, determiná: pantalla y rol(es) de `docs/design.md`; qué permiso la habilita; qué endpoint de `/api/v1` o canal SSE consume; tamaño de los datos (cajas por frame, filas de tablas, puntos de series).
 
 ## 1. Qué hace y qué no hace el frontend
 
-ADR-0040 fija a Next.js como **Frontend/BFF liviano de UI**. De ahí salen reglas duras:
+ADR-0040 y ADR-0049 fijan a la SPA como **sólo interfaz**; el BFF es Django en el mismo origen. De ahí salen reglas duras:
 
 | Hace | No hace |
 |---|---|
-| SSR, enrutado, layout, tema, gráficos ECharts, `<canvas>` HUD, formularios | acceder a PostgreSQL, DVC, R2, Drive, rutas de artefactos o módulos Python |
-| reenviar la cookie del access al backend desde Server Components para leer | lógica de negocio, SQL, umbrales, cálculo de estados o de features |
+| enrutado en el cliente, layout, tema, gráficos ECharts, `<canvas>` HUD, formularios | acceder a PostgreSQL, DVC, R2, Drive, rutas de artefactos o módulos Python |
+| llamar a `/api/v1` con la cookie de sesión del mismo origen y el header `X-CSRFToken` en mutaciones | lógica de negocio, SQL, umbrales, cálculo de estados o de features |
 | ocultar navegación según el rol recibido del backend | ser la autoridad de autorización (el backend valida cada request) |
 | mostrar errores RFC 9457 del backend | inventar códigos o mensajes de error de dominio |
 
 Consecuencias prácticas: el estado de circulación (`Normal`, `Reduced`, `Congested`, `Accident`) llega del backend y la UI sólo lo presenta; `Accident` nunca se propone automáticamente en la UI (`RN-05`); la Bandeja HITL no debe recibir ni guardar la clase o probabilidades del MLP antes del `POST` de la decisión (el backend lo garantiza, y la UI no agrega campos que lo filtren por otro camino, como logs, `data-*` o caché del cliente).
 
-## 2. tsconfig para un proyecto Next
+## 2. tsconfig para la SPA (Vite)
 
-Next compila con su bundler (SWC/Turbopack), no con type stripping de Node. Base recomendada, no decidida: exige TypeScript ≥ 5.8 (por `erasableSyntaxOnly`) y se ajusta al `tsconfig` que genere la versión de Next que fije el ticket de SPEC-09:
+Vite transpila con esbuild sin chequear tipos; el typecheck es `tsc --noEmit` aparte. Base recomendada, no decidida: exige TypeScript ≥ 5.8 (por `erasableSyntaxOnly`) y se ajusta al `tsconfig` que genere la plantilla de Vite que fije `T30`:
 
 ```jsonc
 {
@@ -41,7 +41,7 @@ Next compila con su bundler (SWC/Turbopack), no con type stripping de Node. Base
     "lib": ["dom", "dom.iterable", "es2024"],
     "module": "esnext",
     "moduleResolution": "bundler",
-    "jsx": "preserve",
+    "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -54,15 +54,14 @@ Next compila con su bundler (SWC/Turbopack), no con type stripping de Node. Base
     "erasableSyntaxOnly": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./src/*"] }
   }
 }
 ```
 
-- `erasableSyntaxOnly` no es obligatorio para Next, pero lo mantenemos: prohíbe `enum`, `namespace` con runtime y parameter properties, que no aportan nada acá y complican compartir código con herramientas Node.
+- `erasableSyntaxOnly` no es obligatorio para Vite, pero lo mantenemos: prohíbe `enum`, `namespace` con runtime y parameter properties, que no aportan nada acá y complican compartir código con herramientas Node.
 - `exactOptionalPropertyTypes` choca a veces con tipos de librerías; si un caso lo exige, resolvelo localmente, no apagando el flag.
-- `noEmit`; el typecheck en CI es `tsc --noEmit` (o `next build`, que también lo corre). Node 26 LTS (`.nvmrc` y `engines`) y versión de TS fijada en el lockfile de `T30`.
+- `noEmit`; el typecheck en CI es `tsc --noEmit` (`vite build` no lo corre). Node 26 LTS (`.nvmrc` y `engines`) y versión de TS fijada en el lockfile de `T30`.
 
 ## 3. Tipos
 
@@ -72,7 +71,7 @@ Regla del proyecto: `type` por defecto; `interface` sólo cuando algo se extiend
 
 ### 3.2 Los tipos del backend se generan, no se escriben
 
-La fuente de verdad del contrato HTTP es el OpenAPI que exporta FastAPI (skill `monorepo-architecture-python-ts`, §contratos; ubicación recomendada `contracts/openapi/vaaet-api-v1.json`). Recomendación: `openapi-typescript` para generar tipos y `openapi-fetch` como cliente fino; la decisión es del ticket de SPEC-09. Reglas:
+La fuente de verdad del contrato HTTP es el OpenAPI que exporta Django Ninja (skill `monorepo-architecture-python-ts`, §contratos; ubicación recomendada `contracts/openapi/vaaet-api-v1.json`). Recomendación: `openapi-typescript` para generar tipos y `openapi-fetch` como cliente fino (decidido, ADR-0044 §7 y ADR-0049 §8). Reglas:
 
 - Prohibido copiar a mano un tipo de respuesta de la API. Si falta en el OpenAPI, se arregla en el backend.
 - Los archivos generados no se editan; CI regenera y falla ante drift.
@@ -134,14 +133,14 @@ export type ApiResult<T> =
 
 ## 5. Componentes, estado y sesión
 
-- **Server Components por defecto**; `"use client"` sólo donde hay interacción, canvas, SSE o estado del navegador. Nunca importes en un Client Component un módulo que lea la cookie o variables privadas (usá `server-only`).
-- Sesión: access JWT EdDSA y refresh opaco rotado, ambos en cookies `HttpOnly`, `Secure`, `SameSite=Strict` emitidas por la API (ADR-0048). Las guardas usan los permisos de `/api/v1/auth/me`. El JavaScript del navegador nunca lee ni guarda tokens (ni `localStorage` ni estado). Las mutaciones van del navegador directo a `/api/v1` con `credentials: "same-origin"`, nunca por Server Actions ni Route Handlers que reenvíen (ADR-0048 §4). Ante un `401`: un único `POST /api/v1/auth/refresh` serializado entre pestañas y un reintento; si falla, `/login`.
-- Variables `NEXT_PUBLIC_*` son públicas: sólo la URL base de la API y flags no sensibles.
-- Guardas de rol (6 roles de `docs/roles.md`) en `middleware`/layout para UX: redirigen o muestran `403 Acceso restringido`. La autorización real es del backend; un test E2E verifica que un rol sin permiso recibe 403 también llamando a la API directamente.
+- Componentes, estado y estructura de features: `react-interface-engineering`.
+- Sesión: cookie de sesión de Django `HttpOnly`, `Secure`, `SameSite=Strict`, y cookie CSRF legible que el cliente copia en `X-CSRFToken` en cada mutación (ADR-0049 §4). Las guardas usan los permisos de `/api/v1/auth/me`. El JavaScript nunca ve el id de sesión ni guarda credenciales (ni `localStorage` ni estado). Ante un `401`: `/login` con `next` validado, sin reintentos.
+- Variables `VITE_*` son públicas y se hornean en el build: sólo flags no sensibles; la API es siempre relativa (`/api/v1`).
+- Guardas por permiso (6 roles de `docs/roles.md`) en el layout de rutas para UX: redirigen o muestran `403 Acceso restringido`. La autorización real es del backend; un test E2E verifica que un rol sin permiso recibe 403 también llamando a la API directamente.
 - Estado: servidor como fuente de verdad; estado local mínimo; sin store global hasta que haya un segundo consumidor real.
 - Funciones puras (formateo, escalas, mapeos de evento a dibujo) en módulos `.ts` sin React, testeables sin DOM.
 
-Patrones de cliente HTTP, SSE y canvas en `references/nextjs-bff.md`.
+Patrones de cliente HTTP, SSE y canvas en `references/spa-client.md`.
 
 ## 6. Rendimiento: Canvas HUD, SSE y tablas
 
@@ -169,11 +168,12 @@ Patrones O(n²) en TS: `find` dentro de `map` → `Map` previo; `reduce` con spr
 
 ```
 vaaet-app/web/src/
-├── app/                 # rutas App Router por pantalla de docs/design.md
-├── components/ui/       # primitivos del design system (SPEC-09)
-├── features/<dominio>/  # monitor, hitl, alerts, sources, analytics, ml, admin: componentes + hooks + lógica pura
-├── lib/api/             # cliente generado + adaptador (Problem, Result, branding, 401)
-└── lib/                 # utilidades transversales de verdad (formato, tiempo)
+├── app/                 # entrada, providers y rutas (React Router) por pantalla de docs/design.md
+├── features/<dominio>/  # monitor, hitl, alerts, sources, analytics, ml, governance, auth
+└── shared/
+    ├── ui/              # primitivos del design system (SPEC-09)
+    ├── api/             # cliente generado + adaptador (Problem, Result, CSRF, 401/403)
+    └── lib/             # utilidades transversales de verdad (formato, tiempo)
 ```
 
 - Por feature, no por tipo técnico global; sin barrels que reexporten todo; sin ciclos.
@@ -190,8 +190,8 @@ vaaet-app/web/src/
 
 ## 10. Tests
 
-- E2E con Playwright (elegido en el issue de SPEC-09, #54; todavía no figura en `docs/testing.md`, que se actualiza cuando el ticket lo implemente): login, guardas por rol, tema, teclado, responsive, `/compliance`, HUD con tecla `H`, HITL sin sesgo. Contra el backend real o un stub derivado del OpenAPI.
-- Lógica pura (formateo, mapeo de eventos, escalas del canvas) con tests unitarios sin DOM; el runner (Vitest u otro) se decide en el ticket.
+- E2E con Playwright (`docs/testing.md`): login, guardas por rol, tema, teclado, responsive, `/compliance`, HUD con tecla `H`, HITL sin sesgo. Contra el backend real o un stub derivado del OpenAPI.
+- Lógica pura (formateo, mapeo de eventos, escalas del canvas) con Vitest sin DOM; componentes con Testing Library y MSW (ADR-0049 §8).
 - Accesibilidad: axe en E2E sobre cada pantalla (ver skill `production-readiness-audit`).
 - No testear clases CSS internas; testear comportamiento observable.
 
@@ -199,8 +199,8 @@ vaaet-app/web/src/
 
 | Herramienta | Estado |
 |---|---|
-| Next.js App Router + TS estricto + Tailwind | decidido (`docs/stack.md`, ADR-0040; Tailwind en SPEC-09) |
-| Playwright (E2E + axe) y Vitest (lógica pura) | decidido (ADR-0044 §7, `docs/testing.md`) |
+| React 19 SPA con Vite, React Router, TanStack Query, React Compiler, TS estricto y Tailwind | decidido (`docs/stack.md`, ADR-0049 §8) |
+| Playwright (E2E + axe), Vitest, Testing Library y MSW | decidido (ADR-0049 §8, `docs/testing.md`) |
 | ESLint con `typescript-eslint` `strictTypeChecked` | recomendado; config base en `references/tooling.md` |
 | Generador OpenAPI (`openapi-typescript` + `openapi-fetch`) | decidido (ADR-0044 §7) |
 | Zod para SSE y entradas no tipadas | decidido (ADR-0044 §7); no Valibot |
@@ -211,7 +211,7 @@ vaaet-app/web/src/
 
 ## 12. Antipatrones específicos
 
-Código en `vaaet-app/` sin ticket · tipos de la API escritos a mano · lógica de estados, umbrales o features en el frontend · proponer `Accident` automáticamente · exponer la salida del MLP en la Bandeja HITL antes del `POST` · token en `localStorage` o accesible desde JS · confiar en las guardas de rol del frontend como seguridad · `setState` por frame de video · `find`/`includes` dentro del loop de dibujo · buffers SSE sin tope · `EventSource` o `fetch` sin cleanup · `any` o `as` para callar errores · `enum` · `switch` sin `never` · `forEach(async)` · promesas flotantes · barrels globales · `NEXT_PUBLIC_` con datos sensibles · fechas en la zona del navegador sin querer · gráficos sin unidad, definición ni separación observado/estimado · `console.log` en producción.
+Código en `vaaet-app/` sin ticket · tipos de la API escritos a mano · lógica de estados, umbrales o features en el frontend · proponer `Accident` automáticamente · exponer la salida del MLP en la Bandeja HITL antes del `POST` · token en `localStorage` o accesible desde JS · confiar en las guardas de rol del frontend como seguridad · `setState` por frame de video · `find`/`includes` dentro del loop de dibujo · buffers SSE sin tope · `EventSource` o `fetch` sin cleanup · `any` o `as` para callar errores · `enum` · `switch` sin `never` · `forEach(async)` · promesas flotantes · barrels globales · `VITE_*` con datos sensibles · mutación sin `X-CSRFToken` · fechas en la zona del navegador sin querer · gráficos sin unidad, definición ni separación observado/estimado · `console.log` en producción.
 
 ## 13. Definition of Done
 
@@ -226,5 +226,5 @@ Complementa (no reemplaza) las convenciones y la validación de `AGENTS.md`.
 
 ## Referencias del skill
 
-- `references/nextjs-bff.md` — cliente HTTP con `Problem`/`Result`, sesión, SSE con reconexión y Canvas HUD con `requestAnimationFrame`.
+- `references/spa-client.md` — cliente HTTP con `Problem`/`Result` y CSRF, sesión, SSE con reconexión y Canvas HUD con `requestAnimationFrame`.
 - `references/tooling.md` — ESLint base, scripts de CI y chequeo de drift del OpenAPI.

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Django Backend (VAAET)"
+  short_description: "Monolito modular Django + Ninja de vaaet-app/api (ADR-0049)"

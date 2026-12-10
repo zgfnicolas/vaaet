@@ -9,7 +9,7 @@ aceptados no se editan, la línea de estado dentro de un archivo antiguo puede
 quedar desactualizada (por ejemplo, ADR-0038 todavía dice «aceptada»); ante
 diferencias, rige la columna «Estado» de esta tabla.
 
-Los ADR `0021` a `0044` prevalecen sobre la topología actual del monorepo,
+Los ADR `0021` a `0044`, y [ADR-0049](0049-django-ninja-react-spa-and-django-sessions.md) para el stack de `vaaet-app`, prevalecen sobre la topología actual del monorepo,
 licenciamiento AGPL/Enterprise, Registro de Modelos S3/R2, PostgreSQL compartido,
 continuidad temporal, integridad HITL, frontera `vaaet-app`, almacén OLAP Medallón,
 laboratorio de 5 notebooks, perfiles de ejecución del detector y
@@ -57,12 +57,13 @@ fija la arquitectura interna de cada componente y la toolchain (uv + pnpm).
 | [0037](0037-web-app-boundary-video-source-port-and-canvas-hud.md) | Frontera `vaaet-app`, `VideoSourcePort` sin scraping de YouTube y HUD desacoplado en `<canvas>` | 2026-12-04 | Aceptada (conectores precisados por ADR-0040/0044) |
 | [0038](0038-rolap-analytics-schema-on-single-postgresql.md) | Esquema analítico ROLAP (`vaaet_analytics`) sobre instancia única PostgreSQL | 2026-12-04 | Reemplazada por ADR-0039 |
 | [0039](0039-isolated-postgres-olap-medallion-atomic-publication.md) | Almacén OLAP aislado (`postgres-olap`), Capa Medallón, publicación atómica y catálogo `contracts/metrics.yml` | 2026-12-04 | Aceptada |
-| [0040](0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) | Backend único modular en FastAPI, RBAC de 6 roles y laboratorio de 5 notebooks pedagógicos | 2026-12-04 | Aceptada (rutas de notebooks y fuente de la semilla precisadas por ADR-0044) |
+| [0040](0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md) | Backend único modular en FastAPI, RBAC de 6 roles y laboratorio de 5 notebooks pedagógicos | 2026-12-04 | Aceptada (rutas de notebooks y fuente de la semilla precisadas por ADR-0044; framework FastAPI + Next.js reemplazado por ADR-0049) |
 | [0041](0041-direct-postgres-ingestion-and-s3-model-registry.md) | Estandarización de ingesta directa desde PostgreSQL y Registro de Modelos profesional sobre almacenamiento S3-compatible | 2026-12-04 | Aceptada (materialización del bundle precisada por ADR-0044) |
 | [0042](0042-detector-execution-profiles-and-reference-variant.md) | Perfiles de ejecución del detector, variante de referencia y control de equivalencia | 2026-12-05 | Aceptada (orquestación de jobs precisada por ADR-0044) |
-| [0043](0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md) | Aprovisionamiento de la demo AWS con AWS CLI + SDK sobre una cuenta en plan Free | 2026-12-05 | Aceptada (precisa para la demo los límites de facturación de ADR-0022; materialización precisada por ADR-0044; secreto JWT eliminado por ADR-0046 y reemplazado por la clave privada de firma de ADR-0048) |
-| [0044](0044-internal-layered-modular-architecture.md) | Arquitectura interna por capas, monolito modular, Pipe-and-Filter y toolchain uv/pnpm | 2026-12-06 | Aceptada (sesión precisada por ADR-0046 y luego por ADR-0048) |
+| [0043](0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md) | Aprovisionamiento de la demo AWS con AWS CLI + SDK sobre una cuenta en plan Free | 2026-12-05 | Aceptada (precisa para la demo los límites de facturación de ADR-0022; materialización precisada por ADR-0044; secreto de autenticación: la `SECRET_KEY` de Django según ADR-0049) |
+| [0044](0044-internal-layered-modular-architecture.md) | Arquitectura interna por capas, monolito modular, Pipe-and-Filter y toolchain uv/pnpm | 2026-12-06 | Aceptada (§5 y §7 reemplazados por ADR-0049; §6, §8, §9, §10 y §12 precisados por ADR-0049) |
 | [0045](0045-restore-migration-0003-bind-literal-correction.md) | Restitución de la corrección del literal `:legacy-` en la migración `0003` | 2026-12-06 | Aceptada |
-| [0046](0046-stateful-opaque-sessions-and-permission-catalog.md) | Sesiones opacas con estado y catálogo de permisos | 2026-12-06 | Aceptada (§1 salvo «Login» y §4 reemplazados por ADR-0048; §2 precisado; §3, roles y catálogo de permisos, vigente) |
+| [0046](0046-stateful-opaque-sessions-and-permission-catalog.md) | Sesiones opacas con estado y catálogo de permisos | 2026-12-06 | Aceptada (§1 salvo la viñeta «Login», y §4, reemplazados por ADR-0048 y luego por ADR-0049; viñeta «Login» de §1 y §2 reemplazadas por ADR-0049; §3, roles y catálogo de permisos, vigente) |
 | [0047](0047-shared-psi-in-core-and-bundle-drift-reference.md) | PSI compartido en el core y perfil de referencia de deriva en el bundle | 2026-12-08 | Aceptada (implementación pendiente en `SPEC-05`) |
-| [0048](0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) | Autenticación híbrida: access JWT asimétrico y refresh opaco rotado | 2026-12-08 | Aceptada (implementación pendiente en `T12` y `T20`) |
+| [0048](0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) | Autenticación híbrida: access JWT asimétrico y refresh opaco rotado | 2026-12-08 | Reemplazada por ADR-0049 (§1–§3 quedan como referencia del JWT reservado) |
+| [0049](0049-django-ninja-react-spa-and-django-sessions.md) | Django + Django Ninja, React SPA y sesiones de Django como BFF | 2026-12-09 | Aceptada (implementación pendiente desde `T12`, `T20` y `T30`) |

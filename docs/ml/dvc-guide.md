@@ -121,7 +121,7 @@ vaaet-registry get --revision <commit-o-tag> --out ./bundles/historico --histori
 
 ## 5. Consumo inmutable en `vaaet-app` y rollback en 1 paso
 
-- El contenedor `vaaet-app/api` (FastAPI) recibe siempre una referencia inmutable mediante variable de entorno:
+- El contenedor `vaaet-app/api` (Django) recibe siempre una referencia inmutable mediante variable de entorno:
   ```bash
   VAAET_MODEL_REVISION=model/prod-v3.1.0
   ```

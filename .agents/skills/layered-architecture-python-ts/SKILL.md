@@ -1,11 +1,11 @@
 ---
 name: layered-architecture-python-ts
-description: Diseñar, revisar y refactorizar la arquitectura interna por capas de cada componente de VAAET según ADR-0044 — entrypoints → aplicación → dominio ← infraestructura en vaaet-core, vaaet-persistence, vaaet-ml y los futuros vaaet-app/api (FastAPI: router.py/service.py/schemas.py por dominio, core/, worker/) y vaaet-app/web (Next.js: app → features → components/ui y lib). Cubre dónde va cada responsabilidad, qué puede importar quién, Protocol sólo con variación real, repositorios como funciones sobre Connection (sin Unit of Work ni interfaces sobre vaaet_persistence), el service que abre la transacción, DTO Pydantic en el borde, errores RFC 9457, dependencias de permiso, contratos import-linter y ESLint no-restricted-imports, ciclos de imports y cómo mover lógica de celdas o routers a la capa correcta. Usala siempre que se cree o mueva un módulo, se agregue un endpoint, servicio, workflow, adaptador o feature de UI, se discuta "dónde va esto", aparezca un ciclo o un contrato lint-imports roto, o se revise un PR que cruza capas, aunque no se diga "arquitectura".
+description: Diseñar, revisar y refactorizar la arquitectura interna por capas de cada componente de VAAET según ADR-0044 — entrypoints → aplicación → dominio ← infraestructura en vaaet-core, vaaet-persistence, vaaet-ml y los futuros vaaet-app/api (Django + Ninja: api.py/services.py/selectors.py/schemas.py por app, config/, platform/, worker/ sin Django) y vaaet-app/web (SPA React: app → features → shared/{ui,api,lib}). Cubre dónde va cada responsabilidad, qué puede importar quién, Protocol sólo con variación real, repositorios como funciones sobre Connection (sin Unit of Work ni interfaces sobre vaaet_persistence), el service que abre la transacción, DTO Pydantic en el borde, errores RFC 9457, dependencias de permiso, contratos import-linter y ESLint no-restricted-imports, ciclos de imports y cómo mover lógica de celdas o routers a la capa correcta. Usala siempre que se cree o mueva un módulo, se agregue un endpoint, servicio, workflow, adaptador o feature de UI, se discuta "dónde va esto", aparezca un ciclo o un contrato lint-imports roto, o se revise un PR que cruza capas, aunque no se diga "arquitectura".
 ---
 
 # Arquitectura por capas dentro de cada componente
 
-Guía operativa para agentes. No reemplaza a `AGENTS.md`, los `AGENTS.md` de cada componente, ADR-0044 (fuente única de esta arquitectura), ADR-0040, ADR-0046 §3, ADR-0048 ni `docs/sad.md`: ante conflicto, mandan ellos. `SPEC-xx` y `Txx` son GitHub Issues (`gh issue view <n>`).
+Guía operativa para agentes. No reemplaza a `AGENTS.md`, los `AGENTS.md` de cada componente, ADR-0044 (fuente única de esta arquitectura), ADR-0040, ADR-0046 §3, ADR-0049 ni `docs/sad.md`: ante conflicto, mandan ellos. `SPEC-xx` y `Txx` son GitHub Issues (`gh issue view <n>`).
 
 **Alcance**: capas *dentro* de un componente. Las fronteras *entre* componentes (quién instala a quién, contratos en `contracts/`, workspace) son de la skill `monorepo-architecture-python-ts`; cuánto construir y cuándo abstraer, de `pragmatic-engineering-complexity-control`; el estilo de código, de `python-engineering` y `typescript-engineering`. El flujo por etapas dentro de una capa de aplicación, de `pipes-and-filters-data-engineering-python-ts`.
 
@@ -87,54 +87,63 @@ Reglas: `data` no importa `training`; los widgets viven en `vaaet_ml.ui`; la ló
 
 ### `vaaet-app/api` (`vaaet_api`) — planificado (`T20`), bloqueado por el hook
 
+Django + Django Ninja (ADR-0049 §2). Detalle del proyecto en `django-web-architecture-patterns-python`.
+
 ```
 vaaet_api/
-├── main.py            raíz de composición: lifespan (validate_manifest, engines por rol)
-├── core/              settings, errores RFC 9457, engines, security (Permission), logging, platform_router
-├── auth/ streams/ hitl/ alerts/ analytics/ ml_ops/
-│   ├── router.py      HTTP: Pydantic, dependencia de permiso, códigos de estado
-│   ├── service.py     caso de uso: abre la transacción y orquesta vaaet_persistence y vaaet
+├── config/            raíz de composición: settings, urls, asgi (validate_manifest, engines por rol)
+├── accounts/          User, sesión, auth y admin /ops/; único con models.py (esquema vaaet_web)
+├── streams/ hitl/ alerts/ analytics/ ml_ops/
+│   ├── api.py         HTTP: router Ninja, schemas, permiso, códigos de estado
+│   ├── services.py    caso de uso: abre la transacción y orquesta vaaet_persistence y vaaet
+│   ├── selectors.py   lecturas compuestas (sólo si aportan)
 │   └── schemas.py     DTO de entrada y salida
-├── worker/            entrypoint del worker de jobs
+├── platform/          errores RFC 9457, engines, Permission/require, settings, logging, health
+├── worker/            entrypoint del worker de jobs (sin Django)
 └── openapi_export.py
 ```
 
 | Pieza | Hace | No hace |
 |---|---|---|
-| `router.py` | parsea/valida con Pydantic, exige el permiso (`Depends(require(Permission.HITL_REVIEW))`), llama un service, mapea a `schemas` | SQL, transacciones, reglas de negocio, `try/except` de dominio (eso es del handler único) |
-| `service.py` | abre la transacción (`with engines.app_runtime.begin() as conn:`) o pasa el engine del rol a una escritura auditada (`persist_human_validation_record(decision, engine=engines.reviewer)`, con `decision` construida como `HumanValidation` del dominio, que exige nota y contexto revisado para `Accident`, `RN-05`); llama a `vaaet_persistence.*` y `vaaet.*`; decide; devuelve tipos de dominio o dataclasses | conocer `Request`, `Response`, códigos HTTP o Pydantic de salida |
+| `api.py` | parsea/valida con schemas de Ninja, exige el permiso (`require(request, Permission.HITL_REVIEW)`), llama un service, devuelve el schema de salida | SQL, ORM, transacciones, reglas de negocio, `try/except` de dominio (eso es del handler único) |
+| `services.py` | abre la transacción (`with engines().app_runtime.begin() as conn:`) o pasa el engine del rol a una escritura auditada (`persist_human_validation_record(decision, engine=engines().reviewer)`, con `decision` construida como `HumanValidation` del dominio, que exige nota y contexto revisado para `Accident`, `RN-05`); llama a `vaaet_persistence.*` y `vaaet.*`; decide; devuelve tipos de dominio o dataclasses | conocer `HttpRequest`, `HttpResponse`, códigos HTTP o schemas de salida |
 | `schemas.py` | DTO Pydantic con `extra="forbid"` en entrada | lógica |
-| `core/` | lo compartido entre dominios | lógica de un dominio |
-| `worker/` | loop de jobs: toma con `SKIP LOCKED`, llama services o `vaaet` de forma síncrona | servir HTTP |
+| `platform/` | lo compartido entre dominios; su parte sin Django la usa el worker | lógica de un dominio |
+| `worker/` | loop de jobs: toma con `SKIP LOCKED`, llama services sin Django o `vaaet` de forma síncrona | servir HTTP, importar Django |
 
-- Los dominios no se importan entre sí: lo compartido sube a `core`. La API no importa `vaaet_ml`, `vaaet_persistence.olap` ni `alembic` (contratos de import-linter en `T20`).
-- Endpoints con base de datos `def` (sync, threadpool); SSE `async def`. Un engine por rol SQL.
-- Autorización por **permiso**, nunca por rol (ADR-0046 §3, `docs/roles.md` §5). La autenticación es híbrida: access JWT EdDSA emitido por el módulo `auth` de la API y refresh opaco con estado (ADR-0048, que reemplaza la sesión opaca de ADR-0046 y el JWT HS256 de ADR-0044 §7).
-- Errores: el service levanta excepciones de `vaaet`/`vaaet_persistence` o propias de la API; un único módulo de handlers las mapea a RFC 9457 (tabla en ADR-0044 §5). Un test exige mapeo para cada excepción pública.
+- Los dominios no se importan entre sí: lo compartido sube a `platform`. La API no importa `vaaet_ml`, `vaaet_persistence.olap` ni `alembic`; el worker no importa `django`, `ninja` ni las apps (contratos de import-linter en `T20`).
+- ORM de Django sólo en `accounts` (esquema `vaaet_web`); el resto usa `vaaet_persistence` con un engine por rol SQL.
+- Vistas síncronas con base de datos; un único SSE `async`.
+- Autorización por **permiso**, nunca por rol (ADR-0046 §3, `docs/roles.md` §5). La autenticación es la sesión de Django en cookie `HttpOnly`, con CSRF y `Origin` (ADR-0049 §4, que reemplaza a ADR-0048).
+- Errores: el service levanta excepciones de `vaaet`/`vaaet_persistence` o propias de `platform`; un único módulo de handlers registrado en `NinjaAPI` las mapea a RFC 9457 (tabla en ADR-0044 §5). Un test exige mapeo para cada excepción pública.
 
 ### `vaaet-app/web` — planificado (`T30`), bloqueado por el hook
 
+SPA React con Vite (ADR-0049 §8). Detalle en `react-interface-engineering`.
+
 ```
 src/
-├── app/              rutas finas: componen features, sin lógica
-├── features/<dom>/   monitor, hitl, alerts, sources, analytics, ml, admin
-├── components/ui/    primitivos del design system
-└── lib/api/          cliente generado + adaptador (Problem, Result, 401)
+├── app/              entrada, providers y rutas finas: componen features, sin lógica
+├── features/<dom>/   monitor, hitl, alerts, sources, analytics, ml, governance, auth
+└── shared/
+    ├── ui/           primitivos del design system
+    ├── api/          cliente generado + adaptador (Problem, Result, CSRF, 401/403)
+    └── lib/          utilidades transversales
 ```
 
-ESLint `no-restricted-imports`: `app` → `features` → `components/ui` y `lib`; una feature no importa otra; sólo `lib/api` importa `generated/`. Detalle de código en `typescript-engineering`.
+ESLint `no-restricted-imports`: `app` → `features` → `shared`; una feature importa otra sólo por su `index.ts`; `shared` no importa `features`; sólo `shared/api` importa `generated/`. Detalle de código en `typescript-engineering`.
 
 ## 3. Dónde va cada cosa
 
 | Necesidad | Lugar |
 |---|---|
 | Regla pura (umbral, validación, transición de estado) | dominio del componente dueño |
-| Combinar varias llamadas y abrir una transacción | aplicación: `service.py`, workflow, pipeline |
+| Combinar varias llamadas y abrir una transacción | aplicación: `services.py`, workflow, pipeline |
 | SQL | repositorio de `vaaet_persistence` |
 | Llamar a OpenCV, YOLO, Keras, DVC, filesystem | infraestructura del componente dueño |
 | Mostrar un widget | `vaaet_ml.ui` |
-| Leer variables de entorno | `settings` (core/persistence) o `core/settings` (API), una vez al arrancar |
-| Formato HTTP, códigos, cookies | router y handlers de la API |
+| Leer variables de entorno | `settings` (core/persistence) o `platform/settings` (API), una vez al arrancar |
+| Formato HTTP, códigos, cookies | `api.py` y handlers de la API |
 | Tipos compartidos entre dominios de la API | `vaaet_api.core` |
 | Tipo compartido entre componentes | el componente de más abajo (`vaaet`) o un contrato en `contracts/` (ver `monorepo-architecture-python-ts`) |
 

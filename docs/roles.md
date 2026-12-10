@@ -42,18 +42,19 @@ Definidos en `vaaet-persistence` ([ADR-0015](adr/0015-postgresql-namespaces-secu
 | `vaaet_inference_role` | `postgres-oltp` (inferencia / Worker) | `SELECT`/`INSERT` en `vaaet_ml.telemetry_features` y `vaaet_ml.traffic_predictions`; funciones controladas en `vaaet_ops` (sin `UPDATE`/`DELETE`) |
 | `vaaet_training_role` | `postgres-oltp` / `postgres-olap` (entrenamiento y evaluación) | `SELECT` en `vaaet_raw`, `vaaet_ml`, `vaaet_feedback.effective_human_labels`, vistas `gold.*` y lectura de auditoría en `vaaet_ops` |
 | `vaaet_reviewer_role` | `postgres-oltp` (revisión HITL web/notebook) | `SELECT` en `vaaet_feedback.review_queue` y conflictos; `INSERT` *append-only* en `vaaet_feedback.human_validations`; funciones de auditoría/recibo |
-| `vaaet_olap_reader_role` *(planificado, Fase 1)* | `postgres-olap` (FastAPI capa semántica) | `SELECT` sobre vistas publicadas `gold.*`, `ops.publication` y vistas de salud (`ops.pipeline_run`, conteos de cuarentena), siempre en `BEGIN READ ONLY` |
+| `vaaet_olap_reader_role` *(planificado, Fase 1)* | `postgres-olap` (API, capa semántica) | `SELECT` sobre vistas publicadas `gold.*`, `ops.publication` y vistas de salud (`ops.pipeline_run`, conteos de cuarentena), siempre en `BEGIN READ ONLY` |
 | `vaaet_olap_runner_role` *(planificado, Fase 1)* | `postgres-olap` (runner Medallón) | Escritura controlada sobre `bronze`, `silver`, `quarantine`, esquemas `gold_v*` y `ops.*`; consumo de `ops.run_requests` |
 | `vaaet_olap_extractor_role` *(planificado, Fase 1)* | `postgres-oltp` (runner Medallón) | `SELECT` dentro de `BEGIN READ ONLY` sobre `vaaet_raw`, `vaaet_ml` y `vaaet_feedback`; sin escritura |
-| `vaaet_olap_operator_role` *(planificado, Fase 2)* | `postgres-olap` (FastAPI `analytics`) | `INSERT` en `ops.run_requests` (corrida o rollback) y cambio de estado en `quarantine`; sin DDL ni escritura de capas |
-| `vaaet_app_runtime_role` *(planificado, Fase 1)* | `postgres-oltp` (FastAPI y worker) | CRUD de las tablas de la aplicación (usuarios, familias y tokens de refresh, fuentes, reglas y eventos de alertas, `analysis_jobs`, `retraining_cuts`); sólo `SELECT` en `signing_keys` ([ADR-0048](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md) §1); sin acceso de escritura a `vaaet_raw`, `vaaet_ml` ni `vaaet_feedback` |
-| Identidad administrativa (`alembic`) | `postgres-oltp` y `postgres-olap` | Única autorizada para `alembic upgrade head`, `provision-roles.sql` y el comando de rotación de las claves de firma de `signing_keys` (nunca en notebooks ni en FastAPI) |
+| `vaaet_olap_operator_role` *(planificado, Fase 2)* | `postgres-olap` (API, app `analytics`) | `INSERT` en `ops.run_requests` (corrida o rollback) y cambio de estado en `quarantine`; sin DDL ni escritura de capas |
+| `vaaet_app_runtime_role` *(planificado, Fase 1)* | `postgres-oltp` (API y worker) | CRUD de las tablas de la aplicación de Alembic (fuentes, reglas y eventos de alertas, `analysis_jobs`, `retraining_cuts`); sin acceso a `vaaet_web` ni escritura en `vaaet_raw`, `vaaet_ml` ni `vaaet_feedback` |
+| `vaaet_web_role` *(planificado, Fase 1)* | `postgres-oltp` (ORM de Django) | CRUD sólo sobre el esquema `vaaet_web`: usuarios, sesiones, `django-axes` y log del admin ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §3); sin acceso a otros esquemas |
+| Identidad administrativa (`alembic`) | `postgres-oltp` y `postgres-olap` | Única autorizada para `alembic upgrade head`, `provision-roles.sql` y `manage.py migrate` del esquema `vaaet_web` ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §3), en `db-migrate`; nunca en notebooks ni en la API |
 
 ---
 
 ## 4. Matriz de permisos consolidada
 
-La API decide con qué rol SQL ejecuta cada acción (un engine por rol, [ADR-0044](adr/0044-internal-layered-modular-architecture.md) §8): tablas de la aplicación con `vaaet_app_runtime_role`, Bandeja HITL con `vaaet_reviewer_role`, consultas ROLAP con `vaaet_olap_reader_role` y pedidos de corrida o rollback con `vaaet_olap_operator_role`. El worker usa `vaaet_inference_role` y `vaaet_app_runtime_role`.
+La API decide con qué rol SQL ejecuta cada acción (un engine por rol, [ADR-0044](adr/0044-internal-layered-modular-architecture.md) §8): tablas de la aplicación con `vaaet_app_runtime_role`, usuarios y sesiones con `vaaet_web_role` (ORM de Django), Bandeja HITL con `vaaet_reviewer_role`, consultas ROLAP con `vaaet_olap_reader_role` y pedidos de corrida o rollback con `vaaet_olap_operator_role`. El worker usa `vaaet_inference_role` y `vaaet_app_runtime_role`.
 
 | Acción | `operator` | `hitl_reviewer` | `data_engineer` | `ml_engineer` | `admin` | `super_admin` | Admin DB |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -73,7 +74,7 @@ La API decide con qué rol SQL ejecuta cada acción (un engine por rol, [ADR-004
 
 ## 5. Catálogo de permisos de `vaaet-app`
 
-Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, vigente con [ADR-0048](adr/0048-hybrid-asymmetric-jwt-and-rotating-refresh.md)). El `StrEnum` `Permission` de `vaaet_api.core.security` y su mapeo rol → permisos deben coincidir con esta tabla; un test lo verifica. Cada usuario tiene un único rol, y `GET /api/v1/auth/me` devuelve sus permisos efectivos.
+Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3, vigente con [ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md)). El `StrEnum` `Permission` de `vaaet_api.platform` y su mapeo rol → permisos deben coincidir con esta tabla; un test lo verifica. Cada usuario tiene un único rol, y `GET /api/v1/auth/me` devuelve sus permisos efectivos.
 
 | Permiso | Acción de la matriz (§4) | `operator` | `hitl_reviewer` | `data_engineer` | `ml_engineer` | `admin` | `super_admin` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -90,14 +91,14 @@ Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-st
 
 Las filas «Entrenar/evaluar en laboratorio y promover bundle DVC» y «Ejecutar migraciones DDL» de §4 no son acciones de la aplicación web y no tienen permiso.
 
-Toda sesión válida (familia de refresh, ADR-0048) puede ver y cerrar sus propias sesiones sin un permiso adicional.
+Toda sesión válida (sesión de Django, ADR-0049 §4) puede ver y cerrar sus propias sesiones sin un permiso adicional. `users:manage` se ejerce en el admin de Django (`/ops/`), que gestiona cuentas, roles y la revocación de sesiones de otras cuentas. No se usan los `Group` ni los permisos por modelo de Django.
 
 ---
 
 ## 6. Reglas inviolables
 
-- **Separación DDL**: ni notebooks ni FastAPI ejecutan `CREATE TABLE`/`ALTER TABLE` de esquema productivo ni cargan credenciales administrativas (`VAAET_ADMIN_DB_*`, `RN-12`).
+- **Separación DDL**: ni notebooks ni la API ejecutan `CREATE TABLE`/`ALTER TABLE` de esquema productivo ni cargan credenciales administrativas (`VAAET_ADMIN_DB_*`, `RN-12`).
 - **Confirmación de `Accident`**: ningún usuario ni rol automático puede publicar estado `3` sin validación humana explícita en `human_validations` con `notes` no vacía e `incident_context_reviewed = TRUE` (`RN-05`).
 - **Separación de evaluación**: el notebook de evaluación es estrictamente *read-only* (`RN-08`).
 - **Identidad de revisión**: `reviewer_id` registra un pseudónimo operativo no vacío (`VAAET_REVIEWER_ID`), nunca DNI, email ni nombre legal real.
-- **Aislamiento del navegador**: el frontend Next.js nunca accede directamente a `postgres-oltp`, `postgres-olap`, DVC, Cloudflare R2, Drive ni módulos Python.
+- **Aislamiento del navegador**: la SPA React nunca guarda credenciales ni accede directamente a `postgres-oltp`, `postgres-olap`, DVC, Cloudflare R2, Drive ni módulos Python.

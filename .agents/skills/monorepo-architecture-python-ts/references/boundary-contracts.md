@@ -35,7 +35,7 @@ source_modules = vaaet_persistence
 forbidden_modules = vaaet_ml
 ```
 
-Cuando exista la app FastAPI (nombre de paquete a definir en SPEC-06, p. ej. `vaaet_api`), sumá:
+Cuando exista la app Django (`vaaet_api`, ADR-0049 §2), sumá los contratos propios de la app (apps independientes, worker sin Django; ver `django-web-architecture-patterns-python` §3) y además:
 
 ```ini
 [importlinter:contract:api-sin-laboratorio]

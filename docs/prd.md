@@ -45,7 +45,7 @@ Detalle completo de capacidades y restricciones en [roles y permisos](roles.md).
 
 Los puntos marcados como *planificado* están aprobados por ADR y se implementan en las specs indicadas ([roadmap](roadmap.md)); el resto queda fuera de alcance.
 
-- API HTTP, Web App y frontend: *planificado* en `SPEC-06`..`SPEC-10` ([ADR-0037](adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md)); `vaaet-app/` permanece reservado hasta entonces.
+- API HTTP, Web App y frontend: *planificado* en `SPEC-06`..`SPEC-10` ([ADR-0037](adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md)); `vaaet-app/` permanece reservado hasta entonces.
 - Worker de jobs con cola persistida en PostgreSQL y concurrencia 1: *planificado* en `SPEC-07` ([ADR-0044](adr/0044-internal-layered-modular-architecture.md)). Cualquier otra cola o worker queda fuera de alcance.
 - Serving web en producción (requiere alcance aprobado, contrato HTTP y cumplimiento de la vía AGPL-3.0 o licencia Ultralytics Enterprise).
 - Procesamiento en streaming continuo cuadro a cuadro o multi-cámara simultánea. La ingesta RTSP/HLS autorizada por ventanas cerradas de 60 s procesadas por el worker está *planificada* en `SPEC-07` (ADR-0040, ADR-0044).

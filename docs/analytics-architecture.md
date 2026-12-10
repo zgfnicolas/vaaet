@@ -18,9 +18,9 @@ flowchart LR
     SILVER -->|"modelo estrella + SCD2\nconstruido en gold_v<ts>"| GATE{"Calidad bloqueante\n(unicidad, FK, conciliación, SCD2)"}
     GATE -->|"OK → swap atómico\nen 1 transacción"| GOLD["gold.*\nVistas estables publicadas\n+ ops.publication"]
     GATE -. "FALLO → DROP gold_v<ts>\nconserva versión previa" .-> KEEP["Última versión válida\n(antigüedad visible)"]
-    GOLD --> SEM["FastAPI Capa Semántica\nAllowlist desde contracts/metrics.yml"]
+    GOLD --> SEM["API Django: capa semántica\nAllowlist desde contracts/metrics.yml"]
     GOLD --> MIN["vaaet-persistence[analytics]\nMinería clásica Python (float64)"]
-    SEM --> UI["Next.js Dashboards\n(data_engineer / ml_engineer)"]
+    SEM --> UI["React SPA: tableros\n(data_engineer / ml_engineer)"]
     MIN --> UI
     MIN --> LAB["5 Notebooks vaaet-ml\n(VS Code / Colab GPU)"]
 ```
@@ -92,7 +92,7 @@ Para respetar la regla de **no unir hechos de distinto grano sin control de card
 
 ## 4. Minería de datos clásica (`vaaet-persistence[analytics]`)
 
-Toda la analítica estadística corre en Python sobre `DataFrame float64` (módulo `vaaet_persistence.mining`, compartido entre FastAPI y los notebooks de `vaaet-ml`):
+Toda la analítica estadística corre en Python sobre `DataFrame float64` (módulo `vaaet_persistence.mining`, compartido entre la API y los notebooks de `vaaet-ml`):
 
 1. **EDA progresivo obligatorio** (`univariado → bivariado → multivariado`):
    - *Univariado*: `n`, nulos, media, mediana, IQR, MAD, percentiles (`p01`, `p05`, `p50`, `p95`, `p99`), asimetría y proporción de ceros.
@@ -109,13 +109,13 @@ Toda la analítica estadística corre en Python sobre `DataFrame float64` (módu
    - **PSI** y test **Kolmogorov–Smirnov (KS)** por feature contra la línea base del bundle vigente;
    - **ECE** (calibración), tasa de abstención, **Kappa de Cohen** y **F1-macro** sobre `effective_human_labels`.
 5. **Regla de visualización y storytelling**:
-   - Toda vista en Next.js y en notebooks declara unidad, período, filtros, definición desde `contracts/metrics.yml`, frescura y completitud; separa explícitamente lo **observado** de lo **estimado/simulado** y nunca presenta correlaciones como causalidad.
+   - Toda vista de la SPA y de los notebooks declara unidad, período, filtros, definición desde `contracts/metrics.yml`, frescura y completitud; separa explícitamente lo **observado** de lo **estimado/simulado** y nunca presenta correlaciones como causalidad.
 
 ---
 
-## 5. Capa semántica con *allowlist* en FastAPI
+## 5. Capa semántica con *allowlist* en la API
 
-FastAPI carga al iniciar `contracts/metrics.yml` (desde `VAAET_CONTRACTS_DIR`), construye el SQL con `vaaet_persistence.semantic` y valida cada consulta analítica contra la *allowlist* cerrada de métricas y dimensiones permitidas, y cachea resultados en un LRU en proceso con TTL de 300 s:
+La API carga al iniciar `contracts/metrics.yml` (desde `VAAET_CONTRACTS_DIR`), construye el SQL con `vaaet_persistence.semantic` y valida cada consulta analítica contra la *allowlist* cerrada de métricas y dimensiones permitidas, y cachea resultados en un LRU en proceso con TTL de 300 s:
 - Cero SQL arbitrario desde la interfaz web.
 - Todas las consultas sobre `postgres-olap` corren en `BEGIN READ ONLY` con `SET LOCAL statement_timeout = '10s'`.
 - Toda respuesta HTTP incluye metadatos obligatorios: `data_version` (desde `ops.publication`), `published_at`, `staleness_seconds`, `quality_status`, `filters` y `metrics` (unidad y dirección favorable).

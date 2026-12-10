@@ -15,21 +15,21 @@ Sobre imágenes ya construidas (T39/T53): escaneá el filesystem de la imagen (`
 ## Dependencias (SCA)
 
 - Python: `pip-audit` o `osv-scanner scan -r .` sobre cada componente instalado.
-- Web: `npm audit --omit=dev --audit-level=high` (o el equivalente del gestor elegido).
+- Web: `pnpm audit --prod --audit-level high`.
 - Un CVE crítico explotable en el camino de la demo es P0; sin camino de explotación, P2 con justificación.
 
-## Bundle del cliente (Next.js)
+## Bundle del cliente (SPA)
 
 ```bash
-cd vaaet-app/web && next build
-! grep -rEn "BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|postgres(ql)?://|SECRET_KEY|sk_live_" .next/static \
+cd vaaet-app/web && pnpm build
+! grep -rEn "BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|postgres(ql)?://|SECRET_KEY|sk_live_" dist \
   || { echo "Secreto en el bundle del cliente"; exit 1; }
-! find .next/static -name '*.map' | grep -q . || { echo "Source maps públicos"; exit 1; }
+! find dist -name '*.map' | grep -q . || { echo "Source maps públicos"; exit 1; }
 ```
 
-Ninguna variable `NEXT_PUBLIC_*` puede contener credenciales: todo lo `NEXT_PUBLIC_` termina en el navegador.
+Ninguna variable `VITE_*` puede contener credenciales: todo lo `VITE_` termina en el navegador.
 
-## Matriz RBAC negativa (pytest + httpx)
+## Matriz RBAC negativa (pytest-django)
 
 Generá los casos desde una única tabla ruta × roles permitidos (la misma que usa el backend), no a mano por test:
 
@@ -44,9 +44,9 @@ ENDPOINTS = {  # método, ruta -> roles permitidos
 }
 
 @pytest.mark.parametrize(("endpoint", "role"), [(e, r) for e in ENDPOINTS for r in ROLES])
-async def test_rbac_matrix(client_for_role, endpoint, role):
+def test_rbac_matrix(client_for_role, endpoint, role):
     method, path = endpoint
-    response = await client_for_role(role).request(method, path)
+    response = client_for_role(role).generic(method, path, HTTP_ORIGIN=PUBLIC_ORIGIN)   # con CSRF válido
     if role in ENDPOINTS[endpoint]:
         assert response.status_code not in (401, 403)
     else:

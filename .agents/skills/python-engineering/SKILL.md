@@ -1,6 +1,6 @@
 ---
 name: python-engineering
-description: Escribir, revisar y refactorizar código Python de VAAET (vaaet-core, vaaet-persistence, vaaet-ml y el futuro vaaet-app/api FastAPI) de forma profesional y concisa — compatibilidad real 3.10–3.13 (qué sintaxis y APIs de typing/asyncio no se pueden usar todavía), Pyright strict del repo, elección entre dataclass frozen/TypedDict/Protocol/ABC/Pydantic según el componente, uniones con match y exhaustividad compatible con 3.10, jerarquía de errores VAAETError → LaboratoryError/PersistenceError con causa encadenada y traducción a RFC 9457 sólo en el borde HTTP, fidelidad float64 y orden de las 19 FEATURE_COLS, Big-O y NumPy sobre frames/tracks/ventanas, pipeline síncrono del core y asyncio acotado sólo en la API, límites de tamaño y complejidad (Ruff C901 ≤ 10) y propuestas de tooling que requieren aprobación (reglas Ruff ampliadas, import-linter, uv, mypy). Usala siempre que se escriba, revise o refactorice un .py del monorepo, se diseñe un módulo, tipo, excepción, Protocol o función pública, se discuta rendimiento, async, typing o tamaño de archivos, o se prepare código para SPEC-01..SPEC-08 o SPEC-12, aunque no se mencione "calidad" ni "Python".
+description: Escribir, revisar y refactorizar código Python de VAAET (vaaet-core, vaaet-persistence, vaaet-ml y el futuro vaaet-app/api en Django + Django Ninja) de forma profesional y concisa — compatibilidad real 3.10–3.13 (qué sintaxis y APIs de typing/asyncio no se pueden usar todavía), Pyright strict del repo, elección entre dataclass frozen/TypedDict/Protocol/ABC/Pydantic según el componente, uniones con match y exhaustividad compatible con 3.10, jerarquía de errores VAAETError → LaboratoryError/PersistenceError con causa encadenada y traducción a RFC 9457 sólo en el borde HTTP, fidelidad float64 y orden de las 19 FEATURE_COLS, Big-O y NumPy sobre frames/tracks/ventanas, pipeline síncrono del core y asyncio acotado sólo en la API, límites de tamaño y complejidad (Ruff C901 ≤ 10) y propuestas de tooling que requieren aprobación (reglas Ruff ampliadas, import-linter, uv, mypy). Usala siempre que se escriba, revise o refactorice un .py del monorepo, se diseñe un módulo, tipo, excepción, Protocol o función pública, se discuta rendimiento, async, typing o tamaño de archivos, o se prepare código para SPEC-01..SPEC-08 o SPEC-12, aunque no se mencione "calidad" ni "Python".
 ---
 
 # Ingeniería Python en VAAET
@@ -30,7 +30,7 @@ Entrega esperada: código que pasa la validación del componente (`AGENTS.md` ra
 | `vaaet-core` (`vaaet`) | funciones puras + `@dataclass(frozen=True)`; pipeline Pipe-and-Filter síncrono con una sesión mutable por video | NumPy, pandas, OpenCV, Ultralytics, TF/Keras (según extra) | `vaaet_ml`, SQLAlchemy/PostgreSQL, DVC, Drive, Pydantic, `asyncio`, threads, colas, procesos (`RN-03`) |
 | `vaaet-persistence` | funciones sobre `Connection` de SQLAlchemy 2, transacciones explícitas, comprobantes | core base, SQLAlchemy, psycopg, Alembic | `vaaet_ml`, extras de visión; DDL fuera de Alembic (`RN-12`) |
 | `vaaet-ml` (`vaaet_ml`) | orquestación testeada que los notebooks sólo invocan | core, persistence, DVC, entrenamiento | lógica de negocio en celdas; escribir durante evaluación (`RN-08`) |
-| `vaaet-app/api` *(planificado, SPEC-06/07/08)* | FastAPI por dominios (`auth`, `streams`, `hitl`, `alerts`, `analytics`, `ml_ops`), Pydantic v2 en el borde | core, `persistence[analytics]` (extra todavía inexistente; lo crea el ticket de SPEC-05/SPEC-08) | `vaaet_ml`; código antes de que el ticket lo habilite (`.claude/rules/app-boundary.md`) |
+| `vaaet-app/api` *(planificado, SPEC-06/07/08)* | Django + Django Ninja por apps (`accounts`, `streams`, `hitl`, `alerts`, `analytics`, `ml_ops`, ADR-0049), Pydantic v2 en el borde; Pyright `standard` con `django-stubs` en la app y `strict` en `services` y `platform` | core, `persistence[analytics]` (extra todavía inexistente; lo crea el ticket de SPEC-05/SPEC-08) | `vaaet_ml`; código antes de que el ticket lo habilite (`.claude/rules/app-boundary.md`) |
 | `infra/aws` *(planificado, SPEC-13)* | scripts boto3 | `boto3` | cualquier paquete VAAET (ver skill `aws-demo-cloudformation-boto3`) |
 
 Las fronteras entre componentes las cubre la skill `monorepo-architecture-python-ts`; acá importan sólo para no importar lo prohibido.
@@ -43,7 +43,7 @@ El repo valida Python 3.10–3.13 con `target-version = "py310"` y `pythonVersio
 - **Disponible desde 3.10**: `match`, `X | Y` en anotaciones, `zip(strict=True)`, `@dataclass(slots=True, kw_only=True)`, `ParamSpec`, `TypeAlias`, `TypeGuard`.
 - **Equivalentes**: `TypeVar` + `Generic`/`Protocol[T]`; `Alias: TypeAlias = ...`; `class Mode(str, Enum)`; `datetime.now(timezone.utc)`; exhaustividad con un helper `NoReturn` (§3.2).
 - `typing_extensions` resolvería varios, pero declararlo es agregar una dependencia: requiere aprobación (`AGENTS.md`, Límites). No lo importes aunque esté instalado de forma transitiva.
-- `from __future__ import annotations` es la convención del repo (≈97 módulos): mantenela en módulos nuevos. Excepción futura: modelos Pydantic y firmas de FastAPI necesitan los tipos en runtime; ahí verificá que la resolución funcione o no uses el import diferido en ese módulo.
+- `from __future__ import annotations` es la convención del repo (≈97 módulos): mantenela en módulos nuevos. Excepción futura: modelos Pydantic, schemas y firmas de vistas de Ninja necesitan los tipos en runtime; ahí verificá que la resolución funcione o no uses el import diferido en ese módulo.
 - **Evolución**: subir el piso (por ejemplo a 3.11 cuando Colab y TF lo permitan, o fijar 3.12+ sólo en la imagen de `vaaet-app/api`) es un cambio de compatibilidad con ADR y plan. Cuando ocurra, esta tabla se actualiza y el código viejo se moderniza con `ruff --select UP`, no a mano.
 
 ## 3. Tipos
@@ -136,7 +136,7 @@ Sólo `vaaet-app/api` traduce excepciones a RFC 9457 (`application/problem+json`
 
 - Composición sobre herencia; herencia para excepciones y cuando una librería la exige.
 - Sin clases con sólo `@staticmethod`; sin getters/setters triviales; `@property` sólo para derivados o invariantes.
-- Inyección por constructor o parámetro, composición en la raíz (notebook → función de `vaaet_ml`; API → `lifespan`). En tests, fakes que cumplen el Protocol antes que `mock.patch`.
+- Inyección por constructor o parámetro, composición en la raíz (notebook → función de `vaaet_ml`; API → `config/asgi.py` y `platform`). En tests, fakes que cumplen el Protocol antes que `mock.patch`.
 - SOLID/DRY/YAGNI con criterio: regla de tres antes de abstraer; ninguna interfaz, Factory o capa sin segunda implementación o test que la sustituya. Cuándo sí agregar complejidad lo decide la skill `pragmatic-engineering-complexity-control`.
 
 ## 6. Complejidad algorítmica y datos numéricos
@@ -174,7 +174,7 @@ Estado actual: `vaaet_persistence/persistence.py` tiene ~1630 líneas y `vaaet_m
 ## 8. Concurrencia
 
 - **Core y laboratorio: síncrono.** `RN-03` y `vaaet-core/AGENTS.md` prohíben colas, threads y procesos en el pipeline sin medición comparable en Colab y aprobación. No "acelerés" con `ThreadPoolExecutor`.
-- **API (SPEC-06/07): asyncio acotado.** Nada bloqueante dentro de `async def` (drivers síncronos, `time.sleep`, OpenCV, inferencia): los endpoints que usan SQLAlchemy síncrono van como `def` (FastAPI los corre en threadpool) o detrás de `asyncio.to_thread`. El análisis de clips con YOLO + Keras es CPU-bound: corre en el Worker de SPEC-07 con concurrencia 1 en `demo-cpu`, nunca en el event loop.
+- **API (SPEC-06/07): asyncio acotado.** Nada bloqueante dentro de `async def` (drivers síncronos, `time.sleep`, OpenCV, inferencia): las vistas que usan SQLAlchemy síncrono o el ORM van como `def` (Django las corre en un hilo bajo ASGI) o detrás de `sync_to_async`; la única vista `async` es el SSE. El análisis de clips con YOLO + Keras es CPU-bound: corre en el Worker de SPEC-07 con concurrencia 1 en `demo-cpu`, nunca en el event loop.
 - SSE: cada stream con dueño y limpieza en `finally`; no tragues `CancelledError` (re-lanzalo); buffers acotados por cliente.
 - Toda I/O de red con timeout explícito. Sin `TaskGroup`/`asyncio.timeout` mientras el piso sea 3.10: usá `asyncio.wait_for` y `asyncio.gather(..., return_exceptions=True)` con semáforo, o fijá ≥3.11 en `vaaet-app/api` con ADR.
 
@@ -225,5 +225,5 @@ Complementa (no reemplaza) las convenciones y los comandos de validación de `AG
 
 - `references/typing-and-versions.md` — matriz de features por versión 3.10–3.15 con equivalentes y plan de modernización.
 - `references/performance.md` — costos de la stdlib, patrones O(n²) frecuentes y NumPy/pandas en el camino de features.
-- `references/api-edge.md` — borde FastAPI planificado: settings, Pydantic → dataclass, RFC 9457, endpoints sync vs async y Worker.
+- `references/api-edge.md` — borde Django + Ninja planificado: settings, Pydantic → dataclass, RFC 9457, endpoints sync vs async y Worker.
 - `references/ruff-adoption.md` — orden sugerido para ampliar reglas Ruff sin romper CI.

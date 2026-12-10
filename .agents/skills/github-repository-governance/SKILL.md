@@ -17,7 +17,7 @@ Skills hermanas: `git-workflow-engineering` (ramas, commits, release), `github-c
 |---|---|
 | Equipo | A0: mantenedor único + agentes de IA |
 | Criticidad | C1 (proyecto de cátedra, ADR-0043); la demo pública es C2 mientras está encendida |
-| Tipo | Monorepo Python (+ Next.js desde `T30`), data/ML, IaC de demo |
+| Tipo | Monorepo Python (+ SPA React/TypeScript desde `T30`), data/ML, IaC de demo |
 | Visibilidad | **Pública** (AGPL-3.0-only) |
 | Plan | GitHub Free (cuenta personal, sin organización) |
 | Workflow Git | Git Flow adaptado (`git-workflow-engineering`) |

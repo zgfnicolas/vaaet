@@ -1,3 +1,0 @@
-interface:
-  display_name: "Web Rendering Architecture (VAAET)"
-  short_description: "Rendering por ruta, caché, hidratación e INP en vaaet-app/web"

@@ -1,6 +1,6 @@
 ---
 name: auth-accounts-passwords-authorization-python-ts
-description: Diseñar, implementar, probar y revisar cuentas, contraseñas y autorización de VAAET según ADR-0049 §5–§7 y ADR-0046 §3 — User propio de Django (AUTH_USER_MODEL accounts.User en el esquema vaaet_web, id UUID, email único sin distinguir mayúsculas como login, role con CHECK sobre los 6 roles de ADR-0040, is_active, is_staff derivado del rol), cuentas creadas por super_admin en el admin de Django /ops/ (sin autorregistro, email ni proveedor externo, sin endpoints /api/v1/users), Argon2 como primer PASSWORD_HASHERS con rehash y validadores de Django, política NIST SP 800-63B-4 como propuesta para T20, login sin enumeración y bloqueo con django-axes (5 fallos → 15 min por cuenta en la demo, cuenta + IP en producción), cambio de rol, desactivación o reset que borran todas las sesiones en la misma transacción, autorización por permisos (StrEnum Permission y mapeo rol → permisos en vaaet_api.platform, roles.md §5 como única fuente, sin Group ni permisos por modelo de Django), require(Permission.X) con fallo cerrado, privado por defecto verificado por test, 401/403/404, campos no asignables, roles SQL de mínimo privilegio como segunda barrera y Bandeja HITL ciega como autorización de campos. Señala los huecos sin decidir (política de contraseñas, alta del primer super_admin, reset, último super_admin) y qué diseños genéricos no aplican (multi-tenant, RLS, ReBAC, OIDC, verificación por email). Usala siempre que se toque User, login, contraseñas, bloqueo por fallos, axes, el admin /ops/, el catálogo Permission, require(), roles.md §5, /auth/me o guardas por permiso, se agregue un endpoint nuevo a vaaet_api, o se discutan roles, permisos, RBAC/ABAC, autorización por objeto o cuentas, aunque no se diga "autorización".
+description: Diseñar, implementar, probar y revisar cuentas, contraseñas y autorización de VAAET según ADR-0049 §5–§7 y ADR-0046 §3 — User propio de Django (AUTH_USER_MODEL accounts.User en el esquema vaaet_web, id UUID, email único sin distinguir mayúsculas como login, role con CHECK sobre los 6 roles de ADR-0040, is_active, is_staff derivado del rol), cuentas creadas por super_admin en el admin de Django /ops/ (sin autorregistro, email ni proveedor externo, sin endpoints /api/v1/users), Argon2 como primer PASSWORD_HASHERS con rehash y validadores de Django, política NIST SP 800-63B-4 (mínimo 15, ADR-0051), login sin enumeración y bloqueo con django-axes (5 fallos → 15 min por cuenta en la demo, cuenta + IP en producción), cambio de rol, desactivación o reset que borran todas las sesiones en la misma transacción, autorización por permisos (StrEnum Permission y mapeo rol → permisos en vaaet_api.platform, roles.md §5 como única fuente, sin Group ni permisos por modelo de Django), require(Permission.X) con fallo cerrado, privado por defecto verificado por test, 401/403/404, campos no asignables, roles SQL de mínimo privilegio como segunda barrera y Bandeja HITL ciega como autorización de campos. Cubre el ciclo de vida decidido en ADR-0051 §1 (primer super_admin por bootstrap_super_admin, reset con must_change_password y 403 password_change_required, último super_admin protegido, pseudónimo generado, cuentas que no se borran) y qué diseños genéricos no aplican (multi-tenant, RLS, ReBAC, OIDC, verificación por email). Usala siempre que se toque User, login, contraseñas, bloqueo por fallos, axes, el admin /ops/, el catálogo Permission, require(), roles.md §5, /auth/me o guardas por permiso, se agregue un endpoint nuevo a vaaet_api, o se discutan roles, permisos, RBAC/ABAC, autorización por objeto o cuentas, aunque no se diga "autorización".
 ---
 
 # Cuentas, contraseñas y autorización en VAAET
@@ -22,9 +22,9 @@ Skill hermana: `auth-django-sessions-bff-python-ts` (sesión, cookies, CSRF, `Or
 | Tema genérico | En VAAET |
 |---|---|
 | Cuentas propias | ✅ las crea `super_admin` en `/ops/`; sin autorregistro ni API de usuarios |
-| Verificación de email, reset por email | ❌ no hay envío de correos; ver huecos en §2 |
+| Verificación de email, reset por email | ❌ no hay envío de correos; reset por `super_admin` con contraseña temporal (§2) |
 | Identidades federadas `(iss, sub)` | ❌ hoy; costura OIDC en ADR-0049 §11 |
-| `Group` y permisos por modelo de Django | ❌ no expresan `hitl:review` o `demo:shutdown` y duplicarían `roles.md` §5 |
+| `Group` y permisos por modelo de Django | ❌ no expresan `hitl:review` o `governance:view` y duplicarían `roles.md` §5 |
 | Tenants, memberships | ❌ un despliegue, un rol por usuario |
 | `security_version` | ❌ innecesaria: revocar es borrar las sesiones, que se leen de la base en cada request |
 | Bloqueo por IP | ❌ en la demo (por cuenta); ✅ cuenta + IP como requisito previo a producción |
@@ -41,30 +41,38 @@ Skill hermana: `auth-django-sessions-bff-python-ts` (sesión, cookies, CSRF, `Or
 5. **Normalización**: email con `strip()` y minúsculas (en el manager y en el login). Sin truncar contraseñas.
 6. **Contraseñas fuera de todo log**, error, respuesta, `repr` o traza. En los schemas de Ninja, `SecretStr`.
 7. **Autorización en la API, en cada endpoint, por permiso** (`require(Permission.X)`), nunca por rol ni por `is_staff`. Las guardas de la SPA son UX.
-8. **Privado por defecto**: toda ruta exige sesión válida salvo la allowlist (`GET /auth/csrf`, `POST /auth/login`, `POST /auth/logout`, health y `GET /meta/compliance`), verificada por test.
+8. **Privado por defecto**: toda ruta exige sesión válida salvo la allowlist (`GET /auth/csrf`, `POST /auth/login`, `GET /api/v1/health` y `GET /meta/compliance`), verificada por test. `POST /auth/logout` exige sesión válida y CSRF (ADR-0049 §6, ADR-0051 §2).
 9. **Campos no asignables** por la API: `role`, `is_active`, `is_staff`, `is_superuser`, `password`. Sólo el admin `/ops/` cambia `role` e `is_active`, y siempre a través de `accounts.services`.
 10. **Cambio de rol, desactivación o reset**: actualizar y borrar **todas** las sesiones del usuario en la misma transacción.
 11. **Mínimo privilegio en la base**: el ORM usa `vaaet_web_role`; cada dominio usa el engine de su rol SQL; nunca el administrativo (`RN-12`).
 
-## 2. Huecos sin decidir: preguntá antes de implementar
+## 2. Ciclo de vida de las cuentas (decidido en ADR-0051 §1)
 
-| Hueco | Propuesta razonable | Por qué importa |
+| Tema | Decisión | Por qué importa |
 |---|---|---|
-| **Política de contraseñas** | NIST SP 800-63B-4: mínimo **15** caracteres (no hay MFA), aceptar ≥ 64, sin composición ni expiración, lista de bloqueo (`CommonPasswordValidator` + contexto «vaaet» y email), permitir pegar | sin MFA, la contraseña es el único factor |
-| **Alta del primer `super_admin`** | comando de un solo uso (`manage.py` propio) que lee la contraseña de un secreto montado y se niega si ya existe un `super_admin`; `createsuperuser` sólo en `dev` | nunca un usuario por defecto con contraseña conocida |
-| **Cambio de la propia contraseña** | `POST /api/v1/auth/password` con la actual; `update_session_auth_hash` (rota la sesión actual) y borrar las demás sesiones en la misma transacción | decidido en ADR-0049 §4 y §6 |
-| **Reset por `super_admin`** | contraseña temporal fijada en `/ops/` con cambio obligatorio en el siguiente login; borra todas las sesiones | no hay correo para un reset clásico |
-| **Último `super_admin`** | impedir desactivar o degradar al último `super_admin` activo | evita dejar el sistema sin administración |
-| **Borrado de cuentas** | desactivar en lugar de borrar; las validaciones HITL registran `reviewer_pseudonym` como `reviewer_id` (único, inmutable, sin email ni nombre; ADR-0049 §5) | trazabilidad sin PII extra |
+| **Política de contraseñas** | NIST SP 800-63B-4: mínimo **15** caracteres (no hay MFA), aceptar ≥ 64, sin composición ni expiración, lista de bloqueo (`CommonPasswordValidator` + validador propio con «vaaet», el email y el pseudónimo), permitir pegar | sin MFA, la contraseña es el único factor |
+| **Alta del primer `super_admin`** | `manage.py bootstrap_super_admin`, idempotente, ejecutado por `db-migrate` tras las migraciones; lee email y contraseña de un secreto (SSM en la demo) y no hace nada si ya existe un `super_admin` activo; `createsuperuser` sólo en `dev` | nunca un usuario por defecto con contraseña conocida |
+| **Cambio de la propia contraseña** | `POST /api/v1/auth/password` con la actual; `update_session_auth_hash` (rota la sesión actual) y borrar las demás en la misma transacción; errores en `422` por campo (ADR-0051 §2) | también limpia `must_change_password` |
+| **Reset por `super_admin`** | contraseña temporal en `/ops/`, `must_change_password = true` y borrado de todas las sesiones; hasta cambiarla, la API responde `403 password_change_required` salvo `auth/me`, `auth/password` y `auth/logout` | no hay correo para un reset clásico |
+| **Último `super_admin`** | el service rechaza desactivar, degradar o borrar al último `super_admin` activo y que uno se desactive a sí mismo (`select_for_update` sobre los activos; `/ops/` pasa por el mismo service) | evita dejar el sistema sin administración |
+| **Pseudónimo de revisión** | lo genera el sistema al crear la cuenta: `rev-` + 8 caracteres base32 al azar; único, no editable y un `CHECK` rechaza `@` | `reviewer_id` sin PII (ADR-0049 §5) |
+| **Baja** | las cuentas no se borran, se desactivan; el admin no ofrece borrar | el `reviewer_id` de cada validación siempre resuelve a una cuenta |
 
 ## 3. Modelo
 
 ```python
 # accounts/models.py (extracto) — forma orientativa para T20
+import base64
+import secrets
 import uuid
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 from django.db import models
 from django.db.models.functions import Lower
+
+
+def new_pseudonym() -> str:
+    """Pseudónimo de revisión: rev- + 8 caracteres base32 en minúsculas (ADR-0051 §1)."""
+    return "rev-" + base64.b32encode(secrets.token_bytes(5)).decode().lower()
 
 
 class Role(models.TextChoices):
@@ -84,7 +92,8 @@ class User(AbstractBaseUser):
     role = models.CharField(max_length=32, choices=Role)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)          # derivado: sólo super_admin entra a /ops/
-    reviewer_pseudonym = models.CharField(max_length=64)   # reviewer_id de sus validaciones HITL; nunca PII
+    reviewer_pseudonym = models.CharField(max_length=16, editable=False, default=new_pseudonym)  # "rev-" + 8 base32
+    must_change_password = models.BooleanField(default=False)  # reset por super_admin (ADR-0051 §1)
     created_at = models.DateTimeField(auto_now_add=True)
 
     USERNAME_FIELD = "email"
@@ -96,7 +105,8 @@ class User(AbstractBaseUser):
             models.UniqueConstraint(Lower("email"), name="uq_user_email_ci"),
             models.CheckConstraint(condition=models.Q(role__in=Role.values), name="ck_user_role"),
             models.UniqueConstraint(fields=["reviewer_pseudonym"], name="uq_user_reviewer_pseudonym"),
-            models.CheckConstraint(condition=~models.Q(reviewer_pseudonym=""), name="ck_user_reviewer_pseudonym"),
+            models.CheckConstraint(condition=~models.Q(reviewer_pseudonym="") & ~models.Q(reviewer_pseudonym__contains="@"),
+                                   name="ck_user_reviewer_pseudonym"),
             models.CheckConstraint(condition=models.Q(is_staff=False) | models.Q(role=Role.SUPER_ADMIN),
                                    name="ck_user_staff_is_super_admin"),
         ]
@@ -133,7 +143,7 @@ class Permission(StrEnum):
     MODEL_VIEW = "model:view"
     SOURCES_MANAGE = "sources:manage"
     USERS_MANAGE = "users:manage"
-    DEMO_SHUTDOWN = "demo:shutdown"
+    GOVERNANCE_VIEW = "governance:view"
 
 
 ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {...}  # copia exacta de roles.md §5
@@ -163,8 +173,8 @@ def require(request: HttpRequest, permission: Permission) -> Actor:
 
 ```python
 PUBLIC_ROUTES = {
-    ("GET", "/api/v1/auth/csrf"), ("POST", "/api/v1/auth/login"), ("POST", "/api/v1/auth/logout"),
-    ("GET", HEALTH_PATH), ("GET", "/api/v1/meta/compliance"),
+    ("GET", "/api/v1/auth/csrf"), ("POST", "/api/v1/auth/login"),
+    ("GET", "/api/v1/health"), ("GET", "/api/v1/meta/compliance"),
 }
 
 
@@ -200,7 +210,10 @@ En lugar de RLS, el ORM usa `vaaet_web_role` (sólo `vaaet_web`) y cada dominio 
 | Enumeración | email inexistente, contraseña mala, cuenta bloqueada y desactivada → mismo cuerpo y código, tiempo comparable |
 | Bloqueo | 5 fallos → bloqueada 15 min; éxito reinicia el contador |
 | Rehash | hash con parámetros viejos → actualizado tras un login exitoso |
-| Política (si se aprueba) | 64+ caracteres con espacios y emojis → aceptada; corta o en lista de bloqueo → `422` sin eco |
+| Política | 64+ caracteres con espacios y emojis → aceptada; menos de 15, común, «vaaet», email o pseudónimo → `422` por campo sin eco |
+| Reset | tras el reset, todo endpoint salvo `auth/me`, `auth/password` y `auth/logout` → `403 password_change_required`; cambiarla limpia la marca |
+| Primer `super_admin` | `bootstrap_super_admin` dos veces → un solo `super_admin` |
+| Pseudónimo | generado, no editable, sin `@` |
 | Matriz | cada endpoint × 6 roles: `401` sin sesión, `403` sin permiso, `2xx` con permiso |
 | Mapeo | `ROLE_PERMISSIONS` == `roles.md` §5 |
 | Privado por defecto | test de §5.3 |
@@ -208,7 +221,7 @@ En lugar de RLS, el ORM usa `vaaet_web_role` (sólo `vaaet_web`) y cada dominio 
 | Escalada | ningún schema de la API acepta `role`, `is_active` ni `is_staff` |
 | Cambio de rol | la sesión del usuario deja de valer en el siguiente request |
 | HITL ciega | la cola no expone la predicción antes del `POST` |
-| Último `super_admin` (si se aprueba) | desactivarlo o degradarlo → error de validación |
+| Último `super_admin` | desactivarlo, degradarlo o desactivarse a sí mismo, también desde `/ops/` → error de validación |
 
 ## 8. Antipatrones
 
@@ -218,7 +231,7 @@ Exigir roles en lugar de permisos · usar `is_staff` o `is_superuser` como permi
 
 - `User` según §3 en `vaaet_web`, con migración de Django y pruebas en PostgreSQL 17.
 - Argon2 con parámetros medidos y rehash; login sin enumeración; axes configurado y probado.
-- Huecos de §2 resueltos en el plan de `T20` y reflejados en la documentación.
+- Ciclo de vida de §2 (ADR-0051 §1) implementado y probado (ACC-01 de `docs/testing.md`).
 - `Permission` y `ROLE_PERMISSIONS` idénticos a `roles.md` §5, con test; `require()` en cada endpoint; privado por defecto con test; matriz `401`/`403` por rol.
 - Cambio de rol, desactivación y reset borran todas las sesiones en la misma transacción.
 - `argon2-cffi` y `django-axes` aprobados y registrados; `CHANGELOG.md` bajo `## [Sin publicar]`.

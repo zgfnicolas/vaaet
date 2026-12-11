@@ -1,6 +1,6 @@
 # Sistema de diseño UX/UI — VAAET (`docs/design.md`)
 
-Estado: **Normativo para `vaaet-app/web`** · Última actualización: 2026-12-08
+Estado: **Normativo para `vaaet-app/web`** · Última actualización: 2026-12-10
 
 Este documento fija el lenguaje visual, los tokens de diseño, la accesibilidad, el catálogo de componentes y el inventario completo de pantallas de la SPA React de VAAET ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md)). La estética se inspira en **Vercel / Geist Design System**: interfaz técnica monocromática de altísimo contraste, bordes finos (`1px`), tipografía precisa con números tabulares y color reservado exclusivamente para semántica operativa (estados de tráfico, alertas, calidad de datos y acciones críticas).
 
@@ -11,7 +11,7 @@ Para arquitectura funcional y endpoints consultá [application-architecture.md](
 ## 1. Principios de diseño
 
 1. **Claridad técnica sobre decoración**: superficies limpias sin gradientes estridentes ni sombras pesadas; la jerarquía se construye con contraste tipográfico, espaciado generoso y bordes `1px`.
-2. **Color estrictamente semántico**: fuera de los estados del puente (`Normal`, `Reduced`, `Congested`, `Candidato de incidente`, `Accidente confirmado`), alertas y gráficas certificadas, toda la interfaz es escala de grises neutra (`#000` / `#FFF`).
+2. **Color estrictamente semántico**: fuera de los tres **Estados de circulación** (`Normal`, `Reduced`, `Congested`) y las dos señales de incidente (**Candidato de incidente** y **Accidente confirmado**), alertas y gráficas certificadas, toda la interfaz es escala de grises neutra (`#000` / `#FFF`).
 3. **Datos siempre auditables**: toda tarjeta de KPI o gráfico expone unidad, período, dirección favorable (`↑`/`↓`), antigüedad/frescura (`gold`) y distinción explícita entre **observado** y **estimado/simulado** (nunca depender sólo del color: combinar ícono + texto).
 4. **Mobile-first y accesibilidad WCAG 2.2 AA**: navegación usable en pantallas de `360px` y por teclado completo, foco visible siempre y nunca tapado por la topbar *sticky* (2.4.11), objetivos táctiles de al menos `24px` (`44px` en acciones críticas, 2.5.8), alternativa sin arrastre (2.5.7), ayuda en el mismo lugar en todas las pantallas (3.2.6), sin pedir dos veces el mismo dato en un flujo (3.3.7), inicio de sesión que permite pegar y gestores de contraseñas (3.3.8) y respeto estricto a `prefers-reduced-motion`.
 
@@ -151,7 +151,7 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
   - Cajas limpias de `1.5px` por clase vehicular (`car`: `#38BDF8`, `truck`: `#F59E0B`, `bus`: `#A855F7`, `motorcycle`: `#22C55E`, `bicycle`: `#EC4899`) con etiqueta superior compacta en `Geist Mono 11px` sobre pastilla oscura `rgba(0,0,0,0.72)`.
   - Pastilla HUD flotante en esquina superior izquierda con el último **Estado de circulación** de la **Ventana operativa** cerrada, velocidad media y contador vehicular.
   - Botón **Superposición visual (HUD)** (`Switch` + atajo de teclado `H`) alterna visibilidad del `<canvas>` en `< 16ms` sin recargar el `<video>`.
-- **Imágenes / miniaturas**: en la Bandeja HITL sólo se muestran fotogramas autorizados del recorte temporal (`±2 min`) servidos con autenticación de sesión; nunca se indexan ni exponen URLs públicas sin control de acceso.
+- **Imágenes / miniaturas**: en la Bandeja HITL sólo se muestran fotogramas autorizados del recorte temporal (`±2 min`), que Caddy sirve en `/media/*` después de validar la **Sesión de acceso** y `hitl:review` ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §5); nunca se indexan ni exponen URLs públicas sin control de acceso.
 
 ---
 
@@ -166,22 +166,23 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 | `HitlBlindReviewCard` | Panel de revisión HITL que **oculta clase y probabilidades del MLP hasta el `POST`** de la **Etiqueta validada**, exige `notes` + check de contexto para `3: Accidente confirmado` y revela la comparación post-envío. |
 | `AnalyticsChartCard` | Contenedor ECharts con cabecera de metadatos (`data_version`, frescura, filtros), rótulo **Observado** vs. **Estimado**, botón **Ver como tabla** (accesibilidad) y descarga controlada. |
 | `DataTable` | Tabla densa estilo Vercel (`40px` altura de fila, `tabular-nums`, paginación keyset, ordenamiento, estado vacío y modo tarjetas en `< 640px`). |
-| `AlertRuleEditor` | Editor tipado de reglas `JSONB` con condición, umbral, *cooldown* anti-spam y prueba de Webhook redactado. |
+| `AlertRuleEditor` | Editor tipado de reglas `JSONB` con condición, umbral, *cooldown* anti-spam y prueba de Webhook redactado (`POST /api/v1/alerts/rules/{id}/test`, encolada al worker). |
 
 ---
 
 ## 9. Inventario completo de pantallas (`vaaet-app/web`)
 
-| # | Ruta de la SPA | Pantalla | Roles permitidos | Bloques principales |
+| # | Ruta de la SPA | Pantalla | Permiso (roles en [`roles.md`](roles.md) §5) | Bloques principales |
 |---|---|---|---|---|
-| 1 | `/login` | Inicio de sesión | Público | Tarjeta centrada minimalista, email/usuario + contraseña, errores RFC 9457, aviso legal AGPL-3.0 y aviso de privacidad breve (responsable, finalidad, datos de sesión, retención, derechos y contacto; enlazado desde `/compliance`) |
-| 2 | `/monitor` | Monitoreo en vivo *(home operativa)* | Todos los autenticados | `VideoHudPlayer` con toggle HUD, estado de la última **Ventana operativa**, telemetría en vivo (velocidad, volumen, pesados, calidad) y feed de alertas SSE |
-| 3 | `/alerts` | Centro de alertas y reglas | Todos (lectura) · `admin` / `super_admin` (reglas globales) | Historial filtrable de alertas, estado de *cooldown*, `AlertRuleEditor` (`JSONB` + Webhook) |
-| 4 | `/hitl` | Bandeja HITL (Revisión humana) | `hitl_reviewer` (matriz en [`roles.md`](roles.md)) | Pestañas **Triage prioritario** y **Muestreo ciego**, reproductor de contexto `±2 min`, telemetría objetiva y `HitlBlindReviewCard` |
-| 5 | `/sources` | Gestor de Fuentes de Video y Clips | `admin`, `super_admin` | Listado de conectores `VideoSourcePort` (Replay 24/7, Carga manual de clips H.264 con progreso de Worker, RTSP/HLS autenticado), botones Start/Stop y estado `continuity_id` |
-| 6 | `/analytics` | Data Warehousing, ROLAP y Minería Vial | `data_engineer`, `ml_engineer`, `super_admin` | **Salud Medallón** (versión `gold`, frescura, conteos en **Cuarentena de datos**, botón corrida manual / rollback para `data_engineer`), explorador ROLAP (`ROLLUP`/`CUBE` desde `metrics.yml`) y gráficos de minería clásica (STL+MAD, `Isolation Forest`, Clustering+ARI+PCA, Cadenas de Markov) |
-| 7 | `/ml` | Rendimiento, Deriva y Ciclo de Modelos | `ml_engineer`, `super_admin` | KPIs certificados (`F1-macro`, `Normal↔Congested`, `ECE`, `Kappa`, falsos/100 h), monitor de **Deriva de covariables** (PSI/KS por feature), chequeo estratificado de Paradoja de Simpson, progreso de **Memoria proxy decreciente** (`300/300/100`), catálogo de revisiones `vaaet-registry` y acción **Registrar Corte de reentrenamiento** |
-| 8 | `/admin/governance` | Gobernanza de la demo | `super_admin` | Estado de cumplimiento AGPL-3.0 y controles de cierre seguro de demo. Las cuentas, los roles y las sesiones se gestionan en el admin de Django (`/ops/`, ADR-0049 §7), fuera del design system |
+| 1 | `/login` | Inicio de sesión | Público | Tarjeta centrada minimalista, email + contraseña (pegar permitido), un único error genérico ante credenciales inválidas o cuenta bloqueada, errores RFC 9457, aviso legal AGPL-3.0 y aviso de privacidad breve (responsable, finalidad, datos de sesión, retención —`ip` y `user_agent` hasta 8 h después del último uso y, en la demo, nunca más de 7 días—, derechos y contacto; enlazado desde `/compliance`) |
+| 2 | `/monitor` | Monitoreo en vivo *(home operativa)* | `monitor:view` (todos los roles) | `VideoHudPlayer` con toggle HUD, estado de la última **Ventana operativa**, telemetría en vivo (velocidad, volumen, pesados, calidad) y feed de alertas SSE |
+| 3 | `/alerts` | Centro de alertas y reglas | `monitor:view` (lectura) · `alerts:configure` (reglas globales) | Historial filtrable de alertas, estado de *cooldown*, `AlertRuleEditor` (`JSONB` + Webhook) |
+| 4 | `/hitl` | Bandeja HITL (Revisión humana) | `hitl:review` | Pestañas **Triage prioritario** y **Muestreo ciego**, reproductor de contexto `±2 min`, telemetría objetiva y `HitlBlindReviewCard` |
+| 5 | `/sources` | Gestor de Fuentes de Video y Clips | `sources:manage` | Listado de conectores `VideoSourcePort` (**Conector Replay**, **Conector de Carga de clips** con progreso del job por SSE, **Conector RTSP/HLS**), botones Start/Stop y estado `continuity_id` |
+| 6 | `/analytics` | Data Warehousing, ROLAP y Minería Vial | `analytics:read` | **Salud Medallón** (versión `gold`, frescura, conteos en **Cuarentena de datos**, botón corrida manual / rollback y cambio de estado de la cuarentena con `medallion:operate`), explorador ROLAP (`ROLLUP`/`CUBE` desde `metrics.yml`) y gráficos de minería clásica (STL+MAD, `Isolation Forest`, Clustering+ARI+PCA, Cadenas de Markov) |
+| 7 | `/ml` | Rendimiento, Deriva y Ciclo de Modelos | `ml:audit`; la tarjeta **Revisión activa del modelo** también con `model:view` (`admin`) | Tarjeta **Revisión activa del modelo**, KPIs certificados (`F1-macro`, `Normal↔Congested`, `ECE`, `Kappa`, falsos/100 h), monitor de **Deriva de covariables** (PSI/KS por feature), chequeo estratificado de Paradoja de Simpson, progreso de **Memoria proxy decreciente** (`300/300/100`), revisiones conocidas por la base (`dim_model_bundle` y las `model_revision` registradas; la API no lee `vaaet-registry`) y acción **Registrar Corte de reentrenamiento** |
+| 8 | `/admin/governance` | Gobernanza de la demo | `governance:view` (`super_admin`) | Panel de sólo lectura: checklist AGPL-3.0, tag publicado, revisión activa del modelo y salud de los servicios. Apagar la demo es una operación de la CLI. Las cuentas, los roles y las sesiones ajenas se gestionan en la **Consola `/ops/`** (ADR-0049 §7), fuera del design system |
 | 9 | `/compliance` | Licencia AGPL-3.0 y Atribuciones | Público | Tag Git público exacto, enlace al repositorio fuente, licencia `AGPL-3.0-only`, atribución Ultralytics y resumen del inventario de activos aprobados |
+| 10 | `/account` | Mi cuenta | Toda sesión válida | Sesiones propias con «cerrar» y cambio de contraseña; también es la pantalla obligatoria tras un reset (`password_change_required`) ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §2) |
 
 **Indexación**: ninguna ruta se indexa, tampoco las públicas (`/login`, `/compliance`): todas llevan `noindex` y `robots.txt` bloquea el rastreo. AGPL exige acceso al código desde la interfaz, no presencia en buscadores, y la demo es temporal. Las rutas privadas se protegen con sesión, no con `noindex`.

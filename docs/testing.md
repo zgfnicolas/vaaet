@@ -86,16 +86,23 @@ Comportamientos P0/P1 con su fuente de verdad (oráculo), las capas que aportan 
 | ROLE-01 | Cada rol SQL sólo escribe lo que le corresponde (`insufficient_privilege` en el resto) | P0 | `RN-12`, `docs/roles.md`, `provision-roles.sql` | integración `postgres` | `per/integration/test_postgres_contract.py` |
 | CONT-01 | `continuity_id` y `model_revision` son inmutables | P0 | `RN-02`, `RN-07` | unit + integración | `core/unit/test_continuity.py` |
 | VIS-01 | Reinicio por transición de vista y descarte de minutos mixtos | P1 | `docs/testing.md` | unit con fakes | `core/unit/test_view_plan.py`, `core/unit/test_vision_pipeline.py` |
-| AUTH-01 *(T20+)* | Matriz rol → permiso de los 6 roles: `403` sin permiso, `401` sin sesión válida; bloqueo tras 5 fallos de login con respuesta genérica; el admin `/ops/` sólo admite `super_admin` | P0 | `docs/roles.md` §4–§5, ADR-0046 §3, ADR-0049 §5 y §7 | integración API | — |
+| AUTH-01 *(T20+)* | Matriz rol → permiso de los 6 roles: `403` sin permiso, `401` sin sesión válida; bloqueo tras 5 fallos de login; credenciales inválidas y cuenta bloqueada responden el mismo `401 invalid_credentials`; la Consola `/ops/` exige `users:manage`; un permiso sin acción o una acción sin permiso hacen fallar el test del catálogo | P0 | `docs/roles.md` §4–§5, ADR-0046 §3, ADR-0049 §5 y §7, ADR-0051 §1–§3 | integración API | — |
 | SES-01 *(T20+)* | Una sesión vencida (60 min de inactividad u 8 h absolutas) o borrada deja de servir en el siguiente request, también en el heartbeat SSE (`session_expired`); el login cambia el id de sesión; logout es idempotente (`204`) y borra la cookie; cambiar el rol, desactivar la cuenta o resetear la contraseña borra todas las sesiones del usuario; cambiar la propia contraseña (`POST /api/v1/auth/password`, con la actual correcta) mantiene la sesión actual con id nuevo y borra las demás | P0 | ADR-0049 §4–§6 | integración API + `postgres` | — |
 | CSRF-01 *(T20+)* | Login, logout y toda mutación sin token CSRF, con token inválido, sin `Origin` o con `Origin` ajeno → `403`; la cookie de sesión lleva `HttpOnly`, `Secure`, `SameSite=Strict` y el prefijo `__Host-` en `demo`, y la de CSRF (`__Host-vaaet_csrf`, `Path=/`, sin `Domain`) es legible por JS pero `Secure` y `SameSite=Strict`; no hay cabeceras CORS | P0 | ADR-0049 §4 | integración API | — |
 | SES-02 *(T20+, T31)* | `GET /api/v1/auth/sessions` lista sólo las sesiones propias y `DELETE` sólo cierra propias (otra → `404`); revocar desde `/ops/` cierra las sesiones de esa cuenta; ante un `401` la SPA vuelve a `/login` con un `next` relativo validado | P0 | ADR-0049 §4, §6–§8 | integración API + E2E | — |
 | WEB-01 *(T20+)* | Frontera `vaaet_web`: `vaaet_web_role` sólo opera en `vaaet_web` y `vaaet_app_runtime_role` no lee ni escribe ahí; ninguna migración Alembic declara FK hacia `vaaet_web`; sólo `accounts` define modelos de Django; el runtime de la API y el worker no cargan `VAAET_ADMIN_DB_*` | P0 | ADR-0049 §2–§3, `RN-12`, `docs/roles.md` | integración `postgres` + estructura | — |
 | LOAD-01 *(T20)* | Con el perfil demo, SSE abiertos y requests concurrentes, las vistas síncronas no se bloquean entre sí ni demoran el heartbeat de 15 s | P1 | ADR-0049 §1 y Consecuencias | carga local | — |
 | SES-03 *(T20+)* | Una sesión autenticada sin las marcas de login de `log_in` se cierra (falla cerrado), y el login de `/ops/` deja una sesión con las mismas marcas que el de la SPA | P0 | ADR-0049 §4 y §7 | integración API | — |
-| HITL-03 *(T22+)* | Una validación hecha desde la web registra como `reviewer_id` el `reviewer_pseudonym` del usuario, nunca su email, nombre ni UUID | P0 | ADR-0049 §5, `RN-10`, `RN-11` | integración API + `postgres` | — |
+| HITL-03 *(T22+)* | Una validación hecha desde la web registra como `reviewer_id` el `reviewer_pseudonym` del usuario, nunca su email, nombre ni UUID | P0 | ADR-0049 §5, ADR-0051 §1, `docs/data-model.md` §6 | integración API + `postgres` | — |
 | HITL-02 *(T22+)* | Bandeja ciega: la predicción no se expone antes de la decisión; `Accident` exige nota y contexto | P0 | ADR-0044 §9, `RN-05` | integración API + E2E | — |
 | JOB-01 *(SPEC-07)* | Un job no se toma dos veces (`FOR UPDATE SKIP LOCKED`) y se recupera sin latido | P0 | `docs/testing.md` | integración `postgres` con dos conexiones | — |
+| ACC-01 *(T20+)* | Política de contraseñas (rechaza menos de 15 caracteres, comunes, «vaaet», email y pseudónimo; acepta 64); `bootstrap_super_admin` no crea un segundo `super_admin`; no se puede desactivar, degradar ni borrar al último `super_admin` activo ni desactivarse a sí mismo, tampoco desde `/ops/`; tras un reset, todo endpoint salvo `auth/me`, `auth/password` y `auth/logout` responde `403 password_change_required`; el pseudónimo se genera (`rev-` + 8 base32), no se edita y no admite `@`; las cuentas no se borran; `POST /auth/password` con errores → `422` por campo | P0 | ADR-0051 §1–§2 | integración API + `postgres` | — |
+| SSE-01 *(T24+)* | Un único stream `GET /api/v1/events`: un topic sin permiso → `403` antes de abrir; con `Last-Event-ID` se reemiten los eventos posteriores de los topics pedidos y, si el id salió del buffer, se emite `resync`; la sesión se comprueba cada 15 s aunque lleguen eventos continuos; el stream abierto renueva `last_activity` como máximo una vez por minuto y el tope de 8 h sigue | P0 | ADR-0051 §4–§5 | integración API | — |
+| MEDIA-01 *(T24+, T34)* | `/media/*` sin sesión → `401`, sin el permiso del recurso (`monitor:view` o `hitl:review`) → `403`, con ambos → `200`/`206` con `Range`; Django no sirve el archivo | P0 | ADR-0051 §5 | integración API + E2E con Caddy | — |
+| HITL-04 *(T22+)* | El Muestreo ciego elige sólo ventanas no priorizadas, con probabilidad uniforme y semilla registrada (misma semilla, misma selección); cada selección queda una sola vez en `vaaet_ops.hitl_sample` y cada validación web guarda `review_mode` y `review_source = 'web'` | P0 | ADR-0052 | unit + integración `postgres` | — |
+| ALERT-01 *(T23+)* | El webhook lo envía el worker con hasta 3 intentos y tope de 30 s, deja `delivery_status` y nunca incluye URLs firmadas, secretos ni video; la prueba de una regla encola un envío redactado (`202`) | P1 | ADR-0051 §6 | unit + integración | — |
+| JOB-02 *(T25)* | Un usuario con 2 jobs `queued` o `running` recibe `429` en el tercer upload; `GET /api/v1/jobs/{id}` exige `sources:manage` | P1 | ADR-0051 §5 | integración API | — |
+| MED-01 *(T27)* | `POST /analytics/runs` y `…/rollback` sólo encolan (`202`) y devuelven `409` con un pedido igual pendiente; `PATCH /analytics/quarantine/{id}` exige `medallion:operate` y sólo admite `pending` → `fixed`/`discarded` | P1 | ADR-0044 §6, ADR-0051 §3 y §5 | integración API + `postgres` | — |
 | AGPL-01 *(T31; verificador en T40)* | Aviso AGPL, enlace al tag y atribución Ultralytics visibles antes del primer upload | P0 | ADR-0022, `RN-14` | E2E | — |
 
 RN-08 (evaluación *read-only*) no tiene todavía un test de comportamiento: es el primer candidato para reforzar la suite.
@@ -123,17 +130,22 @@ Luego, desde cada componente:
 ```bash
 # vaaet-core/
 ruff check src tests
+lint-imports
+pyright --project ../pyrightconfig.json
 pytest tests -v --tb=short
 python -m compileall -q src tests
 
 # vaaet-persistence/
 ruff check src tests
+lint-imports
+pyright src
 pytest tests -v --tb=short -m "not postgres"
 python -m compileall -q src tests
 
 # vaaet-ml/
 ruff check src tests scripts
 lint-imports
+pyright --project ../pyrightconfig.json
 pytest tests -v --tb=short -m "not postgres"
 python -m compileall -q src tests scripts
 ruff check notebooks --select F821
@@ -149,7 +161,7 @@ no autentican ni transfieren artefactos.
 
 ## CI y evidencia manual
 
-GitHub Actions ejecuta la matriz Python 3.10--3.13 de core, persistencia y ML, tipado,
+GitHub Actions ejecuta la matriz Python 3.10--3.13 (3.12--3.13 desde `T62` (#147) de [ADR-0050](adr/0050-python-3-12-baseline-for-the-monorepo.md)) de core, persistencia y ML, tipado,
 instalaciones mínimas aisladas, integración del workspace, PostgreSQL, enlaces,
 calidad de repositorio y DVC. La calidad de repositorio revisa
 `git diff --check` en el rango completo de cada evento. El auditor de notebooks se ejecuta desde `vaaet-ml/scripts/audit_notebooks.py` y los cambios en `.agents/`, `.claude/` y `.codex/` también activan CI. DVC se invoca desde la raíz con

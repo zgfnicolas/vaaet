@@ -1,6 +1,6 @@
 # Reglas de negocio — VAAET
 
-Estado: **Normativo y vigente** · Última actualización: 2026-12-05
+Estado: **Normativo y vigente** · Última actualización: 2026-12-10
 
 Cada regla lleva un identificador único (`RN-xx`), su origen normativo y el
 módulo donde se aplica. Las reglas prevalecen sobre resúmenes y notebooks.
@@ -90,8 +90,8 @@ Una sesión de revisión sella todas las columnas exportables del frame y se inv
 ## Persistencia PostgreSQL y activos
 
 ### RN-12 — Alembic como única autoridad DDL y mínimo privilegio
-Los notebooks nunca crean ni alteran tablas. Toda evolución de schema ocurre mediante migraciones versionadas en `vaaet-persistence` ejecutadas por la identidad administrativa fuera de Colab, aplicando TLS y roles separados por workflow.
-- **Origen**: [ADR-0024](adr/0024-provider-neutral-postgresql-and-schema-as-code.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md)
+Los notebooks nunca crean ni alteran tablas. Toda evolución de schema ocurre mediante migraciones versionadas en `vaaet-persistence` ejecutadas por la identidad administrativa fuera de Colab, aplicando TLS y roles separados por workflow. **Única excepción**: el esquema `vaaet_web` (cuentas, sesiones y bloqueos de `vaaet-app`) lo gobiernan las migraciones de Django, ejecutadas por la misma identidad administrativa en `db-migrate`; el esquema, su rol y sus privilegios los crea `provision-roles.sql`, y ninguna tabla de Alembic tiene clave foránea hacia él.
+- **Origen**: [ADR-0024](adr/0024-provider-neutral-postgresql-and-schema-as-code.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md), [ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §3, [ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §7
 - **Se aplica en**: `vaaet-persistence/src/vaaet_persistence/migrations/`, `vaaet-persistence/src/vaaet_persistence/settings.py`
 
 ### RN-13 — Fidelidad `float64`, modos explícitos y comprobantes transaccionales

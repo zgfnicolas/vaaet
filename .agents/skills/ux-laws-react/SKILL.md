@@ -129,7 +129,7 @@ Sin dark patterns: sin urgencia falsa, sin defaults engañosos, sin botones de r
 
 ## 10. Validación
 
-- Automatizada (decidida): Playwright + axe por pantalla y en ambos temas; Vitest para lógica pura (labels, formatos, mapa de permisos). Testing Library, Storybook y `eslint-plugin-jsx-a11y` requieren aprobación (este último es recomendable).
+- Automatizada (decidida): Playwright + axe por pantalla y en ambos temas; Vitest para lógica pura (labels, formatos, mapa de permisos); Testing Library, MSW y `eslint-plugin-jsx-a11y` también aprobados para `T30` (ADR-0051 §8). Storybook requiere aprobación.
 - Manual por release: solo teclado, lector de pantalla (NVDA + Firefox o VoiceOver + Safari), zoom 200 %, `360px` en un celular real. Lo no ejecutado se reporta como pendiente, nunca como hecho.
 - Con usuarios: pruebas por tarea con al menos un operador y un revisor HITL (≈5 participantes por ronda si es posible), midiendo éxito, errores y tiempo por revisión.
 

@@ -1,8 +1,8 @@
 # Modelo de datos PostgreSQL — `vaaet-db-v3`
 
-Estado: **Normativo** (§1–§7 vigentes en `vaaet-persistence==0.3.3`; §8 planificado) · Versión soportada: **PostgreSQL 17** ([ADR-0044](adr/0044-internal-layered-modular-architecture.md)) · Última actualización: 2026-12-06
+Estado: **Normativo** (§1–§7 vigentes en `vaaet-persistence==0.3.3`; §8 planificado) · Versión soportada: **PostgreSQL 17** ([ADR-0044](adr/0044-internal-layered-modular-architecture.md)) · Última actualización: 2026-12-10
 
-Alembic es la única autoridad DDL ([ADR-0024](adr/0024-provider-neutral-postgresql-and-schema-as-code.md)).
+Alembic es la única autoridad DDL ([ADR-0024](adr/0024-provider-neutral-postgresql-and-schema-as-code.md)), salvo el esquema `vaaet_web`, que gobiernan las migraciones de Django (`RN-12`, §8).
 La fuente de verdad del schema son las revisiones `0001` a `0006` en
 [`vaaet-persistence/src/vaaet_persistence/migrations/versions/`](../vaaet-persistence/src/vaaet_persistence/migrations/versions/).
 Este documento describe relaciones, significado de campos, políticas referenciales y tratamiento de datos sensibles.
@@ -140,7 +140,7 @@ erDiagram
 | `traffic_state`, `state_label` | `SMALLINT`, `TEXT` | No | Estado publicado automático: sólo `0` (`Normal`), `1` (`Reduced`), `2` (`Congested`) (`RN-05`) |
 | `confidence`, `model_confidence`, `probability_margin`, `accident_evidence_score` | `DOUBLE PRECISION` | No / Sí | Evidencia probabilística finita en `[0, 1]` |
 | `model_version`, `model_revision` | `TEXT` | No | Etiqueta semántica y SHA-256 (`^[0-9a-f]{64}$`) del bundle exacto (`RN-07`) |
-| `decision_abstained`, `measurement_reliable`, `accident_rule_triggered`, `accident_alert_started` | `BOOLEAN` | No / Sí | Banderas de abstención, confiabilidad y sospecha de incidente |
+| `decision_abstained`, `measurement_reliable`, `accident_rule_triggered`, `accident_alert_started` | `BOOLEAN` | No / Sí | Banderas de abstención y confiabilidad. `accident_rule_triggered` marca cada ventana de un **Candidato de incidente** mientras dura; `accident_alert_started`, sólo la ventana en que empieza (para alertar una vez) |
 | `numeric_representation` | `TEXT` | No | `float64` o `legacy-rounded` |
 
 ### `vaaet_feedback.human_validations`
@@ -153,7 +153,8 @@ erDiagram
 | `reviewer_id` | `TEXT` | No | Pseudónimo no vacío del revisor |
 | `reviewed_at` | `TIMESTAMPTZ` | No | Marca temporal UTC de la revisión |
 | `notes` | `TEXT` | Sí | Obligatoria y no vacía cuando `validated_state = 3` (`RN-05`) |
-| `review_source` | `TEXT` | No | Origen de la revisión (default `'colab'`) |
+| `review_source` | `TEXT` | No | Origen de la revisión (default `'colab'`; la Bandeja HITL web usa `'web'`, ADR-0052) |
+| `review_mode` *(planificado, `T12`)* | `TEXT` | No | `priority`, `blind` o `lab` (filas existentes: `lab`); modalidad de la revisión (ADR-0052) |
 | `incident_context_reviewed` | `BOOLEAN` | No | Obligatorio `TRUE` cuando `validated_state = 3` (`RN-05`) |
 | `supersedes_validation_id` | `UUID` (FK) | Sí | Validación previa reemplazada *append-only* (misma predicción, sin bifurcaciones) |
 
@@ -192,7 +193,8 @@ erDiagram
 | Dato / Activo | Clasificación | Tratamiento en VAAET |
 |---|---|---|
 | Videos fuente `.mp4` (cámaras SISE) | Material con posibles datos identificables (vehículos/patentes) | Nunca se almacena en PostgreSQL ni en Git; procesamiento local/Colab efímero con acceso restringido. |
-| `reviewer_id` | Identificador operativo | Se carga un pseudónimo (`VAAET_REVIEWER_ID`), nunca DNI, email ni nombre legal real. |
+| `reviewer_id` | Identificador operativo | Se carga un pseudónimo, nunca DNI, email ni nombre legal real: en el laboratorio, `VAAET_REVIEWER_ID`; en la Bandeja HITL, el **Pseudónimo de revisión** de la cuenta, generado por el sistema (ADR-0051 §1). |
+| `ip` y `user_agent` de las sesiones de acceso *(planificado)* | Dato personal técnico | Se borran con la sesión o, como máximo, en la siguiente purga; en la demo, el teardown destruye todo en 7 días o menos (ADR-0051 §4). |
 | Planes multi-vista `*.vaaet-view-plan.private.json` | Configuración privada de geometría/cámara | Excluidos de Git y DVC (`.gitignore`); cargados localmente por el consumidor. |
 | Credenciales DB y certificados TLS | Secretos de infraestructura | Sólo en Colab Secrets o `.env` local; conexiones con `verify-full` recomendado; nunca registrados en `pipeline_runs`. |
 
@@ -200,9 +202,9 @@ erDiagram
 
 ## 7. Roles, normalización y backups
 
-- **Roles de grupo vigentes**: `vaaet_collection_role`, `vaaet_inference_role`, `vaaet_training_role`, `vaaet_reviewer_role`. Los roles planificados de la aplicación y del almacén OLAP (`vaaet_app_runtime_role`, `vaaet_olap_*`) y el detalle de permisos viven en [roles y permisos](roles.md). El administrador ejecuta `alembic upgrade head` y [`provision-roles.sql`](../vaaet-persistence/src/vaaet_persistence/migrations/provision-roles.sql).
+- **Roles de grupo vigentes**: `vaaet_collection_role`, `vaaet_inference_role`, `vaaet_training_role`, `vaaet_reviewer_role`. Los roles planificados de la aplicación y del almacén OLAP (`vaaet_app_runtime_role`, `vaaet_olap_*`) y el detalle de permisos viven en [roles y permisos](roles.md). El administrador ejecuta `alembic upgrade head` y [`provision-roles.sql`](../vaaet-persistence/src/vaaet_persistence/migrations/provision-roles.sql), que también creará el esquema `vaaet_web`, `vaaet_web_role` y sus `ALTER DEFAULT PRIVILEGES` (`T12`, ADR-0051 §7).
 - **Particionamiento**: no se particiona antes de 10 millones de filas o evidencia medida por tamaño/planes; llegado el caso se evaluará particionamiento mensual por `record_time`.
-- **Backups**: `pg_dump --format=custom --no-owner --no-acl --schema=vaaet_raw --schema=vaaet_ml --schema=vaaet_feedback --schema=vaaet_ops --file=vaaet-db-v3.backup`. La guía operativa completa vive en [`postgresql-guide.md`](operations/postgresql-guide.md).
+- **Backups**: `pg_dump --format=custom --no-owner --no-acl --schema=vaaet_raw --schema=vaaet_ml --schema=vaaet_feedback --schema=vaaet_ops --file=vaaet-db-v3.backup`. Cuando exista `vaaet-app`, el respaldo de la demo agrega `--schema=vaaet_web` y excluye los datos de la tabla de sesiones (`--exclude-table-data`): las cuentas y sus pseudónimos hacen falta para interpretar las validaciones HITL (ADR-0051 §7). La guía operativa completa vive en [`postgresql-guide.md`](operations/postgresql-guide.md).
 
 
 ### Uso de `JSONB`
@@ -231,18 +233,19 @@ Las crean migraciones `0007+` de la cadena OLTP (`SPEC-04`, `T12`) y la cadena O
 
 | Tabla | Base | Propósito | Escribe |
 |---|---|---|---|
-| `vaaet_ops.retraining_cuts` | `postgres-oltp` | **Corte de reentrenamiento** inmutable (`cut_id`, timestamp, motivo, autor) que delimita el lote del notebook `03_retrain_hitl_classifier` | `vaaet_app_runtime_role` (API `ml_ops` o `vaaet_ml.workflows.cuts`) |
+| `vaaet_ops.retraining_cuts` | `postgres-oltp` | **Corte de reentrenamiento** inmutable (`cut_id`, timestamp, motivo, autor) que delimita el lote del notebook `03_retrain_hitl_classifier` | Sólo inserción: `vaaet_training_role` (laboratorio, `vaaet_ml.workflows.cuts`) y `vaaet_app_runtime_role` (API `ml_ops`, `T29`) (ADR-0051 §7) |
+| `vaaet_ops.hitl_sample` | `postgres-oltp` | Selección de la Bandeja HITL, append-only: ventana (`prediction_id`, una sola vez), modo (`priority`/`blind`), momento y semilla (ADR-0052) | `vaaet_reviewer_role` (API `hitl`) |
 | `vaaet_ops.analysis_jobs` | `postgres-oltp` | Cola de jobs del worker (`queued`, `running`, `succeeded`, `failed`), tomada con `FOR UPDATE SKIP LOCKED`, concurrencia 1; incluye `heartbeat_at` y `attempts` para recuperar jobs huérfanos | `vaaet_app_runtime_role` (API y worker) |
-| Fuentes de video, reglas y eventos de alertas | `postgres-oltp` | Tablas de la aplicación (`SPEC-06`, `SPEC-07`); reglas en `JSONB` validado | `vaaet_app_runtime_role` |
+| Fuentes de video, reglas y eventos de alertas | `postgres-oltp` | Tablas de la aplicación (`SPEC-06`, `SPEC-07`); reglas en `JSONB` validado; el evento de alerta guarda `delivery_status` del webhook (ADR-0051 §6) | `vaaet_app_runtime_role` |
 | `ops.run_requests` | `postgres-olap` | Pedidos de corrida Medallón o rollback de `gold` emitidos por la API y consumidos por `olap-runner` | `vaaet_olap_operator_role` (inserta), `vaaet_olap_runner_role` (consume) |
 
 ### Esquema `vaaet_web` (Django, ADR-0049)
 
-Las tablas de identidad **no** son de Alembic: las crean y migran las migraciones de Django en el esquema `vaaet_web` de `postgres-oltp` ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §3), con la identidad administrativa en `db-migrate`. Las usa sólo Django, con `vaaet_web_role`. Ninguna tabla de Alembic tiene clave foránea hacia este esquema: las referencias a una persona usan el id del usuario (UUID) o el pseudónimo `reviewer_id`.
+Las tablas de identidad **no** son de Alembic: las crean y migran las migraciones de Django en el esquema `vaaet_web` de `postgres-oltp` ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §3), con la identidad administrativa en `db-migrate`. El esquema, `vaaet_web_role` y sus privilegios los crea `provision-roles.sql` ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §7). Las usa sólo Django, con `vaaet_web_role`. Ninguna tabla de Alembic tiene clave foránea hacia este esquema: las referencias a una persona usan el id del usuario (UUID) o el pseudónimo `reviewer_id`.
 
 | Tabla | Propósito |
 |---|---|
-| Usuario (`accounts.User`) | Cuenta de la aplicación: id UUID, email único sin distinguir mayúsculas, hash Argon2, `role` con `CHECK` sobre los 6 roles de ADR-0040, `is_active`, `is_staff` (derivado del rol) y `reviewer_pseudonym` (único e inmutable; es el `reviewer_id` de sus validaciones HITL, nunca el email ni el nombre) |
+| Usuario (`accounts.User`) | Cuenta de la aplicación: id UUID, email único sin distinguir mayúsculas, hash Argon2, `role` con `CHECK` sobre los 6 roles de ADR-0040, `is_active`, `is_staff` (derivado del rol), `must_change_password` (reset por `super_admin`) y `reviewer_pseudonym` (lo genera el sistema: `rev-` + 8 caracteres base32, único, inmutable y sin `@`; es el `reviewer_id` de sus validaciones HITL, nunca el email ni el nombre). Las cuentas no se borran, se desactivan (ADR-0051 §1) |
 | Sesión (`accounts.Session`) | Sesión opaca de Django con `user_id` (indexado), `created_at`, `last_activity`, `ip` y `user_agent`; revocar es borrar la fila |
 | Tablas de `django-axes` | Intentos y bloqueos de login por cuenta (y por IP en producción) |
 | Log del admin y `contenttypes` | Tablas del framework que usa el admin de Django (`/ops/`) |

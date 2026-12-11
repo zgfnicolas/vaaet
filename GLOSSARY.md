@@ -16,6 +16,26 @@ _Evitar_: Etiquetas del video, video quemado, labels en pantalla
 Intervalo cerrado y continuo de sesenta segundos de observación homogénea sobre el cual se consolida la telemetría y se emite un **Estado de circulación**.
 _Evitar_: Frame clasificado, estado instantáneo, muestra suelta
 
+**Fuente de video**:
+Origen configurado de un **Stream de monitoreo** que la aplicación observa a través de exactamente un **Conector**.
+_Evitar_: Cámara (para la configuración), canal, feed
+
+**Conector**:
+Forma intercambiable en que una **Fuente de video** entrega su video a la aplicación; existen tres: **Conector Replay**, **Conector de Carga de clips** y **Conector RTSP/HLS**.
+_Evitar_: Adaptador de cámara, driver, integración
+
+**Conector Replay**:
+**Conector** que reproduce en bucle determinista clips autorizados con sus trazas y **Estados de circulación** ya calculados.
+_Evitar_: Canal Replay, Replay 24/7, Replay de Clips Autorizados, Simulador
+
+**Conector de Carga de clips**:
+**Conector** que analiza bajo demanda un clip corto subido por una persona autorizada.
+_Evitar_: Carga manual, upload de video
+
+**Conector RTSP/HLS**:
+**Conector** que ingiere una cámara autorizada en segmentos cerrados de un minuto.
+_Evitar_: Vivo crudo, streaming directo, scraping
+
 ## Detección vehicular
 
 **Variante de referencia del detector**:
@@ -37,7 +57,7 @@ Condición macroscópica automática del flujo vehicular en una **Ventana operat
 _Evitar_: Predicción de accidente, clase cruda
 
 **Candidato de incidente**:
-Señal preventiva emitida sobre una **Ventana operativa** en congestión cuando persisten anomalías cinemáticas compatibles con una obstrucción, pendiente de revisión por una persona.
+Señal preventiva que marca cada **Ventana operativa** en congestión mientras persisten anomalías cinemáticas compatibles con una obstrucción, pendiente de revisión por una persona; su comienzo dispara una sola **Alerta**.
 _Evitar_: Posible accidente automático, alerta de choque
 
 **Etiqueta validada**:
@@ -53,8 +73,34 @@ Modalidad de revisión humana que encola una **Ventana operativa** por baja cert
 _Evitar_: Confirmación guiada, revisión sesgada, cola de errores
 
 **Muestreo ciego**:
-Selección aleatoria de **Ventanas operativas** rutinarias revisadas sin exposición previa a la salida automática para auditar errores silenciosos y sostener el conjunto reservado de prueba.
-_Evitar_: Muestreo ad hoc, validación oportunista
+Selección al azar, uniforme y reproducible, de **Ventanas operativas** que el **Triage prioritario** no encoló, revisadas sin exposición previa a la salida automática para la **Auditoría de errores silenciosos**.
+_Evitar_: Muestreo de alta certeza, muestreo ad hoc, validación oportunista, fuente del holdout
+
+**Auditoría de errores silenciosos**:
+Medición del desacuerdo entre el modelo y las personas revisoras en las ventanas del **Muestreo ciego**, que estima cuánto se equivoca el modelo cuando no se muestra dudoso.
+_Evitar_: Holdout, evaluación del candidato
+
+**Bandeja HITL**:
+Espacio de trabajo de la aplicación donde una persona revisora recibe las ventanas del **Triage prioritario** y del **Muestreo ciego** y registra sus **Etiquetas validadas**.
+_Evitar_: Cola de errores, inbox de revisión
+
+**Sesión de revisión**:
+Unidad de trabajo sellada del laboratorio en la que una persona revisa un lote de ventanas y cuyas decisiones se recuperan sólo dentro de esa misma unidad.
+_Evitar_: Sesión (a secas), sesión de acceso
+
+**Pseudónimo de revisión**:
+Identificador estable y no personal con el que se registra quién emitió cada **Etiqueta validada**, asignado por el sistema a cada **Usuario**.
+_Evitar_: Email del revisor, nombre del revisor, id de usuario
+
+## Alertas
+
+**Regla de alerta**:
+Condición configurada sobre las señales de la aplicación (por ejemplo, un **Candidato de incidente** o congestión sostenida) con su severidad y su ventana anti-spam.
+_Evitar_: Alarma, trigger, notificación (para la configuración)
+
+**Alerta**:
+Aviso emitido cuando se cumple una **Regla de alerta**, visible en vivo y, opcionalmente, enviado a un destino externo.
+_Evitar_: Notificación de accidente, incidente confirmado
 
 ## Ciclo de vida del modelo y fiabilidad
 
@@ -69,6 +115,10 @@ _Evitar_: Reentrenamiento continuo automático, corrida nocturna ciega
 **Promoción de modelo**:
 Decisión humana formal que habilita un candidato auditado para operar como referencia productiva tras superar todas las compuertas de calidad, seguridad y calibración sobre el conjunto reservado.
 _Evitar_: Auto-despliegue, actualización silenciosa de pesos
+
+**Revisión activa del modelo**:
+Versión exacta e inmutable del modelo que la aplicación usa en un despliegue, cambiada sólo por una **Promoción de modelo** seguida de un nuevo despliegue.
+_Evitar_: latest, modelo actual, versión en producción (sin revisión exacta)
 
 **Conjunto reservado (Holdout)**:
 Subconjunto inmutable y versionado de clips reales completos con **Etiquetas validadas**, excluido estrictamente del entrenamiento para comparar modelos en igualdad de condiciones.
@@ -119,5 +169,19 @@ Capacidad nombrada para ejecutar una acción de la aplicación, como revisar la 
 _Evitar_: Rol (para la acción), privilegio
 
 **Sesión de acceso**:
-Período autenticado de un **Usuario** en un navegador, que termina por cierre, por inactividad, por vencimiento o porque un `super_admin` la revoca, y que deja de valer en ese mismo momento.
-_Evitar_: Sesión (a secas, que se confunde con la sesión de revisión HITL), token, login
+Período autenticado de un **Usuario** en un navegador, que termina por cierre propio, por inactividad, por vencimiento absoluto, por revocación, por cambio de contraseña o de **Rol**, o por desactivación de la cuenta, y que deja de valer en ese mismo momento.
+_Evitar_: Sesión (a secas, que se confunde con la **Sesión de revisión**), token, login
+
+**Consola `/ops/`**:
+Espacio de administración de cuentas, roles y sesiones ajenas, reservado a quien gestiona usuarios y separado de la interfaz operativa.
+_Evitar_: Admin (se confunde con el **Rol** `admin`), panel de usuarios
+
+## Laboratorio y base de datos
+
+**Analista de laboratorio**:
+Persona que procesa clips autorizados y revisa salidas en los notebooks del laboratorio, fuera de la aplicación web.
+_Evitar_: Operador (se confunde con el **Rol** `operator`), analista de video
+
+**Identidad administrativa**:
+Única credencial de base de datos autorizada a crear o modificar estructuras y a provisionar credenciales, usada sólo fuera de los notebooks y de la aplicación en ejecución.
+_Evitar_: Admin DB, administrador PostgreSQL, superusuario

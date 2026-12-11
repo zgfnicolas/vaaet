@@ -125,7 +125,7 @@ def log_out(request) -> None:
 @transaction.atomic
 def change_role(actor: User, user_id, role: Role) -> User:
     user = User.objects.select_for_update().get(pk=user_id)
-    guard_last_super_admin(user, role)                   # regla de cuentas
+    guard_last_super_admin(user, role)                   # último super_admin activo (ADR-0051 §1)
     user.role = role
     user.is_staff = role == Role.SUPER_ADMIN
     user.save(update_fields=["role", "is_staff"])
@@ -198,26 +198,30 @@ def purge_expired_sessions_if_due() -> int:
 ```python
 # streams/api.py (extracto de la única vista async)
 from collections.abc import Callable
+from time import monotonic
+
 from asgiref.sync import sync_to_async
 
-SessionCheck = Callable[[str], bool]
+SessionCheck = Callable[[str], bool]          # re-lee la sesión y renueva last_activity (≤ 1/min)
 
 
 def build_router(session_still_valid: SessionCheck) -> Router:
     router = Router()
 
-    @router.get("/events")
-    async def events(request):
-        ...
+    @router.get("/events")                    # GET /api/v1/events?topics=… (ADR-0051 §5)
+    async def events(request, topics: str):
+        ...  # 403 antes de abrir si falta el permiso de algún topic; reanudación con Last-Event-ID
+        next_check = monotonic() + 15
         while True:
-            event = await hub.next_or_timeout(15)
-            if event is None:
+            event = await hub.next_or_timeout(max(0.0, next_check - monotonic()))
+            if event is not None:
+                yield sse(event.type, event.data, id=event.id)
+            if monotonic() >= next_check:    # por reloj, lleguen o no eventos (ADR-0051 §4)
                 if not await sync_to_async(session_still_valid)(request.session.session_key):
                     yield sse("session_expired", {})
                     return
                 yield sse_comment("heartbeat")
-            else:
-                yield sse(event.type, event.data, id=event.id)
+                next_check = monotonic() + 15
 
     return router
 ```
@@ -227,7 +231,7 @@ def build_router(session_still_valid: SessionCheck) -> Router:
 from vaaet_api.accounts.services import session_still_valid
 from vaaet_api.streams.api import build_router as build_streams_router
 
-api.add_router("/streams", build_streams_router(session_still_valid))
+api.add_router("", build_streams_router(session_still_valid))   # → /api/v1/events
 ```
 
-`session_still_valid` vive en `accounts.services`, re-lee la fila y aplica los mismos vencimientos que el middleware.
+`session_still_valid` vive en `accounts.services`, re-lee la fila, aplica los mismos vencimientos que el middleware y, como el stream abierto cuenta como actividad, renueva `last_activity` como máximo una vez por minuto; el tope de 8 h sigue rigiendo (ADR-0051 §4).

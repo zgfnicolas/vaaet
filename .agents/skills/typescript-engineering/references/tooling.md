@@ -49,9 +49,9 @@ La forma exacta depende de las versiones de ESLint y de los plugins que fije `T3
     "lint": "eslint .",
     "test": "<runner unitario elegido>",
     "e2e": "playwright test",
-    "api:types": "openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/shared/api/generated/vaaet-api-v1.ts"
+    "gen:api": "openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/shared/api/generated/vaaet-api-v1.d.ts"
   }
 }
 ```
 
-Job de CI de `vaaet-app/web` (filtro de rutas propio, ver skill de monorepo): instalación congelada → `api:types` + `git diff --exit-code` (drift) → `typecheck` → `lint` → tests → `vite build` → Playwright.
+Job de CI de `vaaet-app/web` (filtro de rutas propio, ver skill de monorepo): instalación congelada → `gen:api` + `git diff --exit-code` (drift) → `typecheck` → `lint` → tests → `vite build` → Playwright.

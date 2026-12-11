@@ -41,7 +41,7 @@ python -m pip install -e "./vaaet-ml[training,evaluation,visualization,database,
 python -m pip check
 ```
 
-No existe paquete raíz ni lockfile único. Python soportado: **3.10–3.13** (matriz de CI). No asumas 3.14 ni sintaxis exclusiva de versiones nuevas.
+No existe paquete raíz ni lockfile único. Python soportado: **3.10–3.13** (matriz de CI), que pasa a **3.12–3.13** con `T62` (#147, ADR-0050). No asumas 3.14 ni sintaxis exclusiva de versiones nuevas.
 
 Si alguien propone Turborepo o Nx, la respuesta por defecto es "todavía no", citando la tabla. Si se cruzan los umbrales, ver §8 y `references/evolution-tooling.md`.
 
@@ -106,7 +106,7 @@ El patrón vigente en `.github/workflows/ci.yml` es "affected por rutas": filtro
 
 ## 6. Build y despliegue por app
 
-- Una imagen por desplegable (`api`, `web`, `olap-runner`; T39) construida con el contexto mínimo: el `api` copia `vaaet-core/`, `vaaet-persistence/` y su propio código, nunca `vaaet-ml/`, notebooks, `docs/` ni artefactos. `.dockerignore` con allowlist.
+- Una imagen por desplegable (`api`, que también corre el `worker`, `olap-runner` y `caddy` con el build de la SPA adentro; no hay imagen `web`, ADR-0049 §9; T39) construida con el contexto mínimo: el `api` copia `vaaet-core/`, `vaaet-persistence/` y su propio código, nunca `vaaet-ml/`, notebooks, `docs/` ni artefactos. `.dockerignore` con allowlist.
 - Imágenes publicadas en GHCR desde el tag público y referenciadas por **digest** (T53, ADR-0043); sin pesos YOLO ni bundles dentro.
 - Migraciones Alembic en un job `db-init` efímero, una sola vez antes de levantar `api`; nunca desde cada réplica ni al importar el módulo.
 - El modelo no se hornea en la imagen: `VAAET_MODEL_REVISION=model/prod-vX.Y.Z` se materializa en un volumen read-only y se valida antes de aceptar tráfico (rollback = cambiar una variable).
@@ -128,9 +128,9 @@ Ownership: con un único responsable, `CODEOWNERS` no aporta. Disparador para cr
 
 | Momento | Cambio esperado | Decisión que requiere |
 |---|---|---|
-| SPEC-06 (api) | nuevo miembro del workspace uv (`vaaet-app/api`), job CI, contratos import-linter | `T20` (estructura en ADR-0044 §5) |
-| SPEC-09 (web) | primer proyecto TS: `package.json` propio con `pnpm-lock.yaml`, `packageManager`/`engines`, `.nvmrc` = 26 y `pnpm install --frozen-lockfile` dentro de `vaaet-app/web` | `T30` (decidido en ADR-0044 §7 y §10; sin workspace JS raíz mientras haya una sola app TS) |
-| OpenAPI estable | `contracts/openapi/vaaet-api-v1.json` + cliente `openapi-typescript`/`openapi-fetch` + chequeo de drift | decidido (ADR-0044 §7) |
+| SPEC-06 (api) | nuevo miembro del workspace uv (`vaaet-app/api`), job CI, contratos import-linter | `T20` (estructura en ADR-0049 §2, que reemplaza ADR-0044 §5) |
+| SPEC-09 (web) | primer proyecto TS: `package.json` propio con `pnpm-lock.yaml`, `packageManager`/`engines`, `.nvmrc` = 26 y `pnpm install --frozen-lockfile` dentro de `vaaet-app/web` | `T30` (decidido en ADR-0049 §8 y ADR-0044 §10; sin workspace JS raíz mientras haya una sola app TS) |
+| OpenAPI estable | `contracts/openapi/vaaet-api-v1.json` + cliente `openapi-typescript`/`openapi-fetch` + chequeo de drift | decidido (ADR-0049 §8) |
 | > 1 paquete TS interno o CI lento | pnpm workspace + Turborepo (L1) | ADR nuevo (pnpm ya es el gestor) |
 | Muchos proyectos y equipos, polyglot gobernado | Nx (L2) con import-linter para Python | ADR nuevo |
 | Workspace uv con `uv.lock` (Single Version Policy) | migración de `pip -e` a uv en CI, docs y bootstrap de notebooks | decidido (ADR-0044 §10); se implementa en `T55`/`T56` (`SPEC-14`) |

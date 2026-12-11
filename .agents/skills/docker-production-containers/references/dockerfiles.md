@@ -48,7 +48,7 @@ LABEL org.opencontainers.image.source="https://github.com/zgfnicolas/vaaet" \
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
+  CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2).status == 200 else 1)"]
 CMD ["uvicorn", "vaaet_api.config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
 ```
 
@@ -101,7 +101,8 @@ No hay servicio `web` ni Node en producción (ADR-0049 §9): la imagen de `caddy
 ```dockerfile
 # syntax=docker/dockerfile:1
 FROM node:26-bookworm-slim@sha256:<digest> AS base
-RUN corepack enable
+# Node 26 no trae Corepack: pnpm en la versión exacta de packageManager.
+RUN npm install -g pnpm@<versión de packageManager>
 WORKDIR /app
 
 FROM base AS deps
@@ -125,7 +126,7 @@ COPY --from=build /app/dist /srv/web
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
-		Content-Security-Policy "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-<hash del script del tema>'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		X-Robots-Tag "noindex, nofollow"
@@ -136,7 +137,14 @@ COPY --from=build /app/dist /srv/web
 		}
 	}
 	handle /ops/* {
-		reverse_proxy api:8000
+		reverse_proxy api:8000   # incluye /ops/static/, servido por WhiteNoise (ADR-0051 §8)
+	}
+	handle /media/* {
+		forward_auth api:8000 {
+			uri /api/v1/auth/media-check   # recibe las cabeceras originales (cookie, X-Forwarded-Uri); 2xx deja pasar (ADR-0051 §5)
+		}
+		root * /srv
+		file_server                     # Range nativo; Django no sirve medios
 	}
 	handle {
 		root * /srv/web
@@ -150,4 +158,5 @@ COPY --from=build /app/dist /srv/web
 
 - `index.html` sin caché compartida; los assets con hash, inmutables.
 - La CSP del admin de Django (`/ops/`) puede necesitar estilos propios: verificala en `T39`, sin relajar la de la SPA.
-- El healthcheck de `caddy` no hace falta para la SPA; el de `api` sigue siendo `/health`.
+- El healthcheck de `caddy` no hace falta para la SPA; el de `api` es `GET /api/v1/health` (ADR-0051 §5).
+- El hash de `script-src` corresponde al script anti-FOUC del tema (`tailwind-shadcn-design-system`); recalculalo en el build si cambia, y verificá que la CSP coincida con `web-compliance-readiness`.

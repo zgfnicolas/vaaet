@@ -39,7 +39,7 @@ Las fronteras entre componentes las cubre la skill `monorepo-architecture-python
 
 El repo valida Python 3.10–3.13 con `target-version = "py310"` y `pythonVersion: "3.10"` en Pyright. Usar sintaxis o APIs más nuevas rompe CI en 3.10 o, peor, sólo falla en runtime. Tabla completa con equivalentes en `references/typing-and-versions.md`; lo esencial:
 
-- **Prohibido mientras el piso sea 3.10**: genéricos PEP 695 (`class Repo[T]`, `def f[T]`), sentencia `type X = ...`, `typing.Self`/`Never`/`assert_never`/`override`/`TypeIs`/`ReadOnly`, `enum.StrEnum`, `datetime.UTC`, `asyncio.TaskGroup`/`asyncio.timeout`, `ExceptionGroup`/`except*`, `BaseException.add_note`, `itertools.batched`, `tomllib`.
+- **Prohibido mientras el piso sea 3.10** (pasa a 3.12 con `T62` (#147, ADR-0050); hasta entonces rige esta lista): genéricos PEP 695 (`class Repo[T]`, `def f[T]`), sentencia `type X = ...`, `typing.Self`/`Never`/`assert_never`/`override`/`TypeIs`/`ReadOnly`, `enum.StrEnum`, `datetime.UTC`, `asyncio.TaskGroup`/`asyncio.timeout`, `ExceptionGroup`/`except*`, `BaseException.add_note`, `itertools.batched`, `tomllib`.
 - **Disponible desde 3.10**: `match`, `X | Y` en anotaciones, `zip(strict=True)`, `@dataclass(slots=True, kw_only=True)`, `ParamSpec`, `TypeAlias`, `TypeGuard`.
 - **Equivalentes**: `TypeVar` + `Generic`/`Protocol[T]`; `Alias: TypeAlias = ...`; `class Mode(str, Enum)`; `datetime.now(timezone.utc)`; exhaustividad con un helper `NoReturn` (§3.2).
 - `typing_extensions` resolvería varios, pero declararlo es agregar una dependencia: requiere aprobación (`AGENTS.md`, Límites). No lo importes aunque esté instalado de forma transitiva.

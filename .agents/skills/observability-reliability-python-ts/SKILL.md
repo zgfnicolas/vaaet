@@ -19,10 +19,10 @@ Prioridades: integridad de datos (`RN-xx`) → trazabilidad → detección → d
 | Logs | `logging` estándar, formateador JSON a stdout, `request_id` por request; un error se loguea una vez, en el handler | ADR-0044 §5 |
 | Errores | RFC 9457 con tabla de mapeo exhaustiva y test que la recorre | ADR-0044 §5 |
 | Mensajería | `LISTEN/NOTIFY` con señales < 1 KB y SSE en memoria; sin Redis ni broker | ADR-0044 §6 |
-| Caché | LRU ROLAP en proceso, TTL 300 s | ADR-0044 §6, `docs/analytics-architecture.md` |
+| Caché | LRU ROLAP en proceso, TTL 300 s | ADR-0044 §9, `docs/analytics-architecture.md` |
 | SLOs de plataforma | `gold_freshness_minutes`, `partial_publications`, `replay_duplicates`, `unexplained_reconciliation_diffs` (valores sólo en el contrato) | `contracts/metrics.yml` |
 | Entorno | `dev` Compose local y `demo` EC2 única, encendido manual, ≤ 7 días, audiencia de 2–3 personas | `docs/stack.md`, ADR-0043 |
-| Telemetría externa | **No adoptada**: OpenTelemetry, Prometheus, Grafana, Collector, APM | `django-web-architecture-patterns-python` §12 |
+| Telemetría externa | **No adoptada**: OpenTelemetry, Prometheus, Grafana, Collector, APM | `django-web-architecture-patterns-python` §0 (requieren aprobación) |
 
 Consecuencia: la mayor parte de la observabilidad de VAAET **vive o vivirá en PostgreSQL** (estados de jobs en `analysis_jobs`, planificada en `SPEC-07`; `pipeline_runs`, comprobantes, `ops.publication`, `ops.pipeline_run`). Antes de agregar una herramienta, preguntá qué consulta SQL responde la misma pregunta.
 
@@ -32,7 +32,7 @@ Consecuencia: la mayor parte de la observabilidad de VAAET **vive o vivirá en P
 2. Cada excepción inesperada se loguea **una vez**, en el borde (handler de la API, bucle del worker, ciclo del runner), con traceback. Las capas intermedias propagan sin loguear.
 3. Los errores esperados (422, 401, 403, 404, 409) no son `ERROR`.
 4. Toda llamada de red o a la base tiene timeout: `statement_timeout` y `lock_timeout` del perfil, `connect_timeout`, timeout explícito en webhooks salientes.
-5. Sin reintentos automáticos de escrituras a PostgreSQL (`vaaet-persistence/AGENTS.md`). El único reintento permitido es el del worker: hasta 3 intentos por job tras heartbeat vencido (ADR-0044 §6).
+5. Sin reintentos automáticos de escrituras a PostgreSQL (`vaaet-persistence/AGENTS.md`). Los únicos reintentos permitidos son del worker: hasta 3 intentos por job tras heartbeat vencido (ADR-0044 §6) y hasta 3 envíos de un webhook con tope de 30 s (ADR-0051 §6).
 6. Ninguna caída de un componente secundario (webhook, SSE de un cliente, LRU) bloquea la persistencia ni inventa éxito.
 7. Rendimiento se afirma con mediciones del perfil y la máquina declarados, nunca con intuición. Una validación manual (GPU, Colab, ensayo AWS) no se reporta como ejecutada si no se ejecutó.
 8. Herramientas nuevas de telemetría, alertas o caché distribuida requieren aprobación y, si cambian la arquitectura, ADR.
@@ -154,7 +154,7 @@ Cada pregunta operativa tiene una fuente; preferí consultas de sólo lectura so
 | ¿Qué modelo sirve? | log `service.started` con `model_revision` (planificado, `T20`); `pipeline_runs.model_revision` | igual a `VAAET_MODEL_REVISION` (planificada; `docs/stack.md`) |
 | ¿La base está saturada? | `pg_stat_activity`, `pg_stat_statements` si está habilitado | `postgresql-engineering` §7 y §11.1 |
 
-**Propuesta** (requiere ticket): un endpoint `GET /api/v1/ops/status` para `admin`/`super_admin` que devuelva estas señales agregadas (sin datos personales), y una vista en `/admin`. Evita abrir `psql` en la demo y no agrega dependencias.
+Estas señales agregadas (sin datos personales) se muestran en el panel de gobernanza de sólo lectura (`/admin/governance`, `governance:view`, sólo `super_admin`; ADR-0051 §3), así no hace falta abrir `psql` en la demo. Mostrarlas también a `admin` exige un permiso nuevo en `roles.md` §5 y un ticket; no uses el prefijo `ops`, que es la Consola `/ops/` de Django.
 
 Métricas de proceso (CPU, RAM del worker durante YOLO): `docker stats` en el ensayo y el log de pico de memoria del job; no se exportan.
 
@@ -171,7 +171,7 @@ Métricas de proceso (CPU, RAM del worker durante YOLO): `docker stats` en el en
 
 ### 6.1 Health
 
-- `/health` en `platform`. **Propuesta** abierta en `django-web-architecture-patterns-python` §12: *liveness* (el proceso responde, sin tocar la base) separado de *readiness* (bundle validado y base alcanzable con timeout corto).
+- `GET /api/v1/health` en `platform` (decidido en ADR-0051 §5). Sigue como **propuesta** abierta en `django-web-architecture-patterns-python` §12 separar *liveness* (el proceso responde, sin tocar la base) de *readiness* (bundle validado y base alcanzable con timeout corto).
 - Respuestas sin hosts, versiones de dependencias ni topología; excluidas del log de acceso.
 - El worker y el runner no exponen HTTP: su salud es el heartbeat y el último ciclo exitoso (§4).
 
@@ -182,7 +182,7 @@ Métricas de proceso (CPU, RAM del worker durante YOLO): `docker stats` en el en
 | SQL de la API | `statement_timeout`, `lock_timeout` del perfil | no; 503 |
 | Consultas ROLAP | `SET LOCAL statement_timeout = '10s'` en `BEGIN READ ONLY` | no |
 | Job del worker | heartbeat cada 15 s; vencido a los 120 s | hasta 3 intentos, luego `failed` |
-| Webhook saliente | explícito y corto (orientativo: 5 s) | best effort, sin cola de reintentos (`django-web-architecture-patterns-python` §13) |
+| Webhook saliente | explícito y corto (orientativo: 5 s) | lo envía el worker; hasta 3 intentos con espera exponencial y tope total de 30 s; resultado en `delivery_status` (ADR-0051 §6) |
 | Lectura RTSP/HLS | timeout de conexión y de lectura del conector | reconexión; un hueco > 90 s rota `continuity_id` (`RN-02`) |
 
 Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo haberse confirmado: la idempotencia está en las claves naturales y los comprobantes (ADR-0030, `RN-13`).
@@ -191,7 +191,7 @@ Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo h
 
 - **Cola**: concurrencia 1 es una decisión, no un límite a esquivar. Si el backlog de una fuente en vivo crece, se registra `WARNING` y se muestra en `/monitor`; la respuesta es medir y, con ADR, cambiar perfil o concurrencia. No descartar segmentos en silencio: un hueco > 90 s rota la continuidad y descarta el minuto mixto (`RN-02`), y ambos hechos quedan registrados.
 - **SSE**: un cliente lento no frena al resto; ring buffer de 900 eventos por fuente; si el cliente queda fuera del buffer, se reconecta con `Last-Event-ID`; cómo se le avisa que perdió eventos (p. ej. un evento de resincronización) es **propuesta** para `T20`.
-- **Webhooks**: su falla queda en el historial de la alerta; la alerta ya está persistida.
+- **Webhooks**: su falla queda en `delivery_status` del evento de alerta; la alerta ya está persistida.
 - **API**: si la base no responde, 503 (agregar `Retry-After` es propuesta); nunca respuestas parciales presentadas como completas. Toda respuesta analítica expone `staleness_seconds` y `quality_status`.
 - `Accident`, estados de HITL y permisos nunca se sirven desde un fallback.
 
@@ -207,7 +207,7 @@ Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo h
 |---|---|
 | Navegador / Caddy | Assets de Vite con hash: `Cache-Control: public, max-age=31536000, immutable`; `index.html` sin caché (`docker-production-containers`, `references/dockerfiles.md`). Respuestas de `/api/` autenticadas: sin caché compartida |
 | API autenticada | **Propuesta** para `T20` (ADR-0044 no fija encabezados de caché): `Cache-Control: no-store` por defecto en sesiones, HITL, fuentes, alertas y auditoría; excepción sólo con diseño explícito |
-| API pública | Sólo `/api/v1/meta/compliance` y `/health`; caché corta si se justifica |
+| API pública | Sólo `/api/v1/meta/compliance` y `/api/v1/health`; caché corta si se justifica |
 | LRU ROLAP | En proceso, TTL 300 s. **Propuesta**: incluir `data_version` (de `ops.publication`) en la clave, para que una publicación nueva no sirva resultados viejos. Clave con métrica, dimensiones y filtros validados por la allowlist; nunca con identidad del usuario porque el resultado no depende de ella |
 | Base | Índices y la capa Oro (ADR-0039) en lugar de cachés nuevas |
 | Redis, CDN, surrogate keys | No aplica (sin Redis por ADR-0044; ADR-0043 no incluye CDN) |

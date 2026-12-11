@@ -4,7 +4,7 @@ Antes de editar código o notebooks, leé [`AGENTS.md`](AGENTS.md), el [PRD](doc
 
 ## Entorno de desarrollo
 
-Requisitos: Python 3.10–3.13 y PostgreSQL 17 (opcional, sólo para pruebas marcadas `postgres`).
+Requisitos: Python 3.10–3.13 (3.12–3.13 desde `T62`, ADR-0050) y PostgreSQL 17 (opcional, sólo para pruebas marcadas `postgres`).
 
 > **Toolchain decidida** ([ADR-0044](docs/adr/0044-internal-layered-modular-architecture.md) §10): **uv** reemplaza a `pip` y `venv` en todo lo Python (workspace en la raíz, `uv.lock` único, `uv sync --locked` y `uv run …`), y **pnpm** sobre **Node 26 LTS** es el único gestor para JavaScript/TypeScript (`pnpm install --frozen-lockfile`; no se usan npm ni yarn). La migración se implementa en `T55` (`SPEC-14`); hasta entonces rigen los pasos `pip` siguientes.
 
@@ -54,12 +54,14 @@ Ejecutar en el componente afectado antes de cerrar cualquier tarea:
 ```bash
 # vaaet-core/
 ruff check src tests
+lint-imports
 pyright --project ../pyrightconfig.json
 pytest tests -v --tb=short
 python -m compileall -q src tests
 
 # vaaet-persistence/
 ruff check src tests
+lint-imports
 pyright src
 pytest tests -v --tb=short -m "not postgres"
 python -m compileall -q src tests

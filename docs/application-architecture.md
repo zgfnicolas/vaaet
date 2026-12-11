@@ -1,8 +1,8 @@
 # Arquitectura de aplicación web y ciclo HITL — `vaaet-app`
 
-Estado: **Especificación aprobada para implementación por fases** (`vaaet-app/` permanece reservado sin código hasta iniciar la fase correspondiente) · Última actualización: 2026-12-06
+Estado: **Especificación aprobada para implementación por fases** (`vaaet-app/` permanece reservado sin código hasta iniciar la fase correspondiente) · Última actualización: 2026-12-10
 
-Este documento especifica la arquitectura funcional y técnica de la futura aplicación web (`vaaet-app/`), su integración con el almacén analítico Medallón ([analytics-architecture.md](analytics-architecture.md)), el sistema de diseño UX/UI ([design.md](design.md)) y su puente bidireccional con el laboratorio de 5 notebooks (`vaaet-ml/`). Se rige por [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md), [ADR-0022](adr/0022-agpl-public-demo-path.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md), [ADR-0037](adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [ADR-0044](adr/0044-internal-layered-modular-architecture.md), [ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) y [GLOSSARY.md](../GLOSSARY.md). La estructura interna de `vaaet-app/api` y `vaaet-app/web` (capas, worker, SSE, OpenAPI, Compose) se decide en ADR-0044, precisada por ADR-0049 para el framework, la SPA y la sesión, y no se repite acá.
+Este documento especifica la arquitectura funcional y técnica de la futura aplicación web (`vaaet-app/`), su integración con el almacén analítico Medallón ([analytics-architecture.md](analytics-architecture.md)), el sistema de diseño UX/UI ([design.md](design.md)) y su puente bidireccional con el laboratorio de 5 notebooks (`vaaet-ml/`). Se rige por [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md), [ADR-0022](adr/0022-agpl-public-demo-path.md), [ADR-0028](adr/0028-shared-postgresql-persistence-layer.md), [ADR-0037](adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [ADR-0044](adr/0044-internal-layered-modular-architecture.md), [ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md), [ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md), [ADR-0052](adr/0052-persisted-hitl-selection-and-blind-sampling-audit.md) y [GLOSSARY.md](../GLOSSARY.md). La estructura interna de `vaaet-app/api` y `vaaet-app/web` (capas, worker, SSE, OpenAPI, Compose) se decide en ADR-0044, precisada por ADR-0049 para el framework, la SPA y la sesión, y por ADR-0051 para cuentas, superficie HTTP, SSE y medios; no se repite acá.
 
 ---
 
@@ -11,9 +11,9 @@ Este documento especifica la arquitectura funcional y técnica de la futura apli
 ```mermaid
 flowchart LR
     subgraph WEB["vaaet-app (Docker Compose)"]
-        NEXT["React SPA estática (servida por Caddy)\n(UI, ECharts, Canvas HUD, HITL, Tableros)"]
+        SPA["React SPA estática (servida por Caddy)\n(UI, ECharts, Canvas HUD, HITL, Tableros)"]
         API["Django + Ninja: backend único y BFF (/api/v1 + SSE, RFC 9457, admin /ops/)\nApps: accounts | streams | hitl | alerts | analytics | ml_ops\nInstala vaaet-core + vaaet-persistence[analytics]"]
-        SRC["VideoSourcePort\n1. Replay 24/7 | 2. Carga clips | 3. RTSP/HLS"]
+        SRC["VideoSourcePort\n1. Conector Replay | 2. Carga de clips | 3. RTSP/HLS"]
         WRK["Worker de jobs\n(analysis_jobs, concurrencia 1)"]
     end
 
@@ -31,7 +31,7 @@ flowchart LR
         NB5["05_evaluate_models_and_eda (read-only 1..N)"]
     end
 
-    NEXT <-->|"mismo origen: REST /api/v1 + SSE\ncookie de sesión HttpOnly + CSRF"| API
+    SPA <-->|"mismo origen: REST /api/v1 + SSE\ncookie de sesión HttpOnly + CSRF"| API
     API --> SRC
     SRC --> WRK
     WRK -->|"telemetría y predicciones"| OLTP
@@ -57,20 +57,21 @@ flowchart LR
 
 Autenticación propia en Django sobre `postgres-oltp` con **sesiones de Django como BFF** ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md)); vencimientos y valores viven sólo en el ADR:
 
-- Contraseñas con Argon2 y bloqueo temporal por fallos con `django-axes`.
+- Contraseñas con Argon2, política NIST (mínimo 15 caracteres, lista de bloqueo, sin composición ni vencimiento) y bloqueo temporal por fallos con `django-axes`; el login responde igual ante credenciales inválidas y cuenta bloqueada ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §1–§2).
 - El navegador sólo tiene una **cookie de sesión opaca** (`HttpOnly`, `Secure`, `SameSite=Strict`); la sesión vive en PostgreSQL (esquema `vaaet_web`) y nunca hay un JWT en el navegador.
 - Toda mutación exige el token CSRF de Django en `X-CSRFToken` y un `Origin` del mismo origen. Sin CORS.
 - Revocar es borrar la sesión: rige en el siguiente request, también en los heartbeats SSE. Cambiar el rol, desactivar la cuenta o resetear la contraseña borra todas las sesiones del usuario.
 - Los endpoints exigen **permisos** (`require(Permission.X)`), no roles ([ADR-0046](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) §3).
 - La SPA obtiene rol y permisos de `GET /api/v1/auth/me`; sus guardas son sólo UX.
-- La gestión de usuarios se hace en el admin de Django (`/ops/`), sólo para `super_admin`.
+- La gestión de usuarios se hace en la **Consola `/ops/`** (admin de Django), con `users:manage`: alta (con **Pseudónimo de revisión** generado), rol, desactivación (las cuentas no se borran), reset con contraseña temporal y revocación de sesiones. El primer `super_admin` lo crea `db-migrate` con `manage.py bootstrap_super_admin`, y nunca se puede desactivar ni degradar al último.
+- Cada persona ve y cierra sus sesiones y cambia su contraseña en `/account`; tras un reset, la API sólo admite ese cambio (`password_change_required`).
 - El JWT EdDSA queda reservado para servicios internos o clientes que no son navegador, con sus disparadores (ADR-0049 §10).
 
 **La matriz de permisos y el catálogo vigentes viven sólo en [roles.md](roles.md)**; esta tabla resume módulos:
 
 | Perfil web | Responsabilidad principal | Módulos habilitados |
 |---|---|---|
-| `super_admin` | Gobierno global del sistema | Gestión de cuentas/roles, Gestor de Fuentes de Video, políticas de retención/seguridad, rollback OLAP y apagado seguro de demo |
+| `super_admin` | Gobierno global del sistema | Gestión de cuentas/roles en la Consola `/ops/`, Gestor de Fuentes de Video, rollback OLAP y panel de gobernanza de sólo lectura |
 | `admin` | Operación diaria de plataforma | Reglas globales de alertas, Gestor de Fuentes de Video, visualización de la revisión activa del modelo y supervisión operativa |
 | `operator` | Monitoreo en vivo del tránsito | **Stream de monitoreo**, control instantáneo de **Superposición visual (HUD)** en `<canvas>` y centro de alertas operativas |
 | `hitl_reviewer` | Supervisión humana del modelo | Todo lo de `operator` + **Bandeja HITL** (**Triage prioritario** y **Muestreo ciego**), emitiendo **Etiquetas validadas** y **Accidente confirmado** |
@@ -83,19 +84,19 @@ Autenticación propia en Django sobre `postgres-oltp` con **sesiones de Django c
 
 1. **Desacoplamiento de video y HUD**:
    - `vaaet-core` mantiene su pipeline síncrono (`RN-03`) y agrega exportación opcional de trazas por cuadro (`FrameOverlay`: `frame_idx`, `timestamp_ms`, bounding boxes, `track_id`, clase vehicular y velocidad estimada) sin quemar píxeles.
-   - El video se sirve en **H.264 limpio** para `<video>` HTML5.
-   - La API emite por **SSE** los `FrameOverlay` y cierres de **Ventana operativa** (cada 60 s con **Estado de circulación** `0..2`, confianza y `accident_rule_triggered`). La SPA dibuja la **Superposición visual (HUD)** sobre `<canvas>` con encendido/apagado de latencia cero.
+   - El video se sirve en **H.264 limpio** para `<video>` HTML5. Caddy lo sirve desde el volumen de medios en `/media/*`, con `Range`, después de validar la **Sesión de acceso** y el permiso con `forward_auth` a `GET /api/v1/auth/media-check` ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §5).
+   - La API emite por **SSE** (`GET /api/v1/events?topics=overlay:{source_id}`) los `FrameOverlay` y cierres de **Ventana operativa** (cada 60 s con **Estado de circulación** `0..2`, confianza y `accident_rule_triggered`). La SPA dibuja la **Superposición visual (HUD)** sobre `<canvas>` con encendido/apagado de latencia cero.
 2. **Interfaz general con 3 conectores intercambiables (`super_admin` / `admin`)**:
-   - **Conector 1 — Replay de Clips Autorizados** *(predeterminado en Demo AWS)*: bucle continuo determinista a 30 FPS con trazas pre-calculadas por `vaaet-core`.
-   - **Conector 2 — Carga manual de Clips (`.mp4` / H.264 acotados)**: procesamiento bajo demanda en el worker de jobs (cola `vaaet_ops.analysis_jobs`, concurrencia 1; clips ≤ 200 MB y ≤ 120 s, ADR-0044) con salida persistida y comprobante transaccional (`RN-13`).
-   - **Conector 3 — Conexión RTSP / HLS autenticada**: ingesta segmentada en ventanas cerradas de 60 s, cada una procesada como job por el worker, con reconexión exponencial y rotación automática de `continuity_id` ante cortes > 90 s (`RN-02`) para cámaras autorizadas. Queda prohibido el scraping de YouTube en la nube (`ADR-0037`).
+   - **Conector 1 — Conector Replay** *(predeterminado en Demo AWS)*: bucle continuo determinista a 30 FPS con trazas pre-calculadas por `vaaet-core`.
+   - **Conector 2 — Conector de Carga de clips (`.mp4` / H.264 acotados)**: procesamiento bajo demanda en el worker de jobs (cola `vaaet_ops.analysis_jobs`, concurrencia 1; clips ≤ 200 MB y ≤ 120 s, ADR-0044; como máximo 2 jobs pendientes por usuario, ADR-0051 §5) con salida persistida y comprobante transaccional (`RN-13`).
+   - **Conector 3 — Conector RTSP/HLS** (conexión autenticada): ingesta segmentada en ventanas cerradas de 60 s, cada una procesada como job por el worker, con reconexión exponencial y rotación automática de `continuity_id` ante cortes > 90 s (`RN-02`) para cámaras autorizadas. Queda prohibido el scraping de YouTube en la nube (`ADR-0037`).
 
 ---
 
 ## 4. Centro de alertas configurables
 
 - **Reglas configurables en `JSONB`**: cada regla define condición (p. ej. **Candidato de incidente**, `Congested` sostenido $\ge K$ min, frescura `gold` > 60 min o **Deriva de covariables** `PSI > 0,20`), severidad y **ventana anti-spam (*cooldown*)**.
-- **Entrega**: centro de notificaciones en vivo por **SSE** + **Webhook saliente opcional** (Telegram, Discord, Slack o SMTP) con carga útil redactada sin URLs firmadas, secretos ni imágenes de video.
+- **Entrega**: centro de notificaciones en vivo por **SSE** (topic `alerts`) + **Webhook saliente opcional** (Telegram, Discord o Slack; sin SMTP) con carga útil redactada sin URLs firmadas, secretos ni imágenes de video. Lo envía el worker, nunca el request: hasta 3 intentos con espera exponencial y tope de 30 s, con el resultado en `delivery_status`; `AlertRuleEditor` puede encolar un envío de prueba ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §6).
 
 ---
 
@@ -103,8 +104,9 @@ Autenticación propia en Django sobre `postgres-oltp` con **sesiones de Django c
 
 1. **Feedback humano centralizado en la Web App (`hitl_reviewer`)**:
    - **Triage prioritario**: encola toda **Ventana operativa** con `accident_rule_triggered = true`, abstención (`decision_abstained`) o `confidence < VAAET_HITL_TRIAGE_CONFIDENCE` (0,60 por defecto). Presenta video con contexto `±2 min` y telemetría objetiva bajo el rótulo neutro *«Revisión prioritaria»*, **ocultando la clase y probabilidades del MLP hasta que el revisor envía su Etiqueta validada**.
-   - **Muestreo ciego (`VAAET_HITL_BLIND_RATE`, 10 % por defecto; rango válido 5–10 %)**: encola ventanas rutinarias de alta certeza para auditar errores silenciosos y nutrir el **Conjunto reservado (Holdout)**.
-   - Para marcar `3: Accidente confirmado`, la UI y el backend exigen `notes` no vacía y confirmación de contexto temporal (`RN-05`). La escritura es *append-only* en `vaaet_feedback.human_validations` con comprobante transaccional (`RN-10`).
+   - **Muestreo ciego (`VAAET_HITL_BLIND_RATE`, 10 % por defecto; rango válido 5–10 %)**: elige al azar, con probabilidad uniforme y semilla registrada, ventanas **no priorizadas**, sin filtrar por certeza, para la **auditoría de errores silenciosos**. No alimenta el **Conjunto reservado (Holdout)**, que sigue siendo de clips completos ([ADR-0052](adr/0052-persisted-hitl-selection-and-blind-sampling-audit.md)).
+   - *(Planificado, `T12` y `T22`)* Cada selección queda en `vaaet_ops.hitl_sample`, y cada validación registra su `review_mode` (`priority`, `blind` o `lab`) y `review_source = 'web'`.
+   - Para marcar `3: Accidente confirmado`, la UI y el backend exigen `notes` no vacía y confirmación de contexto temporal (`RN-05`). La escritura es *append-only* en `vaaet_feedback.human_validations` (`RN-09`) con comprobante transaccional (`RN-13`).
 2. **Disparo controlado del reentrenamiento (`ml_engineer` → Laboratorio)**:
    - No hay reentrenamiento ni promoción automáticos. Cuando el panel de rendimiento/deriva de la web muestra degradación (`PSI > 0,20`, caída en Kappa/F1 o aumento de abstenciones) o suficiente soporte nuevo, `ml_engineer` registra un **Corte de reentrenamiento** (`cut_id` inmutable con timestamp y motivo).
    - Al abrir `03_retrain_hitl_classifier.ipynb` (en **VS Code con extensión `Google.colab`** o en **Colab Web**), el notebook ya recibe el lote con las **Etiquetas validadas** resueltas —nunca interrumpe para pedir feedback humano—, aplica **Memoria proxy decreciente** por clase (`300/300/100`), preserva `float64` sin JSON intermedio (`RN-11`, `RN-13`), muestra un tablero claro de OKRs/KPIs + semáforo de gates y exporta el bundle `candidate`.
@@ -123,12 +125,17 @@ Respaldados por `postgres-olap`, `contracts/metrics.yml` y `vaaet-persistence[an
 
 ## 7. Contrato HTTP preliminar (`/api/v1`, errores RFC 9457)
 
-| App de Django | Endpoints base | Roles mínimos |
+Cada endpoint exige un **permiso** del catálogo de [roles.md](roles.md) §5, nunca un rol. Los detalles de autenticación, SSE, medios y jobs están en ADR-0049 §6 y [ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §2 y §5.
+
+| App de Django | Endpoints base | Permiso |
 |---|---|---|
-| `accounts` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`, `POST /api/v1/auth/password` (ADR-0049 §6); gestión de usuarios en el admin `/ops/` | Público / sesión válida / `super_admin` (admin) |
-| `streams` | `GET/POST/PATCH /api/v1/sources`, `POST /api/v1/sources/{id}/control`, `GET /api/v1/sources/{id}/events` (SSE), `POST /api/v1/jobs/analyze-clip` | `operator` (lectura) / `super_admin`, `admin` (gestión) |
-| `alerts` | `GET/PUT /api/v1/alerts/rules`, `GET /api/v1/alerts/history` | `operator` / `admin` |
-| `hitl` | `GET /api/v1/hitl/queue?mode=priority|blind`, `POST /api/v1/hitl/validations` | `hitl_reviewer` |
-| `analytics` | `GET /api/v1/analytics/health`, `POST /api/v1/analytics/query` (*allowlist* `metrics.yml`), `GET /api/v1/analytics/mining/{eda|stl|outliers|clusters|markov}`, `POST /api/v1/analytics/runs`, `POST /api/v1/analytics/rollback` (encolan en `ops.run_requests`; los ejecuta `olap-runner`) | Lectura: `data_engineer`, `ml_engineer`, `super_admin` · corridas/rollback: `data_engineer`, `super_admin` |
-| `ml_ops` | `GET /api/v1/ml/performance`, `GET /api/v1/ml/drift`, `GET/POST /api/v1/ml/retraining-cuts`, `GET /api/v1/ml/active-revision` | `ml_engineer`; revisión activa (sólo lectura): `ml_engineer`, `admin`, `super_admin` |
-| `platform` (no es dominio) | `GET /health`, `GET /api/v1/meta/compliance` | Público |
+| `accounts` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login` · `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`, `POST /api/v1/auth/password` · `GET /api/v1/auth/media-check` (`forward_auth` de Caddy) | Público · sesión válida · sesión válida y permiso del recurso pedido |
+| `accounts` (Consola `/ops/`) | Admin de Django: cuentas, roles, resets y sesiones | `users:manage` |
+| `streams` | `GET /api/v1/sources` · `POST/PATCH /api/v1/sources`, `POST /api/v1/sources/{id}/control`, `POST /api/v1/jobs/analyze-clip`, `GET /api/v1/jobs/{id}` | `monitor:view` · `sources:manage` |
+| `streams` (SSE) | `GET /api/v1/events?topics=overlay:{source_id},alerts,jobs` (única vista async) | `monitor:view` para `overlay:*` y `alerts`; `sources:manage` para `jobs` |
+| `alerts` | `GET /api/v1/alerts/history` · `GET/POST /api/v1/alerts/rules`, `PUT /api/v1/alerts/rules/{id}`, `POST /api/v1/alerts/rules/{id}/test` | `monitor:view` · `alerts:configure` |
+| `hitl` | `GET /api/v1/hitl/queue?mode=priority|blind`, `POST /api/v1/hitl/validations`; contexto ±2 min por `/media/*` | `hitl:review` |
+| `analytics` | `GET /api/v1/analytics/health`, `POST /api/v1/analytics/query` (*allowlist* `metrics.yml`), `GET /api/v1/analytics/mining/{eda|stl|outliers|clusters|markov}`, `GET /api/v1/analytics/quarantine` · `POST /api/v1/analytics/runs`, `POST /api/v1/analytics/rollback` (sólo encolan en `ops.run_requests`: `202`, o `409` si hay un pedido igual pendiente), `PATCH /api/v1/analytics/quarantine/{id}` | `analytics:read` · `medallion:operate` |
+| `ml_ops` | `GET /api/v1/ml/active-revision` · `GET /api/v1/ml/performance`, `GET /api/v1/ml/drift`, `GET/POST /api/v1/ml/retraining-cuts` | `model:view` · `ml:audit` |
+| `platform` (no es dominio) | `GET /api/v1/health`, `GET /api/v1/meta/compliance` | Público |
+| `platform` (panel de gobernanza) | Datos de `/admin/governance`: checklist AGPL, tag publicado, revisión activa y salud (sólo lectura) | `governance:view` |

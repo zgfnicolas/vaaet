@@ -7,14 +7,14 @@ Aplica sólo cuando SPEC-06/07/08 habiliten el código. Hasta entonces `vaaet-ap
 ```python
 # Sin secretos por defecto; validada una sola vez al arrancar.
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(extra="forbid", frozen=True)
+    model_config = SettingsConfigDict(env_prefix="VAAET_", extra="ignore", frozen=True)
 
-    environment: Literal["dev", "demo"]
+    env: Literal["dev", "test", "demo"] = "dev"
     model_revision: str  # VAAET_MODEL_REVISION=model/prod-vX.Y.Z; "latest" se rechaza
-    database_url: SecretStr
+    # Credenciales: las VAAET_DB_* existentes por rol SQL, como SecretStr; no hay VAAET_DATABASE_URL
 ```
 
-`pydantic-settings` es una dependencia nueva del ticket de SPEC-06; los settings de Django se construyen desde este objeto. Al arrancar (`config/asgi.py`, antes de aceptar tráfico): validar settings, rechazar `latest` y llamar a `validate_manifest()` sobre el bundle que `model-init` ya materializó en el volumen de sólo lectura, antes de aceptar tráfico (`RN-06`, ADR-0044 §6); si falla, el proceso no arranca. La API nunca descarga el bundle.
+Es una forma reducida: la clase completa vive en `django-web-architecture-patterns-python` §4. `pydantic-settings` ya está aprobado para la API (ADR-0049); los settings de Django se construyen desde este objeto. Al arrancar (`config/asgi.py`, antes de aceptar tráfico): validar settings, rechazar `latest` y llamar a `validate_manifest()` sobre el bundle que `model-init` ya materializó en el volumen de sólo lectura, antes de aceptar tráfico (`RN-06`, ADR-0044 §6); si falla, el proceso no arranca. La API nunca descarga el bundle.
 
 ## Pydantic sólo en el borde
 
@@ -22,14 +22,17 @@ class Settings(BaseSettings):
 class HitlDecisionBody(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
-    label: Literal["Normal", "Reduced", "Congested", "Accident"]
-    note: Annotated[str, Field(max_length=2000)] = ""
+    prediction_id: int
+    validated_state: Annotated[int, Field(ge=0, le=3)]   # 0..2 y 3 = Accident (data-model.md)
+    notes: Annotated[str, Field(max_length=2000)] = ""
+    incident_context_reviewed: bool = False
 
-    def to_domain(self, *, reviewer_id: str) -> HumanValidation:
-        ...  # dataclass de vaaet_persistence; Accident sin nota se rechaza en el dominio (RN-05)
+    def to_domain(self, *, reviewer_id: str, review_mode: str) -> HumanValidation:
+        # reviewer_id es el Pseudónimo de revisión de la cuenta; review_mode sale de hitl_sample (ADR-0052).
+        ...  # Accident sin nota o sin contexto revisado se rechaza en el dominio (RN-05)
 ```
 
-Los literales deben coincidir con los estados del core; un test lo verifica comparando contra la constante del core en vez de duplicar la lista a mano en el test.
+Los valores de `validated_state` deben coincidir con los estados del core; un test lo verifica comparando contra la constante del core en vez de duplicar la lista a mano en el test.
 
 ## RFC 9457 en un único lugar
 

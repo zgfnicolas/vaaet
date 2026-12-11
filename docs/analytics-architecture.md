@@ -1,6 +1,6 @@
 # Arquitectura analítica, Data Warehousing Medallón y minería de datos — VAAET
 
-Estado: **Normativo — objetivo** (*planificado* en `SPEC-04`/`SPEC-05`; nada de este documento está implementado todavía) · Última actualización: 2026-12-06
+Estado: **Normativo — objetivo** (*planificado* en `SPEC-04`/`SPEC-05`; nada de este documento está implementado todavía) · Última actualización: 2026-12-10
 
 Este documento detalla la plataforma analítica de VAAET gobernada por [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), con ubicación de código, contenedores y roles definidos en [ADR-0044](adr/0044-internal-layered-modular-architecture.md), y alineada con el vocabulario de [GLOSSARY.md](../GLOSSARY.md). Las definiciones ejecutables viven en [`contracts/metrics.yml`](../contracts/metrics.yml) y [`contracts/sources.yml`](../contracts/sources.yml).
 
@@ -36,7 +36,7 @@ Para respetar la regla de **no unir hechos de distinto grano sin control de card
 | Tabla de hechos | Grano declarado | Tipo | Medidas clave |
 |---|---|---|---|
 | `gold.fct_traffic_minute` | 1 fila por **Ventana operativa** (`clip_id`, `record_time`) | Transaccional por minuto | `avg_speed` (`float64`), conteos vehiculares aditivos (`count_*`, `total_vehicles`), `heavy_vehicle_count`, `speed_measurement_quality`, `measurement_reliable`, `is_extreme`, `outlier_score` |
-| `gold.fct_model_evaluation_minute` | 1 fila por `(Ventana operativa, model_revision)` | Transaccional por evaluación | `traffic_state` (`0..2`), `confidence`, `probability_margin`, `decision_abstained`, `accident_rule_triggered`, `validated_state` (`0..3`, nullable si no revisada), `review_mode` (`priority` / `blind`) |
+| `gold.fct_model_evaluation_minute` | 1 fila por `(Ventana operativa, model_revision)` | Transaccional por evaluación | `traffic_state` (`0..2`), `confidence`, `probability_margin`, `decision_abstained`, `accident_rule_triggered`, `validated_state` (`0..3`, nullable si no revisada), `review_mode` (`priority` / `blind` / `lab`, desde `human_validations.review_mode`, [ADR-0052](adr/0052-persisted-hitl-selection-and-blind-sampling-audit.md)) |
 
 *Regla de medidas no aditivas*: ratios como `heavy_vehicle_ratio`, `congestion_rate_pct` o `model_f1_macro_hitl` se recalculan siempre desde numerador y denominador agregados en SQL o Python; nunca se promedian porcentajes precalculados.
 
@@ -54,7 +54,7 @@ Para respetar la regla de **no unir hechos de distinto grano sin control de card
 
 ### 2.3 Cuarentena vs. valores extremos
 
-- **Errores técnicos → `quarantine.telemetry_rejections`**: filas con clave nula, conteos negativos, `total_vehicles` incoherente o timestamps fuera de dominio se desvían con `rule_violated`, `payload`, `run_id` y `status` (`pending | fixed | discarded`). Nunca se reintentan ciegamente ni se descartan sin registro.
+- **Errores técnicos → `quarantine.telemetry_rejections`**: filas con clave nula, conteos negativos, `total_vehicles` incoherente o timestamps fuera de dominio se desvían con `rule_violated`, `payload`, `run_id` y `status` (`pending | fixed | discarded`). Nunca se reintentan ciegamente ni se descartan sin registro. La API las lee con `vaaet_olap_reader_role` y cambia su estado con `PATCH /api/v1/analytics/quarantine/{id}` (`medallion:operate`, `vaaet_olap_operator_role`; [ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §3).
 - **Valores extremos genuinos → se conservan y marcan**: un pico real de congestión o una caída abrupta de velocidad jamás se borra; se anota con `is_extreme = true` y `outlier_score` para interpretación diagnóstica.
 
 ---
@@ -106,7 +106,8 @@ Toda la analítica estadística corre en Python sobre `DataFrame float64` (módu
    - **Clustering (`K-Means` / `GMM`) validado por estabilidad bootstrap (`ARI` promedio + `Silhouette`)** para descubrir regímenes empíricos del puente y contrastarlos contra las 3 clases del MLP;
    - **Cadenas de Markov empíricas**: matriz de transición `Normal ⇄ Reduced ⇄ Congested` y distribución de tiempos de permanencia por estado.
 4. **Fiabilidad y deriva del modelo (`ml_engineer`)**:
-   - **PSI** y test **Kolmogorov–Smirnov (KS)** por feature contra la línea base del bundle vigente;
+   - **PSI** (implementación única en `vaaet-core`, [ADR-0047](adr/0047-shared-psi-in-core-and-bundle-drift-reference.md)) y test **Kolmogorov–Smirnov (KS)** por feature contra la línea base del bundle vigente;
+   - **auditoría de errores silenciosos**: tasa de desacuerdo modelo–persona en las ventanas del **Muestreo ciego**, con intervalo de confianza (ADR-0052);
    - **ECE** (calibración), tasa de abstención, **Kappa de Cohen** y **F1-macro** sobre `effective_human_labels`.
 5. **Regla de visualización y storytelling**:
    - Toda vista de la SPA y de los notebooks declara unidad, período, filtros, definición desde `contracts/metrics.yml`, frescura y completitud; separa explícitamente lo **observado** de lo **estimado/simulado** y nunca presenta correlaciones como causalidad.

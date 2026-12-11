@@ -78,10 +78,10 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 - Contraseñas con **Argon2** y bloqueo tras 5 fallos (`django-axes`); sesión de Django en `__Host-vaaet_session` (`HttpOnly`, `Secure`, `SameSite=Strict`) y CSRF en `__Host-vaaet_csrf` más `Origin` en toda mutación, sin CORS, en `demo` (ADR-0049 §4); logout, cambio de rol y desactivación borran las sesiones y el siguiente request y el heartbeat SSE lo notan; vencimientos de 60 min de inactividad y 8 h absolutos. La `SECRET_KEY` vive en SSM y se monta como archivo, nunca en la imagen, el repo, variables de entorno ni la base. `/ops/` sólo admite `super_admin`. `manage.py check --deploy` sin advertencias. El bloqueo por cuenta + IP es requisito previo a producción (ADR-0049 §5).
 - RBAC de 6 roles con **fallo cerrado** (`403` por defecto) en cada endpoint; matriz positiva y negativa probada (SPEC-06). Autorización por objeto donde hay recursos por usuario.
 - Errores **RFC 9457** redactados: sin trazas, SQL, rutas internas ni nombres de tabla.
-- Cada operación usa el **rol SQL de mínimo privilegio** de [`docs/roles.md`](../../../docs/roles.md) (p. ej. `vaaet_reviewer_role` para HITL, `vaaet_inference_role` para el worker, `vaaet_olap_reader_role` para la capa semántica, o el rol que definan SPEC-04/SPEC-06 para auth y alertas); nunca superuser (`RN-12`).
+- Cada operación usa el **rol SQL de mínimo privilegio** de [`docs/roles.md`](../../../docs/roles.md) (p. ej. `vaaet_reviewer_role` para HITL, `vaaet_inference_role` para el worker, `vaaet_olap_reader_role` para la capa semántica, `vaaet_web_role` para el ORM de Django y `vaaet_app_runtime_role` para fuentes, alertas y jobs); nunca superuser (`RN-12`).
 - Uploads de clips: tamaño y duración acotados, tipo validado en el servidor, nombres generados por el servidor, nada servido desde el directorio de upload.
 - Webhooks de alertas: payload redactado (sin DSN, URLs firmadas, imágenes), timeouts cortos, sin reintentos infinitos.
-- Rate limit en `/auth/login` y en la carga de clips (el worker CPU es el recurso más caro).
+- Abuso: bloqueo por cuenta de `django-axes` en el login y máximo 2 jobs pendientes por usuario en la carga de clips, con `429` (ADR-0051 §5); el rate limit por IP es requisito previo a producción, no de la demo.
 - Imágenes sin root, sin secretos, base fijada; `.dockerignore` excluye `.env`, videos y cachés.
 - Superficie de red de la demo: sólo 443 y 80 (ACME/redirección); sin 22; PostgreSQL no publicado; IMDSv2 con hop limit 1.
 
@@ -110,7 +110,7 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 ### 5.5 Flujos críticos y fallas
 - Recorrido completo por rol en Compose `dev` (T37) y una vez en la demo real (T54, `needs-human`).
 - SSE: reconexión tras corte, indicador `LIVE` veraz, funciona detrás de Caddy (sin buffering).
-- Fallas simuladas: PostgreSQL caído (`/health` lo refleja), bundle corrupto (no arranca), sesión vencida a mitad de una validación (no se pierde lo escrito), upload cortado.
+- Fallas simuladas: PostgreSQL caído (`/api/v1/health` lo refleja), bundle corrupto (no arranca), sesión vencida a mitad de una validación (no se pierde lo escrito), upload cortado.
 - Estados de UI: cargando/éxito/error con mensaje derivado del RFC 9457, no "Something went wrong".
 
 ### 5.6 Accesibilidad y dispositivos

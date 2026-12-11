@@ -1,6 +1,6 @@
 # Arquitectura de software (SAD) — VAAET
 
-Estado: **Normativo** (lo marcado *planificado* es objetivo aprobado; el resto está vigente) · Última actualización: 2026-12-06
+Estado: **Normativo** (lo marcado *planificado* es objetivo aprobado; el resto está vigente) · Última actualización: 2026-12-10
 
 Este documento describe la arquitectura implementada y la frontera objetivo aprobada del monorepo VAAET usando la estructura reducida de **arc42** y diagramas **C4 (niveles 1 y 2)**. Las decisiones individuales viven en [`adr/README.md`](adr/README.md), el stack y entornos en [`stack.md`](stack.md), la arquitectura de aplicación en [`application-architecture.md`](application-architecture.md), el sistema de diseño UX/UI en [`design.md`](design.md), la plataforma analítica Medallón en [`analytics-architecture.md`](analytics-architecture.md) y el vocabulario canónico en [`GLOSSARY.md`](../GLOSSARY.md).
 
@@ -17,7 +17,7 @@ En orden de prioridad (ver [RNF en el PRD](prd.md)):
 
 ## 2. Restricciones
 
-- **Runtime**: Python 3.10–3.13; ejecución del laboratorio por igual en Google Colab Web o en VS Code mediante la extensión oficial `Google.colab` con GPU gestionada y no garantizada.
+- **Runtime**: Python 3.10–3.13 (3.12–3.13 según [ADR-0050](adr/0050-python-3-12-baseline-for-the-monorepo.md), pendiente de `T62`); ejecución del laboratorio por igual en Google Colab Web o en VS Code mediante la extensión oficial `Google.colab` con GPU gestionada y no garantizada.
 - **Pipeline de visión**: procesamiento finito *Pipe-and-Filter* síncrono y ordenado sin colas ni concurrencia implícita (`RN-03`).
 - **Frontera `vaaet-app/`**: reservada sin código ejecutable hasta iniciar la fase correspondiente del [roadmap](roadmap.md); el serving con Ultralytics YOLO exige cumplir la vía pública `AGPL-3.0-only` o licencia Enterprise (`RN-14`, `ADR-0022`).
 - **Activos privados y fuentes externas**: videos SISE, calibraciones locales, credenciales y binarios `.pt`/`.keras`/`.joblib` no se versionan en Git ni se exponen en demos públicas; queda descartado el scraping de YouTube en la nube (`ADR-0037`).
@@ -68,7 +68,7 @@ flowchart TB
     PERS --> OLAP[("postgres-olap\nbronze | silver+quarantine\ngold (swap atómico) | ops")]
     ML -. "DVC CLI" .-> R2[("Cloudflare R2\nvaaet-registry")]
 
-    NEXT["React SPA (Planificado)"] -. "/api/v1 + SSE (mismo origen)" .-> API["Django + Ninja, backend único (Planificado)"]
+    SPA["React SPA (Planificado)"] -. "/api/v1 + SSE (mismo origen)" .-> API["Django + Ninja, backend único (Planificado)"]
     API -. "futuro" .-> CORE
     API -. "futuro" .-> PERS
     API -. "analysis_jobs + LISTEN/NOTIFY" .-> WRK["Worker de jobs (Planificado)"]

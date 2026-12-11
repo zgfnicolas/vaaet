@@ -59,10 +59,10 @@ Ejemplos completos en `references/dockerfiles.md` (api/worker, olap-runner, mode
 - Base `python:3.12-slim-bookworm@sha256:…` para `api`/`worker` (piso 3.12 en `vaaet_api`, ADR-0044 §5); `olap-runner` y `db-migrate` usan la misma minor para compartir caché.
 - Stage de build con el binario de `uv` copiado de su imagen oficial por digest; `uv sync --locked --no-dev --no-install-workspace --package <miembro>` primero (sólo manifiestos y `uv.lock`, para cachear dependencias) y después el código con `uv sync --locked --no-dev --no-editable --package <miembro>`. `--mount=type=cache,target=/root/.cache/uv`. `UV_COMPILE_BYTECODE=1`, `UV_LINK_MODE=copy`.
 - **PyTorch CPU-only** desde el índice oficial de PyTorch, declarado en `pyproject.toml`/`uv.lock` (no con `pip install` suelto en el Dockerfile). Sin librerías CUDA en `demo-cpu` (ADR-0042: perfil `demo-cpu`, `T44`/`T46`; imagen en `T39`). Como el `uv.lock` es único para todo el workspace y el laboratorio usa GPU, fijar el índice CPU sólo para la imagen (índices por extra/grupo con `conflicts` de uv o similar) es una decisión de dependencias de `T55`/`T39` que requiere aprobación; no la resuelvas en silencio.
-- Runtime: copia sólo el `.venv` y el código; `PATH=/app/.venv/bin:$PATH`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`; usuario numérico propio; `CMD` en forma exec (`["uvicorn", "vaaet_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]`).
+- Runtime: copia sólo el `.venv` y el código; `PATH=/app/.venv/bin:$PATH`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`; usuario numérico propio; `CMD` en forma exec (`["uvicorn", "vaaet_api.config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]`).
 - `opencv-python-headless` (ya es la variante del core): sin `libgl` ni X11 en la imagen. Paquetes de sistema en una sola capa con `--no-install-recommends` y limpieza de listas.
 
-**SPA (pnpm):** Node 26 por digest sólo en los stages de build, `corepack` con la versión de `packageManager`, `pnpm install --frozen-lockfile`, `vite build`; la imagen final es `caddy` con `dist/` copiado. No hay Node en runtime.
+**SPA (pnpm):** Node 26 por digest sólo en los stages de build, pnpm instalado en la versión exacta de `packageManager` (Node 26 ya no trae Corepack; ver `js-project-configuration`), `pnpm install --frozen-lockfile`, `vite build`; la imagen final es `caddy` con `dist/` copiado. No hay Node en runtime.
 
 **Metadatos:** labels OCI `org.opencontainers.image.source` (repo público), `revision` (SHA), `licenses="AGPL-3.0-only"`. Estos labels corresponden a la **vía pública AGPL** (ADR-0022) y sólo valen con el checklist completo; en `demo`, `source` apunta al tag público que expone `/api/v1/meta/compliance`. Una imagen bajo licencia Enterprise es otra vía, con sus propios metadatos, y no se publica en GHCR público.
 
@@ -85,14 +85,14 @@ Esqueleto en `references/compose.md`. Reglas:
 | `oltp_data`, `olap_data` | `/var/lib/postgresql/data` | layout de la imagen **17** (la 18 cambió a `/var/lib/postgresql`); verificá antes de cualquier upgrade mayor, que además es un ADR |
 | `model_bundle` | escribe `model-init`; `api`/`worker` con `:ro` | rollback = cambiar `VAAET_MODEL_REVISION` y reiniciar; los tags no se mueven |
 | `detector_weights`, `openvino_cache` | `worker` (y `api` si analiza) | se llenan al arrancar desde fuentes aprobadas; nunca en la imagen |
-| `media` | `worker` escribe segmentos H.264 + JSONL de `FrameOverlay`; `api` lee | compartido; limpieza por retención |
+| `media` | `worker` escribe segmentos H.264 + JSONL de `FrameOverlay`; `api` lee las trazas y `caddy` sirve el video en `/media/*` tras `forward_auth` (ADR-0051 §5) | compartido; limpieza por retención |
 | `minio_data` | perfil `dev-s3` | sólo desarrollo |
 
 Nada de negocio en la capa escribible del contenedor. Un volumen no es un backup: `pg_dump` según la skill `postgresql-engineering`. En `demo` las bases en un solo host son punto único de falla, aceptado para una ventana de 7 días (ADR-0043).
 
 ## 6. Salud, señales y ciclo de vida
 
-- **Healthchecks sin `curl`**: `python -c` con `urllib.request` contra `/health` (api) o un script del paquete; `pg_isready` para PostgreSQL.
+- **Healthchecks sin `curl`**: `python -c` con `urllib.request` contra `/api/v1/health` (api) o un script del paquete; `pg_isready` para PostgreSQL.
 - Liveness barata y sin base de datos (evita reinicios en cascada). La API sólo queda *ready* después de validar el bundle con `validate_manifest()`; si falla, **no arranca** (`RN-06`) y el contenedor sale con código distinto de 0.
 - Docker standalone no reinicia contenedores `unhealthy`; `restart: unless-stopped` actúa cuando el proceso termina. Si la app detecta un estado irrecuperable, que salga.
 - **Apagado**: SIGTERM → dejar de aceptar → cerrar streams SSE → cerrar engines → exit 0.
@@ -103,7 +103,7 @@ Nada de negocio en la capa escribible del contenedor. Un volumen no es un backup
 
 ## 7. Recursos
 
-La instancia demo es x86 Intel de 4–8 GB (ADR-0042, `docs/stack.md`): importar PyTorch y TensorFlow juntos ya consume buena parte. Fijá `mem_limit`, `cpus` y `pids_limit` en todos los servicios y medí antes de elegir números; punto de partida: `worker` el mayor presupuesto, `api` (que también carga el bundle) el segundo, `olap-runner` y `web` chicos, bases con `shm_size: 256m`. Que el runtime conozca el límite: TensorFlow y PyTorch con hilos acotados a los `cpus` asignados (`OMP_NUM_THREADS`, `TF_NUM_INTRAOP_THREADS`). Detectá OOM con `docker inspect -f '{{.State.OOMKilled}}'`. Disco: imágenes con TF + torch pesan varios GB; podá con `docker image prune` por antigüedad y vigilá `docker system df`.
+La instancia demo es x86 Intel de 4–8 GB (ADR-0042, `docs/stack.md`): importar PyTorch y TensorFlow juntos ya consume buena parte. Fijá `mem_limit`, `cpus` y `pids_limit` en todos los servicios y medí antes de elegir números; punto de partida: `worker` el mayor presupuesto, `api` (que también carga el bundle) el segundo, `olap-runner` y `caddy` chicos, bases con `shm_size: 256m`. Que el runtime conozca el límite: TensorFlow y PyTorch con hilos acotados a los `cpus` asignados (`OMP_NUM_THREADS`, `TF_NUM_INTRAOP_THREADS`). Detectá OOM con `docker inspect -f '{{.State.OOMKilled}}'`. Disco: imágenes con TF + torch pesan varios GB; podá con `docker image prune` por antigüedad y vigilá `docker system df`.
 
 ## 8. Logs y observabilidad
 

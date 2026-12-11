@@ -83,7 +83,7 @@ Para respetar la regla de **no unir hechos de distinto grano sin control de card
 - **Protección de concurrencia**: `pg_advisory_lock` por dataset impide ejecuciones simultáneas sobre la misma salida.
 - **Disparadores soportados**:
   - **Horario (`schedule`)**: timer/cron cada **30 min** (garantiza el SLO de frescura $\le 60\text{ min}$);
-  - **Por evento (`event`)**: al finalizar un análisis de clip del worker o un lote de validaciones HITL;
+  - **Por evento (`event`)**: al finalizar un análisis de clip del worker o un lote de validaciones HITL. El worker emite `NOTIFY` y la API inserta el pedido en `ops.run_requests` con `vaaet_olap_operator_role`; el worker no tiene credenciales sobre `postgres-olap` ([ADR-0053](adr/0053-implementation-precisions-for-vaaet-app-and-holdout.md) §2);
   - **Manual / Backfill (`manual | backfill`)**: invocado por `data_engineer` indicando explícitamente `logical_start` y `logical_end` (nunca `now()`).
 - **Ejecución** (ADR-0044): el runner vive en `vaaet_persistence.olap` y corre en el contenedor `olap-runner`. Extrae de `postgres-oltp` con `vaaet_olap_extractor_role` (`BEGIN READ ONLY`) y escribe en `postgres-olap` con `vaaet_olap_runner_role`. Los disparadores `event`, `manual`, `backfill` y los rollback llegan como filas en `ops.run_requests`, que inserta la API con `vaaet_olap_operator_role`; el runner las consume en cada ciclo. La API nunca ejecuta el pipeline.
 - **Resiliencia**: fallos transitorios de red/lock aplican reintento con *backoff* exponencial + *jitter*; datos inválidos van a cuarentena sin reintento; caídas a mitad de carga se recuperan por reejecución idempotente gracias al *overlap* + `ON CONFLICT DO NOTHING`.

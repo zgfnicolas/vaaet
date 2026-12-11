@@ -98,8 +98,8 @@ Comportamientos P0/P1 con su fuente de verdad (oráculo), las capas que aportan 
 | JOB-01 *(SPEC-07)* | Un job no se toma dos veces (`FOR UPDATE SKIP LOCKED`) y se recupera sin latido | P0 | `docs/testing.md` | integración `postgres` con dos conexiones | — |
 | ACC-01 *(T20+)* | Política de contraseñas (rechaza menos de 15 caracteres, comunes, «vaaet», email y pseudónimo; acepta 64); `bootstrap_super_admin` no crea un segundo `super_admin`; no se puede desactivar, degradar ni borrar al último `super_admin` activo ni desactivarse a sí mismo, tampoco desde `/ops/`; tras un reset, todo endpoint salvo `auth/me`, `auth/password` y `auth/logout` responde `403 password_change_required`; el pseudónimo se genera (`rev-` + 8 base32), no se edita y no admite `@`; las cuentas no se borran; `POST /auth/password` con errores → `422` por campo | P0 | ADR-0051 §1–§2 | integración API + `postgres` | — |
 | SSE-01 *(T24+)* | Un único stream `GET /api/v1/events`: un topic sin permiso → `403` antes de abrir; con `Last-Event-ID` se reemiten los eventos posteriores de los topics pedidos y, si el id salió del buffer, se emite `resync`; la sesión se comprueba cada 15 s aunque lleguen eventos continuos; el stream abierto renueva `last_activity` como máximo una vez por minuto y el tope de 8 h sigue | P0 | ADR-0051 §4–§5 | integración API | — |
-| MEDIA-01 *(T24+, T34)* | `/media/*` sin sesión → `401`, sin el permiso del recurso (`monitor:view` o `hitl:review`) → `403`, con ambos → `200`/`206` con `Range`; Django no sirve el archivo | P0 | ADR-0051 §5 | integración API + E2E con Caddy | — |
-| HITL-04 *(T22+)* | El Muestreo ciego elige sólo ventanas no priorizadas, con probabilidad uniforme y semilla registrada (misma semilla, misma selección); cada selección queda una sola vez en `vaaet_ops.hitl_sample` y cada validación web guarda `review_mode` y `review_source = 'web'` | P0 | ADR-0052 | unit + integración `postgres` | — |
+| MEDIA-01 *(`media-check` en T20; Caddy en T24+, T34)* | `/media/*` sin sesión → `401`, sin el permiso del recurso (`monitor:view` o `hitl:review`) → `403`, con ambos → `200`/`206` con `Range`; Django no sirve el archivo | P0 | ADR-0051 §5 | integración API + E2E con Caddy | — |
+| HITL-04 *(T22+)* | El Muestreo ciego elige sólo ventanas no priorizadas, con probabilidad uniforme y semilla registrada (misma semilla, misma selección); cada selección queda una sola vez en `vaaet_ops.hitl_sample` y cada validación web guarda `review_mode` y `review_source = 'web'`. La Bandeja no filtra los clips del holdout; esa exclusión la prueba el lote de `03_` (`T63`, ADR-0053 §1) | P0 | ADR-0052 | unit + integración `postgres` | — |
 | ALERT-01 *(T23+)* | El webhook lo envía el worker con hasta 3 intentos y tope de 30 s, deja `delivery_status` y nunca incluye URLs firmadas, secretos ni video; la prueba de una regla encola un envío redactado (`202`) | P1 | ADR-0051 §6 | unit + integración | — |
 | JOB-02 *(T25)* | Un usuario con 2 jobs `queued` o `running` recibe `429` en el tercer upload; `GET /api/v1/jobs/{id}` exige `sources:manage` | P1 | ADR-0051 §5 | integración API | — |
 | MED-01 *(T27)* | `POST /analytics/runs` y `…/rollback` sólo encolan (`202`) y devuelven `409` con un pedido igual pendiente; `PATCH /analytics/quarantine/{id}` exige `medallion:operate` y sólo admite `pending` → `fixed`/`discarded` | P1 | ADR-0044 §6, ADR-0051 §3 y §5 | integración API + `postgres` | — |
@@ -121,7 +121,7 @@ workflow. No existe un paquete instalable raíz.
 ```bash
 python -m pip install -e "./vaaet-core[vision,inference,dev]"
 python -m pip install -e "./vaaet-persistence[admin,dev]"
-python -m pip install -e "./vaaet-ml[training,visualization,database,dev]"
+python -m pip install -e "./vaaet-ml[training,evaluation,visualization,database,dev]"
 python -m pip check
 ```
 

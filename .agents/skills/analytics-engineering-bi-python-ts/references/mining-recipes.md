@@ -247,7 +247,7 @@ Las rachas cortadas por el final de un `continuity_id` están censuradas: inform
 
 ## 9. Deriva (PSI + KS)
 
-La implementación de referencia del repo es `vaaet_ml.evaluation.drift._population_stability_index`: bins por cuantiles internos de la referencia, degradación a `centro ± ε` si la referencia es constante, `dropna`, suavizado `1e-6` sumado a los conteos y renormalizado. Según [ADR-0047](../../../../docs/adr/0047-shared-psi-in-core-and-bundle-drift-reference.md), `SPEC-05` lo mueve sin cambios a una función pública y pura de `vaaet-core`, que importan tanto `vaaet_ml` como `vaaet_persistence.mining`. No escribas una segunda implementación: antes de moverlo, fijá el resultado actual con una prueba numérica.
+La implementación de referencia del repo es `vaaet_ml.evaluation.drift._population_stability_index`: bins por cuantiles internos de la referencia, degradación a `centro ± ε` si la referencia es constante, `dropna`, suavizado `1e-6` sumado a los conteos y renormalizado. Según [ADR-0047](../../../../docs/adr/0047-shared-psi-in-core-and-bundle-drift-reference.md), `T43` lo mueve sin cambios a una función pública y pura de `vaaet-core`, que importan tanto `vaaet_ml` como `vaaet_persistence.mining`. No escribas una segunda implementación: antes de moverlo, fijá el resultado actual con una prueba numérica.
 
 ```python
 def feature_drift(reference: pd.Series, current: pd.Series, *, psi) -> dict[str, float]:

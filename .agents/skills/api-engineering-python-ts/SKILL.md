@@ -75,7 +75,7 @@ No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-g
 ### 3.3 Versionado
 
 - Un único consumidor propio (la web) que se despliega junto con la API: se evoluciona compatible dentro de `/api/v1` y no se crea `/v2` por un cambio.
-- `GET /api/v1/meta/compliance` y `GET /api/v1/health` son públicos: tratalos como contrato estable.
+- `GET /api/v1/meta/compliance` y `GET /api/v1/health` son públicos: tratalos como contrato estable. `GET /api/v1/meta/governance` (`T21`) exige `governance:view` (ADR-0053 §5).
 - `Deprecation` (RFC 9745) y `Sunset` (RFC 8594) sólo si aparecen consumidores externos.
 
 ## 4. Semántica y errores
@@ -144,7 +144,7 @@ progreso en vivo                   → evento SSE con el id del job
 
 - `NOTIFY` se emite **en la misma transacción** que el cambio y sólo se entrega si confirma: cumple el papel del outbox sin tabla extra. Lleva una señal chica (`source_id`, tipo, id, < 1 KB) y la API lee el detalle de la base.
 - Una notificación se **pierde** si la API no estaba escuchando (reinicio, conexión caída). Al (re)conectar el `LISTEN`, reconciliá leyendo de la base lo ocurrido desde el último id conocido. Sin eso, la web pierde eventos en silencio.
-- **Webhooks salientes de alertas** (`T23`): persistí primero el evento de alerta; la entrega la hace el worker, con timeout corto, hasta 3 intentos con espera exponencial y tope total de 30 s, resultado en `delivery_status` (ADR-0051 §6), sin SMTP, payload redactado (sin secretos, DSN, URLs firmadas ni imágenes) y registro del resultado. Las URLs de destino son configuración de `admin`: validá esquema `https` y bloqueá destinos privados o de metadata (`169.254.169.254`) **después** de resolver el DNS (SSRF), sin seguir redirecciones. Nunca prometas *exactly-once*: es "al menos una vez" y el receptor debe tolerar duplicados.
+- **Webhooks salientes de alertas** (`T23` entrega la función de envío en `vaaet_api.platform.webhooks`, sin Django y con la biblioteca estándar; ADR-0053 §3): persistí primero el evento de alerta con `delivery_status = 'pending'` (también la prueba de una regla, con `kind = 'test'`); la entrega la hace el worker desde `T25`, tomando los pendientes con `FOR UPDATE SKIP LOCKED`, con timeout corto, hasta 3 intentos con espera exponencial y tope total de 30 s, resultado en `delivery_status` (ADR-0051 §6), sin SMTP, payload redactado (sin secretos, DSN, URLs firmadas ni imágenes) y registro del resultado. Las URLs de destino son configuración de `admin`: validá esquema `https` y bloqueá destinos privados o de metadata (`169.254.169.254`) **después** de resolver el DNS (SSRF), sin seguir redirecciones. Nunca prometas *exactly-once*: es "al menos una vez" y el receptor debe tolerar duplicados.
 
 ## 7. Runtime
 
@@ -152,7 +152,7 @@ progreso en vivo                   → evento SSE con el id del job
 - **Un proceso**: no uses `--workers N` (rompe el fan-out SSE en memoria y los ring buffers). Escalar a más procesos exige mover el fan-out (ADR nuevo).
 - **SSE**: única vista `async`, `GET /api/v1/events?topics=overlay:{source_id},alerts,jobs` (cada topic con su permiso; `403` antes de abrir), sesión comprobada cada 15 s por reloj y renovación de actividad como máximo una vez por minuto (`auth-django-sessions-bff-python-ts` §3, ADR-0051 §4–§5), ring buffer por topic (900 eventos para `overlay:*`) con id de secuencia global, `Last-Event-ID` (si el id salió del buffer, evento `resync`), heartbeat de 15 s y buffering del proxy desactivado (Caddy `flush_interval -1`). Límite de conexiones SSE por usuario para que una pestaña olvidada no agote recursos.
 - **Uploads**: `UploadedFile` de Django (`File` de Ninja) hacia disco temporal en streaming (`FILE_UPLOAD_HANDLERS` con `TemporaryFileUploadHandler`), verificación de tamaño mientras se lee (no confiar en `Content-Length`), límite también en Caddy (`request_body max_size`), validación del contenedor y la duración antes de encolar, y archivo movido al volumen de medios sólo si pasa.
-- **Medios**: video y fotogramas no pasan por Django: Caddy sirve `/media/*` con `Range` después de un `forward_auth` a `GET /api/v1/auth/media-check`, que devuelve `204`, `401` o `403` según la sesión y el permiso (`monitor:view` o `hitl:review`; ADR-0051 §5).
+- **Medios**: video y fotogramas no pasan por Django: Caddy sirve `/media/*` con `Range` después de un `forward_auth` a `GET /api/v1/auth/media-check` (`T20`, ADR-0053 §4), que devuelve `204`, `401` o `403` según la sesión y el permiso (`monitor:view` o `hitl:review`; ADR-0051 §5).
 - **Timeouts**: Caddy ↔ uvicorn (`--timeout-keep-alive` mayor que el idle del proxy), `statement_timeout`/`lock_timeout` de los roles SQL, timeout de webhooks. SSE no lleva timeout de lectura del proxy (sí heartbeat).
 - **Apagado**: `--timeout-graceful-shutdown` menor que el `stop_grace_period` de Compose; al recibir SIGTERM, cerrar los streams SSE con un evento para que el apagado no espere conexiones eternas y cerrar el `LISTEN` y los engines.
 - **Health**: `GET /api/v1/health`, también para el healthcheck de Compose (ADR-0051 §5). Contenido sugerido: proceso vivo, bundle validado (`RN-06`) y base accesible, redactado y fuera de las métricas de negocio.

@@ -70,8 +70,8 @@ def _keys(obj):
         for item in obj:
             yield from _keys(item)
 
-async def test_queue_never_reveals_model_output(reviewer_client):
-    body = (await reviewer_client.get("/api/v1/hitl/queue?mode=priority")).json()
+def test_queue_never_reveals_model_output(reviewer_client):  # Client de Django, síncrono
+    body = reviewer_client.get("/api/v1/hitl/queue?mode=priority").json()
     assert FORBIDDEN.isdisjoint(set(_keys(body)))
 ```
 

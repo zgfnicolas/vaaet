@@ -11,7 +11,7 @@ Prioridades: seguridad y licencia → reproducibilidad y trazabilidad → correc
 
 ## 0. Estado y condiciones de uso
 
-- **Hoy no existe ningún Dockerfile ni `docker-compose.yml`.** Llegan por tickets de `SPEC-11`, en este orden: `T38` (bases, `db-migrate`, perfil `dev-s3`; bloqueado por `T55`), `T39` (Dockerfiles de `api`, de `caddy` con la SPA, `olap-runner`, `model-init` y smoke E2E), `T40` (perfil `demo`, verificador AGPL), `T53` (publicación en GHCR). Cada spec de las fases 1–3 agrega a Compose los servicios que introduce.
+- **Hoy no existe ningún Dockerfile ni `docker-compose.yml`.** Llegan por tickets de `SPEC-11`, en este orden: `T38` (bases, `db-migrate` y `.env.example`; bloqueado por `T55`), `T39` (perfil `dev-s3` con MinIO, Dockerfiles de `api`, de `caddy` con la SPA, `olap-runner`, `model-init` y smoke E2E), `T40` (perfil `demo`, verificador AGPL), `T53` (publicación en GHCR). Cada spec de las fases 1–3 agrega a Compose los servicios que introduce.
 - Las imágenes Python necesitan `uv.lock` (`T55`, `SPEC-14`); sin él no hay build reproducible. No escribas Dockerfiles con `pip install -e` como atajo.
 - `vaaet-app/` está bloqueado por el hook hasta `T20`/`T30`: los Dockerfiles de `api` y de `caddy` con la SPA viven ahí y se crean con esos tickets habilitados.
 - Agregar herramientas al CI (hadolint, Trivy, cosign, Renovate) o imágenes base nuevas es agregar dependencias: proponelo con evidencia y esperá aprobación.
@@ -30,7 +30,7 @@ Dockerfile + `.dockerignore` + fragmento de `docker-compose.yml`, completos y ej
 | `postgres-olap` | `postgres:17` por digest | — | permanente, reconstruible por backfill | sólo `127.0.0.1` en desarrollo |
 | `db-migrate` | imagen de `vaaet-persistence` con `[admin]` para Alembic; `manage.py migrate` necesita Django y `vaaet_api.accounts` (imagen de `api` o un segundo paso, a fijar en `T38`/`T39`) | identidad administradora | un solo uso: ambas cadenas Alembic + `provision-roles.sql` (incluye el esquema `vaaet_web` y `vaaet_web_role`) + `manage.py migrate --settings=vaaet_api.config.settings_migrate` sólo para `vaaet_web` (ADR-0049 §3 y §9; único servicio con `VAAET_ADMIN_DB_*`), idempotente | no |
 | `model-init` | mínima con `dvc[s3]`, **sin paquetes VAAET** | credenciales S3 de lectura | un solo uso: `dvc get` del tag `VAAET_MODEL_REVISION` a un volumen | no |
-| `api` | `vaaet_api` (`vaaet-core[vision,inference]`, `vaaet-persistence[analytics]`, extra planificado en `T13`) | engines por rol (ADR-0044 §8) | permanente, uvicorn **un proceso** (`vaaet_api.config.asgi`) | no (detrás de Caddy, o del proxy de Vite en desarrollo) |
+| `api` | `vaaet_api` (`vaaet-core[vision,inference]`, `vaaet-persistence[analytics]`, extra planificado en `SPEC-04`/`SPEC-05`) | engines por rol (ADR-0044 §8) | permanente, uvicorn **un proceso** (`vaaet_api.config.asgi`) | no (detrás de Caddy, o del proxy de Vite en desarrollo) |
 | `worker` | **misma imagen que `api`**, entrypoint `python -m vaaet_api.worker` | `vaaet_inference_role`, `vaaet_app_runtime_role` | permanente, concurrencia 1 | no |
 | `olap-runner` | imagen de `vaaet-persistence[analytics]` | `vaaet_olap_extractor_role` + `vaaet_olap_runner_role` | permanente, ciclo de 60 s + programado cada 30 min | no |
 | `minio` | perfil `dev-s3` | — | desarrollo | `127.0.0.1` |

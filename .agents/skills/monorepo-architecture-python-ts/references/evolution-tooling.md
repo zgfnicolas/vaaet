@@ -27,7 +27,7 @@ Leé este archivo sólo cuando un disparador de la §8 de `SKILL.md` se cumpla o
   run: uv run python -m vaaet_api.openapi_export
   working-directory: vaaet-app/api
 - name: Generar cliente TS
-  run: pnpm exec openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/shared/api/generated/vaaet-api-v1.ts
+  run: pnpm exec openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/shared/api/generated/vaaet-api-v1.d.ts
   working-directory: vaaet-app/web
 - name: Sin drift
   run: git diff --exit-code contracts/openapi/ vaaet-app/web/src/shared/api/generated/

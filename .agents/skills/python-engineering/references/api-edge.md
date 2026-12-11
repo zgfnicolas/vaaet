@@ -66,4 +66,4 @@ def on_domain_error(request: HttpRequest, exc: VAAETError) -> HttpResponse:
 | SSE (la única vista `async`) | `async def` que lee del hub en memoria; la comprobación de la sesión va con `sync_to_async` |
 | Analiza un clip con `vaaet-core` | encolar en el Worker de SPEC-07 y devolver `202` con id de job; nunca inferir dentro del request |
 
-El webhook saliente de alertas: timeout corto, sin reintentos infinitos, payload redactado.
+El webhook saliente de alertas lo envía sólo el worker (ADR-0053 §3): hasta 3 intentos con espera exponencial, tope total de 30 s y payload redactado.

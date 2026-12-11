@@ -229,15 +229,15 @@ No hay motor NoSQL: los datos semiestructurados acotados van en columnas `JSONB`
 
 ## 8. Tablas planificadas por ADR-0044 *(planificado)*
 
-Las crean migraciones `0007+` de la cadena OLTP (`SPEC-04`, `T12`) y la cadena OLAP independiente (`migrations_olap/`, `T13`). Sus columnas definitivas se fijan en esas migraciones; acá se registra su propósito y su dueño.
+Las crean migraciones `0008+` de la cadena OLTP (`SPEC-04`, `T12`, después de la `0007` de `T47`) y la cadena OLAP independiente (`migrations_olap/`, `T13`). Sus columnas definitivas se fijan en esas migraciones; acá se registra su propósito y su dueño.
 
 | Tabla | Base | Propósito | Escribe |
 |---|---|---|---|
 | `vaaet_ops.retraining_cuts` | `postgres-oltp` | **Corte de reentrenamiento** inmutable (`cut_id`, timestamp, motivo, autor) que delimita el lote del notebook `03_retrain_hitl_classifier` | Sólo inserción: `vaaet_training_role` (laboratorio, `vaaet_ml.workflows.cuts`) y `vaaet_app_runtime_role` (API `ml_ops`, `T29`) (ADR-0051 §7) |
 | `vaaet_ops.hitl_sample` | `postgres-oltp` | Selección de la Bandeja HITL, append-only: ventana (`prediction_id`, una sola vez), modo (`priority`/`blind`), momento y semilla (ADR-0052) | `vaaet_reviewer_role` (API `hitl`) |
 | `vaaet_ops.analysis_jobs` | `postgres-oltp` | Cola de jobs del worker (`queued`, `running`, `succeeded`, `failed`), tomada con `FOR UPDATE SKIP LOCKED`, concurrencia 1; incluye `heartbeat_at` y `attempts` para recuperar jobs huérfanos | `vaaet_app_runtime_role` (API y worker) |
-| Fuentes de video, reglas y eventos de alertas | `postgres-oltp` | Tablas de la aplicación (`SPEC-06`, `SPEC-07`); reglas en `JSONB` validado; el evento de alerta guarda `delivery_status` del webhook (ADR-0051 §6) | `vaaet_app_runtime_role` |
-| `ops.run_requests` | `postgres-olap` | Pedidos de corrida Medallón o rollback de `gold` emitidos por la API y consumidos por `olap-runner` | `vaaet_olap_operator_role` (inserta), `vaaet_olap_runner_role` (consume) |
+| `vaaet_app.video_sources`, `vaaet_app.alert_rules`, `vaaet_app.alert_events` | `postgres-oltp` | Tablas de la aplicación en el esquema `vaaet_app` ([ADR-0053](adr/0053-implementation-precisions-for-vaaet-app-and-holdout.md) §6; `SPEC-06`, `SPEC-07`); reglas en `JSONB` validado; el evento de alerta guarda `kind` (`rule` o `test`) y `delivery_status` (`pending` hasta que el worker lo envía; ADR-0051 §6, ADR-0053 §3) | CRUD de `vaaet_app_runtime_role`, sólo en `vaaet_app` |
+| `ops.run_requests` | `postgres-olap` | Pedidos de corrida Medallón (incluidos los `event` que la API inserta al recibir el `NOTIFY` del worker, ADR-0053 §2) o rollback de `gold` emitidos por la API y consumidos por `olap-runner` | `vaaet_olap_operator_role` (inserta), `vaaet_olap_runner_role` (consume) |
 
 ### Esquema `vaaet_web` (Django, ADR-0049)
 

@@ -139,7 +139,7 @@ En `vaaet_persistence`:
 
 ```sql
 SELECT id, created_at, ...
-FROM vaaet_ops.alert_events          -- nombre ilustrativo: la tabla la fija T12
+FROM vaaet_app.alert_events          -- esquema de ADR-0053 §6; columnas definitivas en T12
 WHERE (CAST(:after_created_at AS timestamptz) IS NULL
        OR (created_at, id) < (:after_created_at, :after_id))
 ORDER BY created_at DESC, id DESC

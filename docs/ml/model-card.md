@@ -7,7 +7,7 @@
 | Proyecto | VAAET ML 4.9.3 |
 | Modelo vigente | `mlp-v3.0` |
 | Estado inicial | Pilot weak-supervision hasta cumplir gates humanos |
-| Runtime | TensorFlow/Keras, Python 3.10–3.13, Google Colab |
+| Runtime | TensorFlow/Keras, Python 3.10–3.13 (3.12–3.13 desde `T62`, ADR-0050), Google Colab |
 | Artefacto | Bundle DVC contrato v3 |
 
 ## Uso previsto

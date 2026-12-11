@@ -6,7 +6,7 @@ Leé primero el [`AGENTS.md`](../AGENTS.md) raíz, las
 
 Este componente es la única autoridad de acceso PostgreSQL y migraciones de
 VAAET: todo el SQL del sistema vive acá, incluido el de la futura API, que sólo
-llama funciones ([ADR-0044](../docs/adr/0044-internal-layered-modular-architecture.md) §3). Puede depender del core base, pero nunca de `vaaet_ml`, TensorFlow, YOLO,
+llama funciones, salvo el ORM de Django sobre `vaaet_web` ([ADR-0044](../docs/adr/0044-internal-layered-modular-architecture.md) §3). Puede depender del core base, pero nunca de `vaaet_ml`, TensorFlow, YOLO,
 DVC, Google Drive, Colab ni la futura aplicación.
 
 ## Invariantes
@@ -39,7 +39,7 @@ DVC, Google Drive, Colab ni la futura aplicación.
 - Registrá el comprobante de cada escritura de datos dentro de su misma
   transacción. Una reconciliación sólo puede cerrar la corrida original si
   coinciden propietario, metadata, fingerprint, soporte y filas almacenadas.
-- Alembic es la única autoridad DDL. No ejecutes migraciones desde notebooks.
+- Alembic es la única autoridad DDL (salvo el esquema `vaaet_web`, que gobiernan las migraciones de Django, ADR-0049 §3). No ejecutes migraciones desde notebooks.
 - No modifiques revisiones publicadas; agregá una nueva revisión cuando cambie
   el schema.
 
@@ -61,8 +61,8 @@ Ejecutá desde este directorio (comandos vigentes hasta `T55`; luego `uv run …
 ruff check src tests
 lint-imports
 pyright src
-pytest
-python -m compileall -q src
+pytest tests -v --tb=short -m "not postgres"
+python -m compileall -q src tests
 ```
 
 Las pruebas marcadas `postgres` requieren una instancia PostgreSQL 17

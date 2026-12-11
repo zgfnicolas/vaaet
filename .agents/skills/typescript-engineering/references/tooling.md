@@ -47,8 +47,8 @@ La forma exacta depende de las versiones de ESLint y de los plugins que fije `T3
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "<runner unitario elegido>",
-    "e2e": "playwright test",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
     "gen:api": "openapi-typescript ../../contracts/openapi/vaaet-api-v1.json -o src/shared/api/generated/vaaet-api-v1.d.ts"
   }
 }

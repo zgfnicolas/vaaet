@@ -44,7 +44,7 @@ El repo valida Python 3.10–3.13 con `target-version = "py310"` y `pythonVersio
 - **Equivalentes**: `TypeVar` + `Generic`/`Protocol[T]`; `Alias: TypeAlias = ...`; `class Mode(str, Enum)`; `datetime.now(timezone.utc)`; exhaustividad con un helper `NoReturn` (§3.2).
 - `typing_extensions` resolvería varios, pero declararlo es agregar una dependencia: requiere aprobación (`AGENTS.md`, Límites). No lo importes aunque esté instalado de forma transitiva.
 - `from __future__ import annotations` es la convención del repo (≈97 módulos): mantenela en módulos nuevos. Excepción futura: modelos Pydantic, schemas y firmas de vistas de Ninja necesitan los tipos en runtime; ahí verificá que la resolución funcione o no uses el import diferido en ese módulo.
-- **Evolución**: subir el piso (por ejemplo a 3.11 cuando Colab y TF lo permitan, o fijar 3.12+ sólo en la imagen de `vaaet-app/api`) es un cambio de compatibilidad con ADR y plan. Cuando ocurra, esta tabla se actualiza y el código viejo se moderniza con `ruff --select UP`, no a mano.
+- **Evolución**: el piso sube a 3.12 en todo el monorepo con `T62` (ADR-0050). Cuando ocurra, esta tabla se actualiza y el código viejo se moderniza con `ruff --select UP`, no a mano.
 
 ## 3. Tipos
 

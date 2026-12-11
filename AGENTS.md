@@ -4,7 +4,7 @@
 
 VAAET convierte videos de tránsito vehicular en telemetría por minuto, estados
 conservadores de circulación y evidencia revisable por una persona (laboratorio
-batch en Google Colab; Python 3.10–3.13, que pasa a 3.12–3.13 según
+batch en Google Colab; Python 3.10–3.13 hasta `T62` y 3.12–3.13 desde `T62` según
 [ADR-0050](docs/adr/0050-python-3-12-baseline-for-the-monorepo.md); licencia `AGPL-3.0-only`). Detalle en
 [`README.md`](README.md) y [`docs/prd.md`](docs/prd.md).
 
@@ -32,7 +32,7 @@ ruff check src tests && lint-imports && pyright --project ../pyrightconfig.json 
 # Desde vaaet-persistence/ (extras [admin,dev]):
 ruff check src tests && lint-imports && pyright src && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests
 
-# Desde vaaet-ml/ (extras [training,visualization,database,dev]):
+# Desde vaaet-ml/ (extras [training,evaluation,visualization,database,dev]):
 ruff check src tests scripts && lint-imports && pyright --project ../pyrightconfig.json && pytest tests -v --tb=short -m "not postgres" && python -m compileall -q src tests scripts
 ruff check notebooks --select F821 && python scripts/audit_notebooks.py notebooks
 
@@ -49,7 +49,7 @@ detalle por componente vive en [ADR-0044](docs/adr/0044-internal-layered-modular
 | Componente | Import | Regla de frontera y guía local |
 |---|---|---|
 | `vaaet-core/` | `vaaet` | Core portable (visión, 19 features, política de estados, bundle v3). Nunca importa `vaaet_ml`, DB, DVC, Drive ni notebooks. Ver [`vaaet-core/AGENTS.md`](vaaet-core/AGENTS.md). |
-| `vaaet-persistence/` | `vaaet_persistence` | Única autoridad PostgreSQL, auditoría, comprobantes y Alembic. Depende sólo del core base. Ver [`vaaet-persistence/AGENTS.md`](vaaet-persistence/AGENTS.md). |
+| `vaaet-persistence/` | `vaaet_persistence` | Única autoridad PostgreSQL, auditoría, comprobantes y Alembic, salvo el esquema `vaaet_web` de Django (ADR-0049). Depende sólo del core base. Ver [`vaaet-persistence/AGENTS.md`](vaaet-persistence/AGENTS.md). |
 | `vaaet-ml/` | `vaaet_ml` | Cuatro notebooks Colab (cinco `01_`..`05_` desde `SPEC-02`), workflows por etapas, datasets, entrenamiento, evaluación read-only, HITL y DVC. Ver [`vaaet-ml/AGENTS.md`](vaaet-ml/AGENTS.md). |
 | `vaaet-app/` | — | Reservado hasta `T20` (`api`, Django + Django Ninja) y `T30` (`web`, React SPA). Prohibido agregar API, frontend o dependencias antes; estructura objetivo en ADR-0049 §2 y §8. |
 | `infra/aws/` *(planificado, `SPEC-13`)* | — | Sólo aprovisionamiento de la demo AWS (CloudFormation + boto3, [ADR-0043](docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md)); nunca importa paquetes VAAET ni es importado por ellos. |

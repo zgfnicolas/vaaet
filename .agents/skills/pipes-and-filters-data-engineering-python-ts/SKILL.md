@@ -103,7 +103,7 @@ La cuarentena es la DLQ del sistema: se puede consultar, corregir y reprocesar, 
 - **Invariante de conteo** por corrida: `rows_read = accepted + quarantined` (Medallón); `processed_counts` vs `inserted_counts` en el comprobante (laboratorio). Si no cierra, la corrida falla aunque no haya excepciones.
 - Compuertas de calidad **bloqueantes** antes de publicar: validez de tipos y rangos, unicidad por grano, cero huérfanos hecho → dimensión, conciliación exacta y cero vigencias SCD2 solapadas. Un `gold_v…` que no pasa no se publica.
 - Métricas por etapa con el mecanismo existente (`PipelineMetrics`, `pipeline_runs`, `ops.*`, manifiestos de etapa): duración, filas de entrada/salida/rechazadas, `model_revision`, `continuity_id`. Logs estructurados con `run_id`/`job_id`, sin rutas privadas ni secretos.
-- **Buffers acotados** en todo borde asíncrono: ring buffer SSE de 900 eventos por fuente, heartbeat 15 s, `NOTIFY` < 1 KB. Del lado web, el consumidor SSE también acota su buffer y reconecta con `Last-Event-ID` (`typescript-engineering`).
+- **Buffers acotados** en todo borde asíncrono: ring buffer SSE de 900 eventos por topic, heartbeat 15 s, `NOTIFY` < 1 KB. Del lado web, el consumidor SSE también acota su buffer y reconecta con `Last-Event-ID` (`typescript-engineering`).
 
 ## 6. Pruebas
 

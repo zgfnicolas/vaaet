@@ -106,7 +106,7 @@ Recetas con código en [`references/mining-recipes.md`](references/mining-recipe
 | Anomalías multivariadas | Isolation Forest con `RobustScaler` | auditan reglas y calidad de visión; no son ground truth |
 | Regímenes | K-Means / GMM con silhouette y estabilidad bootstrap (ARI medio) | contrastar con las 3 clases del MLP; un cluster no es un estado |
 | Dinámica | matriz de transición empírica y tiempos de permanencia por estado | por `continuity_id`; nunca contar transiciones a través de un corte |
-| Deriva | PSI de `vaaet-core` contra el descriptor `drift_reference` del bundle vigente (ADR-0047, implementación en `SPEC-05`); KS como estadístico D | con N grande el p-valor de KS marca todo: decidir con PSI (alerta `> 0,20`, `SPEC-05`) y reportar D como tamaño de efecto |
+| Deriva | PSI de `vaaet-core` contra el descriptor `drift_reference` del bundle vigente (ADR-0047: módulo del core en `T43`, uso en `SPEC-05`); KS como estadístico D | con N grande el p-valor de KS marca todo: decidir con PSI (alerta `> 0,20`, `SPEC-05`) y reportar D como tamaño de efecto |
 | Errores silenciosos | tasa de desacuerdo modelo–persona sólo en validaciones `review_mode = 'blind'` (Muestreo ciego uniforme sobre ventanas no priorizadas, ADR-0052), con intervalo de confianza; nunca mezcladas con `priority` ni con el holdout | con pocas ventanas ciegas, el intervalo es ancho: mostralo |
 | Fiabilidad | ECE, abstención, Kappa de Cohen, F1-macro sobre `validated_state` de `gold.fct_model_evaluation_minute` | sólo etiquetas humanas verificadas (`RN-09`..`RN-11`), leídas desde `gold` en `BEGIN READ ONLY`, nunca desde `vaaet_feedback` en el OLTP |
 

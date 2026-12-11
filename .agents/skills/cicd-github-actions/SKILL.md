@@ -5,7 +5,7 @@ description: Diseñar, revisar y endurecer los workflows de GitHub Actions de VA
 
 # CI/CD con GitHub Actions en VAAET
 
-Guía operativa para agentes, derivada de SKL-DEVOPS-CICD-001 v2.0 y adaptada al repo. No reemplaza a [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) (flujo de ramas), [ADR-0043](../../../docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md), [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §7 y §10, [ADR-0022](../../../docs/adr/0022-agpl-public-demo-path.md) ni a `SPEC-11` (#56), `SPEC-13` (#109), `SPEC-14`, `T38` (#95), `T53` (#114) y `T55` (#121): ante conflicto, mandan ellos.
+Guía operativa para agentes, derivada de SKL-DEVOPS-CICD-001 v2.0 y adaptada al repo. No reemplaza a [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) (flujo de ramas), [ADR-0043](../../../docs/adr/0043-aws-demo-provisioning-with-cli-sdk-and-free-plan.md), [ADR-0044](../../../docs/adr/0044-internal-layered-modular-architecture.md) §10, [ADR-0049](../../../docs/adr/0049-django-ninja-react-spa-and-django-sessions.md) §8, [ADR-0022](../../../docs/adr/0022-agpl-public-demo-path.md) ni a `SPEC-11` (#56), `SPEC-13` (#109), `SPEC-14`, `T38` (#95), `T53` (#114) y `T55` (#121): ante conflicto, mandan ellos.
 
 Prioridades: integridad de la cadena de suministro → mínimo privilegio → trazabilidad → recuperabilidad → feedback rápido → costo.
 
@@ -91,7 +91,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13"]     # ver python-project-configuration: requires-python del workspace
+        python: ["3.10", "3.11", "3.12", "3.13"]     # 3.12–3.13 desde T62 (#147, ADR-0050) (requires-python del workspace)
     steps:
       - uses: actions/checkout@<sha> # vX.Y.Z
         with:

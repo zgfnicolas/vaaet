@@ -75,7 +75,7 @@ engineStrict: true
 strictPeerDependencies: true
 
 # Supply chain — verificar nombres y defaults contra la release de pnpm fijada
-minimumReleaseAge: 4320      # minutos (3 días); el default de pnpm 11 es 1440
+minimumReleaseAge: 10080     # minutos (7 días, ADR-0051 §8; igual que uv y Dependabot); el default de pnpm 11 es 1440
 blockExoticSubdeps: true     # transitivas sólo desde el registry
 strictDepBuilds: true        # build no aprobado = error
 allowBuilds:                 # completar con `pnpm approve-builds` tras revisar cada script

@@ -18,7 +18,7 @@ Skills hermanas: `ux-laws-react` (comportamiento y feedback), `tailwind-shadcn-d
 | Páginas públicas | `/login` y `/compliance` (`design.md` §9) |
 | Indexación deseada | **Ninguna**, tampoco `/compliance` (`design.md` §9, decidido el 2026-12-08: AGPL exige acceso al código desde la interfaz, no indexación; una demo temporal en plan Free no debe atraer bots ni quedar indexada tras el teardown). El enlace a la demo puede ir en el README |
 | Idioma | Sólo `es-AR`; sin i18n ni `hreflang` (`SPEC-09`) |
-| URLs | Rutas fijas por pantalla y recursos por id (`/monitor/[sourceId]`); no hay contenido editorial con slugs |
+| URLs | Rutas fijas por pantalla y recursos por id (`/monitor` con la fuente en la URL; la forma exacta se fija en `T32`); no hay contenido editorial con slugs |
 | Baseline de accesibilidad | WCAG 2.2 AA (`design.md` §1, principio 4) |
 | Marco legal | Ley 26.653 (Argentina) aplica al sector público y entidades alcanzadas: si VAAET se despliega para un organismo público, pasa a ser obligatoria ⚖️ |
 
@@ -157,7 +157,7 @@ test("/login sin violaciones A/AA detectables", async ({ page }) => {
 ```
 
 - Además: un `h1` por pantalla, `lang="es-AR"`, `noindex` presente en todas las rutas (incluidas `/login` y `/compliance`), AGPL visible en `/login`, `/compliance` y pie.
-- axe en Playwright está decidido (ADR-0044 §7); el paquete concreto (`@axe-core/playwright`) se registra en `third-party-licenses.md` en `T30`. `eslint-plugin-jsx-a11y` requiere aprobación (recomendado).
+- `@axe-core/playwright` y `eslint-plugin-jsx-a11y` están aprobados para `T30` (ADR-0049 §8, ADR-0051 §8); se registran en `third-party-licenses.md` al agregarlos.
 - Manual por release: teclado, lector de pantalla, zoom 200 %, `360px`, `forced-colors`, reduced motion. Lo automático detecta una fracción: no prueba conformidad.
 
 ## 8. Lo que no aplica hoy

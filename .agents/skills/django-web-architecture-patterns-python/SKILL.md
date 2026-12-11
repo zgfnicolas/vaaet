@@ -26,7 +26,7 @@ Reparto con las skills hermanas (esta skill cubre **cómo se arma el proyecto Dj
 
 - `vaaet-app/api` **no existe** hasta `T20`; no crees archivos ahí antes (hook `PreToolUse`). Antes, usá esta guía para planificar o revisar.
 - `vaaet_api` exige Python `>=3.12,<3.14` y es miembro del workspace uv (`T55`/`T20`).
-- Dependencias decididas, **pendientes de aprobación en `T20`**: Django 6.x (6.2 LTS desde abril de 2027), `django-ninja`, `django-axes`, `argon2-cffi`, `django-stubs`, `pytest-django`, más las ya aprobadas para la API (`pydantic-settings`, uvicorn, SQLAlchemy 2 síncrono con el driver de `vaaet-persistence`, `vaaet-core[vision,inference]`, `vaaet-persistence[analytics]`). **Cualquier otra** (DRF, `django-environ`, `django-cors-headers`, Celery, `django-redis`, `django-allauth`, `httpx`, `factory_boy`, `django-debug-toolbar`, WhiteNoise, OpenTelemetry) requiere aprobación y registro de licencia.
+- Dependencias decididas, **pendientes de aprobación en `T20`**: Django 6.x (6.2 LTS desde abril de 2027), `django-ninja`, `django-axes`, `argon2-cffi`, `django-stubs`, `pytest-django`, más las ya aprobadas para la API (`pydantic-settings`, WhiteNoise para los estáticos del admin (ADR-0051 §8), uvicorn, SQLAlchemy 2 síncrono con el driver de `vaaet-persistence`, `vaaet-core[vision,inference]`, `vaaet-persistence[analytics]`). **Cualquier otra** (DRF, `django-environ`, `django-cors-headers`, Celery, `django-redis`, `django-allauth`, `httpx`, `factory_boy`, `django-debug-toolbar`, OpenTelemetry) requiere aprobación y registro de licencia.
 - Comentarios y docstrings en español rioplatense formal (`AGENTS.md`).
 
 ## 1. Nivel de arquitectura
@@ -84,7 +84,7 @@ vaaet-app/api/
     │   ├── services.py      # casos de uso que escriben
     │   ├── selectors.py     # lecturas compuestas (sólo si aportan)
     │   └── schemas.py       # DTO Pydantic de entrada y salida
-    ├── platform/            # errores RFC 9457, engines por rol, Permission/require, logging, /health, /meta/compliance
+    ├── platform/            # errores RFC 9457, engines por rol, Permission/require, logging, /api/v1/health, /api/v1/meta/compliance
     ├── worker/              # python -m vaaet_api.worker (sin Django)
     └── openapi_export.py
 ```
@@ -141,7 +141,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="VAAET_", extra="ignore")
 
-    env: Literal["development", "test", "demo"] = "development"
+    env: Literal["dev", "test", "demo"] = "dev"
     public_origin: str                        # CSRF_TRUSTED_ORIGINS y ALLOWED_HOSTS
     secret_key_file: Path                     # archivo montado de sólo lectura (ADR-0049 §9)
     secret_key_fallback_files: list[Path] = []
@@ -149,7 +149,8 @@ class Settings(BaseSettings):
     model_dir: Path
     contracts_dir: Path
     db_pool_size: int = Field(default=2, ge=1, le=20)
-    max_upload_bytes: int = 200 * 1024 * 1024
+    max_upload_bytes: int = 200 * 1000 * 1000      # 200 MB decimales (ADR-0044 §9)
+    max_pending_jobs_per_user: int = 2               # excedente → 429 (ADR-0051 §5)
     hitl_blind_rate: float = Field(default=0.10, ge=0.05, le=0.10)
     # DSN por rol SQL como SecretStr, sin default
 
@@ -228,10 +229,10 @@ from . import schemas, services
 router = Router(tags=["alerts"])
 
 
-@router.patch("/rules/{rule_id}", response=schemas.AlertRuleOut)
-def update_rule(request, rule_id: int, body: schemas.AlertRulePatch):
+@router.put("/rules/{rule_id}", response=schemas.AlertRuleOut)
+def replace_rule(request, rule_id: int, body: schemas.AlertRuleIn):
     actor = require(request, Permission.ALERTS_CONFIGURE)     # 401/403 antes de tocar nada
-    return services.update_rule(actor, rule_id, body.to_command())
+    return services.replace_rule(actor, rule_id, body.to_command())
 ```
 
 ```python
@@ -241,14 +242,14 @@ from vaaet_api.platform.errors import NotFound
 import vaaet_persistence as persistence
 
 
-def update_rule(actor: Actor, rule_id: int, cmd: UpdateRule) -> AlertRule:
+def replace_rule(actor: Actor, rule_id: int, cmd: ReplaceRule) -> AlertRule:
     with engines().app_runtime.begin() as conn:          # commit al salir; rollback ante excepción
-        rule = persistence.alerts.get_rule(conn, rule_id)
+        rule = persistence.app.alerts.get_rule(conn, rule_id)
         if rule is None:
             raise NotFound("alert_rule")
-        updated = persistence.alerts.update_rule(conn, rule_id, cmd)
-        persistence.audit.record(conn, actor.user_id, "alert_rule.updated", rule_id)
-    return updated
+        return persistence.app.alerts.replace_rule(conn, rule_id, cmd)
+    # Sin tabla de auditoría de acciones en la demo (ADR-0051 §7); el ETag/If-Match
+    # de api-engineering-python-ts §4 protege contra escrituras concurrentes.
 ```
 
 - Elegí el engine del **rol** correcto (`vaaet_reviewer_role` para HITL, `vaaet_olap_reader_role` para `gold`): es la segunda barrera de autorización (ADR-0044 §8).
@@ -285,7 +286,7 @@ def update_rule(actor: Actor, rule_id: int, cmd: UpdateRule) -> AlertRule:
 ## 9. Admin en `/ops/` (ADR-0049 §7)
 
 - Sólo `super_admin`: `is_staff` se deriva del rol y un `has_permission` propio del `AdminSite` exige `users:manage`. Su `login_view` delega en `accounts.services.log_in`, para que la sesión tenga las mismas marcas que la de la SPA.
-- Registra **sólo** `User` y `Session`. Las acciones (cambiar rol, desactivar, revocar sesiones) llaman a `accounts.services`; nada de lógica en `ModelAdmin.save_model` más allá de delegar.
+- Registra **sólo** `User` y `Session`, sin acción de borrar usuarios (se desactivan) ni campo editable para el pseudónimo. Las acciones (cambiar rol, desactivar, reset con contraseña temporal, revocar sesiones) llaman a `accounts.services`, que aplica la protección del último `super_admin` (ADR-0051 §1); nada de lógica en `ModelAdmin.save_model` más allá de delegar.
 - `list_select_related` y `search_fields` sobre columnas indexadas (email).
 - No uses `Group` ni permisos por modelo; el admin no es un producto para otros roles.
 
@@ -312,10 +313,10 @@ def update_rule(actor: Actor, rule_id: int, cmd: UpdateRule) -> AlertRule:
 ## 12. Despliegue y operación
 
 - Comando: `uvicorn vaaet_api.config.asgi:application --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=<red de Caddy> --timeout-graceful-shutdown <s>`. Un proceso; sin `--workers`.
-- `collectstatic` en build sólo para los estáticos del admin, servidos por Caddy bajo `/ops/static/` (o por Django con su handler si es la única opción: decidir en `T20`).
-- Migraciones en `db-migrate`: Alembic (ambas cadenas) y luego `manage.py migrate --settings=vaaet_api.config.settings_migrate`, con la identidad administrativa.
+- `collectstatic` en build sólo para los estáticos del admin, servidos por **WhiteNoise** dentro de `api` con `STATIC_URL = "/ops/static/"`, así Caddy sigue mandando todo `/ops/*` a Django (ADR-0051 §8).
+- Migraciones en `db-migrate`: `provision-roles.sql` (crea `vaaet_web` y `vaaet_web_role`), Alembic (ambas cadenas), `manage.py migrate --settings=vaaet_api.config.settings_migrate` y `manage.py bootstrap_super_admin`, con la identidad administrativa (ADR-0051 §1 y §7).
 - Criterio de aceptación de `T20`: prueba de carga con SSE abiertos y requests concurrentes que confirme que las vistas síncronas no se bloquean entre sí ni demoran el heartbeat (ADR-0049, Consecuencias).
-- Health: liveness barato; readiness con bundle validado y base alcanzable.
+- Health: `GET /api/v1/health` (ADR-0051 §5): liveness barato; readiness con bundle validado y base alcanzable.
 - Logs JSON con `request_id`; sin secretos, DSN, ids de sesión ni tokens CSRF.
 - **Licencia del serving (`RN-14`, ADR-0022)**: `api` y `worker` instalan `vaaet-core[vision]`. Toda imagen accesible por terceros sólo se publica por la vía `AGPL-3.0-only` con el [checklist AGPL](../../../docs/governance/agpl-demo-release-checklist.md) completo, o con licencia Enterprise verificada fuera de Git.
 

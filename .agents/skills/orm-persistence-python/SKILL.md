@@ -58,7 +58,7 @@ Skills hermanas: `postgresql-engineering`, `django-web-architecture-patterns-pyt
 ## 3. Forma de una función repositorio
 
 ```python
-# vaaet_persistence/ops/analysis_jobs.py — forma orientativa. Las columnas las fija
+# vaaet_persistence/app/analysis_jobs.py — forma orientativa (módulo `app` de ADR-0044 §3). Las columnas las fija
 # la migración de T12; el ejemplo sólo muestra la forma de un repositorio.
 from dataclasses import dataclass
 from datetime import datetime
@@ -153,7 +153,7 @@ Sin I/O externo dentro de una transacción (regla de `postgresql-engineering` §
 - `vaaet_persistence` es infraestructura: el dominio (`vaaet` core, `review_domain`) no importa SQLAlchemy.
 - La API obtiene el `Engine` del rol desde `platform` (creado al arrancar en `config/asgi.py`); las vistas de `api.py` no ven SQL ni `Row`.
 - Tablas de la aplicación en el módulo planificado `vaaet_persistence.app`; capa semántica (`semantic`) y runner Medallón (`olap`) con su propia cadena Alembic.
-- Propuesta para `T20`: un contrato `lint-imports` en `vaaet_api` que prohíba importar `sqlalchemy` fuera de la composición (`main.py`, dependencias), para que el SQL siga sólo en `vaaet_persistence`.
+- Propuesta para `T20`: un contrato `lint-imports` en `vaaet_api` que prohíba importar `sqlalchemy` fuera de la composición (`config/` y `platform/db`), para que el SQL siga sólo en `vaaet_persistence`.
 
 ## 8. Observabilidad
 

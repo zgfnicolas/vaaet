@@ -6,7 +6,7 @@
 
 - EdDSA (Ed25519), `kid` y `typ: at+jwt`. Nunca HS256, `none` ni el `alg` del token: allowlist.
 - JWKS público en `GET /.well-known/jwks.json` con las claves `next`, `active` y `retiring`.
-- Tabla `signing_keys` de **Alembic** (no de Django) con estados `next` → `active` → `retiring` → `retired` y `compromised`; la API sólo la lee, la identidad administrativa la escribe.
+- Tabla `signing_keys` (propuesta: de **Alembic**, no de Django; la fija el ADR que active el disparador) con estados `next` → `active` → `retiring` → `retired` y `compromised`; la API sólo la lee, la identidad administrativa la escribe.
 - Privada en SSM o archivo local, nunca en Git, base, imagen ni logs.
 - `sub` es el UUID del usuario; sin email ni datos personales en el payload.
 - El navegador sigue con la sesión de Django: nunca recibe un JWT.

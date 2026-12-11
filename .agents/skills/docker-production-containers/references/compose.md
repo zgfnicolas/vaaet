@@ -38,8 +38,8 @@ services:
 
   db-migrate:
     image: ${VAAET_PERSISTENCE_IMAGE:?definir imagen por digest}
-    command: ["vaaet-db-migrate"]          # ambas cadenas Alembic + provision-roles.sql + manage.py migrate --settings=vaaet_api.config.settings_migrate (vaaet_web; imagen a fijar en T38/T39)
-    secrets: [oltp_admin_password, olap_admin_password]
+    command: ["vaaet-db-migrate"]          # provision-roles.sql + ambas cadenas Alembic + manage.py migrate --settings=vaaet_api.config.settings_migrate (vaaet_web) + manage.py bootstrap_super_admin; imagen a fijar en T38/T39
+    secrets: [oltp_admin_password, olap_admin_password, bootstrap_super_admin]   # el último sólo hasta el primer login (runbook AWS)
     networks: [data]
     depends_on:
       postgres-oltp: { condition: service_healthy }
@@ -63,8 +63,9 @@ services:
     environment:
       VAAET_MODEL_REVISION: ${VAAET_MODEL_REVISION}   # la API la valida y rechaza latest
       VAAET_BUNDLE_DIR: /bundle/traffic-state         # nombre ilustrativo: lo fija T39/T20
-    # un engine por rol (ADR-0044 §8): app_runtime, reviewer (HITL), olap_reader, olap_operator
-    secrets: [api_runtime_db_password, reviewer_db_password, olap_reader_db_password, olap_operator_db_password]
+    # un engine por rol (ADR-0044 §8): app_runtime, reviewer (HITL), olap_reader, olap_operator; ORM de Django con vaaet_web_role
+    # la SECRET_KEY se monta como archivo de sólo lectura (ADR-0049 §9), nunca como variable
+    secrets: [django_secret_key, web_db_password, api_runtime_db_password, reviewer_db_password, olap_reader_db_password, olap_operator_db_password]
     volumes: ["model_bundle:/bundle:ro", "media:/media:ro"]
     networks: [edge, data]
     depends_on:
@@ -115,7 +116,7 @@ services:
     profiles: [demo]
     image: ${VAAET_CADDY_IMAGE:?definir imagen por digest}   # caddy + build de la SPA (ADR-0049 §9)
     ports: ["80:80", "443:443"]            # único servicio publicado
-    volumes: ["caddy_data:/data"]
+    volumes: ["caddy_data:/data", "media:/srv/media:ro"]   # /media/* tras forward_auth (ADR-0051 §5)
     networks: [edge]
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]

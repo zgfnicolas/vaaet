@@ -2,7 +2,7 @@
 
 Versión del laboratorio: `vaaet-core==0.2.2` · `vaaet-persistence==0.3.3` · `vaaet-ml==4.9.3`
 
-Estado: **Normativo y vigente** · Última actualización: 2026-12-03 · Responsable: Facundo Nicolás González
+Estado: **Normativo y vigente** · Última actualización: 2026-12-10 · Responsable: Facundo Nicolás González
 
 ---
 
@@ -16,7 +16,7 @@ El análisis manual de videos de tránsito (caso de estudio: Puente General Manu
 
 ## 3. Público objetivo
 
-- **Operador / analista de video**: ejecuta recolección o inferencia batch en Google Colab sobre clips MP4 autorizados para obtener video anotado, telemetría y alertas de posible incidente.
+- **Analista de laboratorio**: ejecuta recolección o inferencia batch en Google Colab sobre clips MP4 autorizados para obtener video anotado, telemetría y alertas de posible incidente.
 - **Investigador ML**: entrena modelos semilla o reentrena con validación humana, audita drift y compara Champion vs. Challenger sobre holdouts congelados.
 - **Revisor HITL**: valida o corrige predicciones del modelo mediante un paquete sellado, siendo la única autoridad para confirmar `Accident`.
 - **Administrador PostgreSQL**: aplica migraciones Alembic y provisiona roles de mínimo privilegio fuera de los notebooks.
@@ -95,7 +95,7 @@ Los puntos marcados como *planificado* están aprobados por ADR y se implementan
 
 | ID | Categoría | Requisito |
 |---|---|---|
-| RNF-01 | Portabilidad | Python 3.10–3.13; `vaaet-core` no importa `vaaet_ml`, PostgreSQL, DVC, Colab ni Drive; `vaaet-persistence` sólo depende del core base. |
+| RNF-01 | Portabilidad | Python 3.12–3.13 ([ADR-0050](adr/0050-python-3-12-baseline-for-the-monorepo.md); hasta su ticket de `SPEC-14`, el código y CI todavía admiten 3.10–3.13); `vaaet-core` no importa `vaaet_ml`, PostgreSQL, DVC, Colab ni Drive; `vaaet-persistence` sólo depende del core base. |
 | RNF-02 | Precisión numérica | Las medidas continuas, features y probabilidades preservan `float64` (`DOUBLE PRECISION` en PostgreSQL) sin redondeo silencioso en registros nuevos. |
 | RNF-03 | Fiabilidad y orden | La visión ejecuta un pipeline Pipe-and-Filter síncrono y ordenado; ante error de decodificación termina de forma segura conservando resultados ya materializados. |
 | RNF-04 | Seguridad y secretos | Credenciales en Colab Secrets o `.env` local (nunca `getpass` ni en Git); TLS `verify-full` recomendado; `pipeline_runs` redacta categorías de error sin DSN ni contraseñas. |
@@ -121,4 +121,4 @@ Detalle de medición y limitaciones conocidas en [KPIs](ml/kpis.md) y [sesgos y 
 - **Runtime GPU en Colab**: Colab Free/Pro no garantiza tipo de acelerador ni duración de sesión; los clips largos deben segmentarse para materializar outputs parciales.
 - **Datos históricos iniciales**: los ~2.068 registros históricos sirven sólo para *bootstrap* piloto y no acreditan calidad de producción.
 - **Reglas del dominio y arquitectura**: ver [reglas de negocio](business-rules.md), [arquitectura de software](sad.md) y [modelo de datos](data-model.md).
-- **Pregunta abierta de evolución**: definir el alcance, financiamiento de infraestructura y contrato HTTP versionado antes de habilitar código en `vaaet-app/`.
+- **Evolución de `vaaet-app/`**: el stack y el contrato HTTP (`/api/v1`, OpenAPI) están decididos ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md), [ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md)); el código se habilita desde `T20` y `T30`. Sigue abierto el financiamiento de infraestructura más allá de la demo temporal.

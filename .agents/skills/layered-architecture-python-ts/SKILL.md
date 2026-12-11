@@ -109,7 +109,7 @@ vaaet_api/
 | `services.py` | abre la transacción (`with engines().app_runtime.begin() as conn:`) o pasa el engine del rol a una escritura auditada (`persist_human_validation_record(decision, engine=engines().reviewer)`, con `decision` construida como `HumanValidation` del dominio, que exige nota y contexto revisado para `Accident`, `RN-05`); llama a `vaaet_persistence.*` y `vaaet.*`; decide; devuelve tipos de dominio o dataclasses | conocer `HttpRequest`, `HttpResponse`, códigos HTTP o schemas de salida |
 | `schemas.py` | DTO Pydantic con `extra="forbid"` en entrada | lógica |
 | `platform/` | lo compartido entre dominios; su parte sin Django la usa el worker | lógica de un dominio |
-| `worker/` | loop de jobs: toma con `SKIP LOCKED`, llama services sin Django o `vaaet` de forma síncrona | servir HTTP, importar Django |
+| `worker/` | loop de jobs: toma con `SKIP LOCKED`, llama a `vaaet_persistence`, `vaaet` y la parte sin Django de `platform` de forma síncrona; también envía los webhooks (ADR-0051 §6) | servir HTTP, importar Django o los `services.py` de las apps |
 
 - Los dominios no se importan entre sí: lo compartido sube a `platform`. La API no importa `vaaet_ml`, `vaaet_persistence.olap` ni `alembic`; el worker no importa `django`, `ninja` ni las apps (contratos de import-linter en `T20`).
 - ORM de Django sólo en `accounts` (esquema `vaaet_web`); el resto usa `vaaet_persistence` con un engine por rol SQL.
@@ -144,7 +144,7 @@ ESLint `no-restricted-imports`: `app` → `features` → `shared`; una feature i
 | Mostrar un widget | `vaaet_ml.ui` |
 | Leer variables de entorno | `settings` (core/persistence) o `platform/settings` (API), una vez al arrancar |
 | Formato HTTP, códigos, cookies | `api.py` y handlers de la API |
-| Tipos compartidos entre dominios de la API | `vaaet_api.core` |
+| Tipos compartidos entre dominios de la API | `vaaet_api.platform` (ADR-0049 §2) |
 | Tipo compartido entre componentes | el componente de más abajo (`vaaet`) o un contrato en `contracts/` (ver `monorepo-architecture-python-ts`) |
 
 Señales de capa equivocada: un router con `text(` o `engine.begin`; un módulo de dominio que importa `cv2`, `sqlalchemy`, `keras` o `requests`; una celda con un `for` de negocio; `vaaet_ml.data` importando `training`; una feature web importando otra.

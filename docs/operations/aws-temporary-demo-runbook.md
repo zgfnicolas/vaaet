@@ -89,8 +89,10 @@ permanente.
 
 ## `SECRET_KEY` de Django
 
-Django firma el hash de autenticación de cada sesión, el token CSRF y los
-tokens de restablecimiento con su `SECRET_KEY`. La política vive en
+Django firma el hash de autenticación de cada sesión y el token CSRF con su
+`SECRET_KEY`. No hay restablecimiento por email: los resets los hace un
+`super_admin` en `/ops/` con una contraseña temporal
+([ADR-0051](../adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §1). La política vive en
 [ADR-0049](../adr/0049-django-ninja-react-spa-and-django-sessions.md) §9; esta
 sección es el procedimiento. La clave vive en un parámetro SSM `SecureString`
 bajo el prefijo de la demo y se monta en `api` como archivo de sólo lectura,
@@ -113,7 +115,16 @@ nunca como variable de entorno ni dentro de la imagen.
 3. Seguir la
    [respuesta ante exposición de credenciales](../../SECURITY.md#respuesta-ante-exposición-de-credenciales).
    Si además hay sospecha sobre cuentas, desactivarlas o resetear sus
-   contraseñas desde el admin (`/ops/`).
+   contraseñas desde la Consola `/ops/`.
+
+## Primer `super_admin`
+
+`db-migrate` ejecuta `manage.py bootstrap_super_admin` después de las
+migraciones. El comando lee el email y la contraseña inicial de un parámetro
+SSM `SecureString` bajo el prefijo de la demo y no hace nada si ya existe un
+`super_admin` activo. La contraseña inicial cumple la política de ADR-0051 §1
+(mínimo 15 caracteres). Después del primer login, borrar el parámetro: deja de
+hacer falta y no debe quedar una contraseña en SSM.
 
 ## Retención y limpieza
 

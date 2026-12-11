@@ -48,12 +48,14 @@ export function safeNext(raw: string | null): string {
 ## SSE con reconexión y cleanup
 
 ```ts
+// Un único stream por pestaña con los topics que la pantalla necesita (ADR-0051 §5).
 export function useStreamEvents(sourceId: SourceId, onEvent: (e: StreamEvent) => void) {
   const handle = useEffectEvent(onEvent);
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const source = new EventSource(`/api/v1/sources/${encodeURIComponent(sourceId)}/events`);
+    const topics = [`overlay:${sourceId}`, "alerts"].map(encodeURIComponent).join(",");
+    const source = new EventSource(`/api/v1/events?topics=${topics}`);
     source.onmessage = (message) => {
       const parsed = StreamEvent.safeParse(JSON.parse(message.data));   // Zod: el payload no está tipado
       if (parsed.success) handle(parsed.data);
@@ -61,6 +63,9 @@ export function useStreamEvents(sourceId: SourceId, onEvent: (e: StreamEvent) =>
     source.addEventListener("session_expired", () => {
       source.close();
       void queryClient.invalidateQueries({ queryKey: ["me"] });         // devuelve 401 → login
+    });
+    source.addEventListener("resync", () => {
+      void queryClient.invalidateQueries({ queryKey: ["sources", sourceId] }); // el id salió del buffer: estado por REST
     });
     return () => source.close();
   }, [sourceId, queryClient]);

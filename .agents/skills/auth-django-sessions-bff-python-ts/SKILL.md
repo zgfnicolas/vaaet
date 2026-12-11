@@ -52,9 +52,9 @@ Código de referencia: [`references/django-sessions.md`](references/django-sessi
 
 **Arranque de la SPA**: `GET /api/v1/auth/csrf` (`204`, deja `__Host-vaaet_csrf`) → `GET /api/v1/auth/me`: `200` con usuario, rol y permisos, o `401` → pantalla de login.
 
-**Login** (`POST /api/v1/auth/login`, con CSRF, y el login de `/ops/`, que delega en el mismo service): `authenticate()` (Argon2, axes) → si falla, `401` con mensaje genérico → si pasa, `login()` rota el id, guarda `ip`, `user_agent`, `created_at` y `last_activity`, y responde `200` con el mismo cuerpo de `/me`. Django rota también el token CSRF: la SPA lo vuelve a leer de la cookie.
+**Login** (`POST /api/v1/auth/login`, con CSRF, y el login de `/ops/`, que delega en el mismo service): `authenticate()` (Argon2, axes) → si falla o la cuenta está bloqueada, el mismo `401` con `code = "invalid_credentials"` (ADR-0051 §2) → si pasa, `login()` rota el id, guarda `ip`, `user_agent`, `created_at` y `last_activity`, y responde `200` con el mismo cuerpo de `/me`. Django rota también el token CSRF: la SPA lo vuelve a leer de la cookie.
 
-**Request autenticado**: middleware de sesión → middleware de vencimientos (inactividad 60 min, absoluto 8 h; si venció, borra la fila y sigue como anónimo) → `require()` → `401` sin sesión, `403` sin permiso.
+**Request autenticado**: middleware de sesión → middleware de vencimientos (inactividad 60 min, absoluto 8 h; si venció, borra la fila y sigue como anónimo) → marca `must_change_password` (si está activa, `403 password_change_required` salvo `auth/me`, `auth/password` y `auth/logout`; ADR-0051 §1) → `require()` → `401` sin sesión, `403` sin permiso.
 
 **Logout** (`POST /api/v1/auth/logout`, con CSRF): `logout()` borra la fila y la cookie; `204` aunque la sesión ya no exista.
 
@@ -64,7 +64,7 @@ Código de referencia: [`references/django-sessions.md`](references/django-sessi
 
 **Cambio de rol, desactivación o reset** (admin `/ops/`): el service actualiza el usuario y borra **todas** sus sesiones en la misma transacción.
 
-**SSE**: se abre con sesión válida; cada heartbeat (15 s) re-comprueba la sesión con `sync_to_async`, mediante una función de `accounts.services` que `config/` inyecta en `streams` (las apps no se importan entre sí). Si no vale, emite `session_expired` y cierra. La SPA, al recibirlo, vuelve a `/me` y de ahí a login.
+**SSE** (`GET /api/v1/events?topics=…`, ADR-0051 §5): se abre con sesión válida; cada 15 s **por reloj**, lleguen o no eventos, re-comprueba la sesión con `sync_to_async` y, como el stream abierto cuenta como actividad, renueva `last_activity` como máximo una vez por minuto (el tope de 8 h sigue; ADR-0051 §4), mediante una función de `accounts.services` que `config/` inyecta en `streams` (las apps no se importan entre sí). Si no vale, emite `session_expired` y cierra. La SPA, al recibirlo, vuelve a `/me` y de ahí a login.
 
 ## 4. Settings
 

@@ -1,18 +1,18 @@
 # Roadmap — VAAET
 
-Última actualización: 2026-12-06
+Última actualización: 2026-12-10
 
 Este roadmap organiza la evolución del proyecto en fases secuenciales con criterios de salida verificables, sin prometer fechas fijas. Este documento es la **fuente canónica** de la asignación de specs a fases ([ADR-0044](adr/0044-internal-layered-modular-architecture.md) §11); el [plan maestro](plans/2026-12-04-vaaet-evolution-master-plan.md) y los issues remiten acá.
 
 | Fase | Specs y tickets |
 |---|---|
-| 0 | `SPEC-14` (toolchain uv + pnpm), `SPEC-01`, `SPEC-12`, `SPEC-02` (`T05`, `T06`, `T09`) |
-| 1 | `SPEC-03`, `SPEC-04`, `SPEC-05`, más `T07` (tras `T12`) y `T08` (tras `T17`) |
+| 0 | `SPEC-14` (toolchain uv + pnpm y, con `T62`, Python 3.12–3.13 de [ADR-0050](adr/0050-python-3-12-baseline-for-the-monorepo.md)), `SPEC-01`, `SPEC-12` (incluye `T59`–`T61`), `SPEC-02` (`T05`, `T06`) |
+| 1 | `SPEC-03`, `SPEC-04`, `SPEC-05`, más `T07` (tras `T12` y `T16`), `T08` (tras `T17`), `T09` (tras `T07` y `T08`) y `T38` (base de Compose, `SPEC-11`) |
 | 2 | `SPEC-06`, `SPEC-07`, `SPEC-08` |
-| 3 | `SPEC-09`, `SPEC-10` |
-| 4 | `SPEC-11`, `SPEC-13` |
+| 3 | `SPEC-09`, `SPEC-10`, más `T57` (retiro de la revisión HITL en notebooks, tras `T22` y `T34`) |
+| 4 | `SPEC-11` (salvo `T38`), `SPEC-13` |
 
-Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo `postgres-olap` y `olap-runner` en `SPEC-04`, `api` y `worker` en `SPEC-06`/`SPEC-07`); la SPA de `SPEC-09` no agrega servicio: Vite la sirve en desarrollo y el build entra en la imagen de `caddy` del perfil `demo` (ADR-0049 §9). `SPEC-11` cierra los perfiles `demo` y `dev-s3`, las imágenes y el CI/CD.
+`T38` crea en la Fase 1 la base de `docker-compose.yml` (bases de datos y `db-migrate`), y cada ticket que hace ejecutable un servicio lo agrega: `T16` el `olap-runner`, `T20` la `api` y `T25` el `worker` ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §9); la SPA de `SPEC-09` no agrega servicio: Vite la sirve en desarrollo y el build entra en la imagen de `caddy` del perfil `demo` (ADR-0049 §9). `SPEC-11` cierra los perfiles `demo` y `dev-s3`, las imágenes y el CI/CD.
 
 ---
 
@@ -25,8 +25,8 @@ Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo
 - Desacoplar `drive.mount()`, `files.upload()` y `userdata.get()` detrás de un adaptador en `vaaet-ml/src/` para correr idéntico en **Colab Web** y **VS Code (`Google.colab`)** usando únicamente **PostgreSQL directo** y **DVC sobre S3-compatible / Cloudflare R2** (`ADR-0041`).
 - Estandarizar la ingesta a **PostgreSQL directo** retirando la conversión de backups `.backup → CSV` y los flujos portables de Google Drive (`convert-postgres-backup.py`, `export-training-dataset.py`, `database_backup.py`, `postgres_restore.py`), y profesionalizar `vaaet-registry` retirando `dvc-gdrive` y sumando `doctor --check-remote`, `verify`, `inspect`, `promote` y convención SemVer `model/{pilot|candidate|prod}-vX.Y.Z` (`ADR-0041`).
 - Separar `train_traffic_state_classifier.ipynb` en dos notebooks delgados (≤ 20 celdas que invocan las etapas de `vaaet_ml.workflows`, con explicaciones coloquiales de cada celda, variable, gráfico, OKR y KPI; `ADR-0044`):
-  1. `02_train_seed_bootstrap.ipynb` (`T06`; uso único que lee `vaaet_raw.traffic_data` en `postgres-oltp` dentro de `BEGIN READ ONLY` + *weak supervision* → `model/pilot-vX.Y.Z`);
-  2. `03_retrain_hitl_classifier.ipynb` (`T07`, tras `T12`; flujo principal recurrente que lee `gold` en `postgres-olap` filtrado por el **Corte de reentrenamiento** registrado en `vaaet_ops.retraining_cuts`, aplica **Memoria proxy decreciente** por clase, archiva **Instantánea inmutable de entrenamiento** en Parquet en R2/S3 para versiones certificadas y muestra EDA + tablero de OKRs/KPIs + semáforo de gates).
+  1. `02_train_seed_bootstrap.ipynb` (`T07`, Fase 1; uso único que lee `vaaet_raw.traffic_data` en `postgres-oltp` dentro de `BEGIN READ ONLY` + *weak supervision* → `model/pilot-vX.Y.Z`);
+  2. `03_retrain_hitl_classifier.ipynb` (`T07`, tras `T12` y `T16`; flujo principal recurrente que lee `gold` en `postgres-olap` filtrado por el **Corte de reentrenamiento** registrado en `vaaet_ops.retraining_cuts`, aplica **Memoria proxy decreciente** por clase, archiva **Instantánea inmutable de entrenamiento** en Parquet en R2/S3 para versiones certificadas y muestra EDA + tablero de OKRs/KPIs + semáforo de gates).
 - Extender `05_evaluate_models_and_eda.ipynb` (`T08`, tras `T17`; *read-only*, `RN-08`) para comparar emparejadamente $1..N$ revisiones históricas desde Cloudflare R2 sobre el mismo `vaaet-human-holdout-v2` con *storytelling* comparativo y verificación de Paradoja de Simpson.
 - Completar el holdout humano congelado con soporte suficiente por clase (`Normal`, `Reduced`, `Congested`) y promover el primer bundle certificado por decisión humana.
 
@@ -39,10 +39,10 @@ Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo
 **Objetivo**: construir los cimientos de visión limpia, almacén analítico aislado (`postgres-olap`) y minería estadística compartida sin romper `RN-01`..`RN-15` (`ADR-0037`, `ADR-0039`).
 
 - Extender `vaaet-core` de forma estrictamente síncrona (`RN-03`) para emitir trazas opcionales por cuadro (`FrameOverlay`) sin quemar píxeles.
-- Extender la cadena Alembic OLTP con las tablas de la aplicación (`vaaet_ops.retraining_cuts`, `analysis_jobs`, usuarios, fuentes y alertas) y los roles SQL de ADR-0044.
+- Extender la cadena Alembic OLTP (desde `0008`, después de la `0007` de `T47`) con las tablas de la aplicación (`vaaet_ops.retraining_cuts`, `analysis_jobs`, `hitl_sample`, fuentes y alertas), `review_mode` en `human_validations` ([ADR-0052](adr/0052-persisted-hitl-selection-and-blind-sampling-audit.md)) y los roles SQL de ADR-0044; `provision-roles.sql` crea el esquema `vaaet_web` y `vaaet_web_role`, cuyas tablas de identidad son de Django (ADR-0049 §3).
 - Implementar en `vaaet-persistence` una segunda cadena Alembic independiente (`migrations_olap/`) para `postgres-olap` (`bronze`, `silver`, `quarantine.telemetry_rejections`, esquema estrella `gold` con `fct_traffic_minute`, `fct_model_evaluation_minute`, `dim_time`, `dim_camera_view` SCD2, `dim_model_bundle` SCD2 y plano de control `ops.*`).
 - Implementar el runner Medallón idempotente en `vaaet_persistence.olap` (contenedor `olap-runner`) (extracción `READ ONLY REPEATABLE READ` con *watermark* atómico, *overlap*, *safety lag*, `pg_advisory_lock`, calidad bloqueante, **Publicación atómica** multi-tabla y rollback) consumiendo [`contracts/sources.yml`](../contracts/sources.yml) y [`contracts/metrics.yml`](../contracts/metrics.yml).
-- Implementar los módulos compartidos de minería clásica `float64` en `vaaet_persistence.mining` (extra `[analytics]`) (EDA progresivo + Paradoja de Simpson, STL+MAD, `Isolation Forest`, Clustering+ARI+PCA, Cadenas de Markov y PSI/KS+ECE+Kappa).
+- Implementar los módulos compartidos de minería clásica `float64` en `vaaet_persistence.mining` (extra `[analytics]`) (EDA progresivo + Paradoja de Simpson, STL+MAD, `Isolation Forest`, Clustering+ARI+PCA, Cadenas de Markov y KS+ECE+Kappa); el PSI vive en `vaaet-core` ([ADR-0047](adr/0047-shared-psi-in-core-and-bundle-drift-reference.md)) y lo reutilizan la minería y el laboratorio.
 
 **Criterio de salida**: tests de idempotencia, crash entre escritura y watermark, equivalencia incremental vs. full refresh, SCD2, publicación/rollback y minería estadística en verde sobre PostgreSQL 17.
 
@@ -53,8 +53,8 @@ Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo
 **Objetivo**: habilitar el único servicio backend consumiendo exclusivamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`, `ADR-0040`).
 
 - Implementar `vaaet_api` como monolito modular por capas (`ADR-0044`): autenticación con sesiones de Django como BFF (Argon2, cookie `HttpOnly`, CSRF + `Origin`, `django-axes` y admin `/ops/` para usuarios, `ADR-0049`), RBAC de **6 roles granulares** con permisos (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
-- Implementar el **Gestor de Fuentes de Video** sobre `VideoSourcePort` con sus 3 conectores (Replay 24/7 determinista, Carga manual de clips acotados y RTSP/HLS autenticado de 60 s) y push SSE; los conectores 2 y 3 se ejecutan en el worker de jobs (`vaaet_ops.analysis_jobs`, concurrencia 1).
-- Implementar motor de alertas configurables (`JSONB` + *cooldown* + Webhook opcional), **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** `VAAET_HITL_BLIND_RATE=0.10`), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints de `ml_ops` (**Corte de reentrenamiento**).
+- Implementar el **Gestor de Fuentes de Video** sobre `VideoSourcePort` con sus 3 conectores (**Conector Replay** determinista, **Conector de Carga de clips** acotados y **Conector RTSP/HLS** autenticado de 60 s) y un único stream SSE por topics ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §5); los conectores 2 y 3 se ejecutan en el worker de jobs (`vaaet_ops.analysis_jobs`, concurrencia 1).
+- Implementar motor de alertas configurables (`JSONB` + *cooldown* + Webhook opcional enviado por el worker), **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** uniforme `VAAET_HITL_BLIND_RATE=0.10` para la auditoría de errores silenciosos), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints de `ml_ops` (**Corte de reentrenamiento**).
 - Exportar y versionar el contrato `contracts/openapi/vaaet-api-v1.json`.
 
 **Criterio de salida**: contrato OpenAPI `/api/v1` congelado, pruebas de integración end-to-end contra `postgres-oltp` y `postgres-olap`, validación *manifest-first* (`RN-06`) y pruebas negativas de autorización entre roles en verde.
@@ -65,7 +65,8 @@ Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo
 
 **Objetivo**: entregar la interfaz web completa diferenciada por rol, consumiendo exclusivamente `/api/v1` y SSE.
 
-- Monitoreo con reproductor H.264 limpio, **Superposición visual (HUD)** en `<canvas>` activable con latencia cero, centro de alertas y Gestor de Fuentes de Video (`admin`, `super_admin`).
+- Monitoreo con reproductor H.264 limpio, **Superposición visual (HUD)** en `<canvas>` activable con latencia cero, centro de alertas y Gestor de Fuentes de Video (`sources:manage`).
+- `/account` (sesiones propias y cambio de contraseña) y el panel de gobernanza de sólo lectura (`governance:view`); cuentas y roles en la **Consola `/ops/`**.
 - **Bandeja HITL** (`hitl_reviewer`) con visor `±2 min`, ocultamiento del juicio del modelo hasta confirmar la **Etiqueta validada** y exigencia de nota + contexto para **Accidente confirmado** (`RN-05`).
 - Tablero `data_engineer` (salud Medallón, frescura visible, cuarentena, rollback, cubos ROLAP y minería vial) y tablero `ml_engineer` (F1/ECE/Kappa, **Deriva de covariables** PSI/KS, chequeo de Paradoja de Simpson, progreso de memoria proxy y registro de **Corte de reentrenamiento**), separando siempre observado vs. estimado.
 - Cliente generado desde OpenAPI (`openapi-typescript` + `openapi-fetch`) con verificación de *drift* en CI; capas `app/` → `features/` → `shared/` (`ADR-0049` §8).
@@ -79,7 +80,7 @@ Cada spec agrega a `docker-compose.yml` los servicios que introduce (por ejemplo
 
 **Objetivo**: desplegar una demostración reproducible y acotada para la cátedra LSI sin costos sorpresivos ni riesgos legales.
 
-- Cerrar `docker-compose.yml` con los perfiles `demo` (Caddy) y `dev-s3` (MinIO), imágenes por desplegable construidas con `uv sync --no-dev --package` y pnpm, y CI/CD (`SPEC-11`).
+- Cerrar `docker-compose.yml` (iniciado por `T38` en la Fase 1) con los perfiles `demo` (Caddy) y `dev-s3` (MinIO), imágenes por desplegable construidas con `uv sync --no-dev --package` y pnpm, y CI/CD (`SPEC-11`).
 - Completar íntegramente el [checklist de demo pública AGPL-3.0](governance/agpl-demo-release-checklist.md) sin filas `Pendiente` y cero material privado SISE.
 - Aprovisionar en AWS, sobre una cuenta nueva en plan Free (sin cargos), el stack CloudFormation de `infra/aws/` siguiendo [aws-temporary-demo-runbook.md](operations/aws-temporary-demo-runbook.md) (mismo `docker-compose.yml`, encendido manual por presentación; `ADR-0043`, `SPEC-13`).
 - Ejecutar el cierre y destrucción de recursos al finalizar la ventana registrando evidencia de limpieza.

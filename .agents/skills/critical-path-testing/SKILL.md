@@ -39,7 +39,7 @@ Camino exitoso · entrada inválida · valores límite · no autenticado · aute
 
 ### 1.3 Inventario crítico
 
-El inventario vive en [`docs/testing.md`](../../../docs/testing.md) §"Inventario crítico" (IDs `FEAT-01`, `BUN-01`, `STA-01`, `HITL-01`, `SEED-01`, `EVAL-01`, `PER-01`, `PER-02`, `ROLE-01`, `CONT-01`, `VIS-01` y los planificados `AUTH-01`, `SES-01`, `HITL-02`, `JOB-01`, `AGPL-01`). Al tocar un comportamiento: citá su ID en el PR, auditá su test (§9.1) y actualizá la fila en el mismo PR. Un comportamiento nuevo P0 entra al inventario antes de mergear.
+El inventario vive en [`docs/testing.md`](../../../docs/testing.md) §"Inventario crítico" (IDs `FEAT-01`, `BUN-01`, `STA-01`, `HITL-01`, `SEED-01`, `EVAL-01`, `PER-01`, `PER-02`, `ROLE-01`, `CONT-01`, `VIS-01` y los planificados `AUTH-01`, `ACC-01`, `SES-01`, `SES-02`, `SES-03`, `CSRF-01`, `WEB-01`, `LOAD-01`, `SSE-01`, `MEDIA-01`, `HITL-02`, `HITL-03`, `HITL-04`, `ALERT-01`, `JOB-01`, `JOB-02`, `MED-01`, `AGPL-01`). Al tocar un comportamiento: citá su ID en el PR, auditá su test (§9.1) y actualizá la fila en el mismo PR. Un comportamiento nuevo P0 entra al inventario antes de mergear.
 
 Sin oráculo claro → declarar la duda y pedir la regla; no inventarla.
 

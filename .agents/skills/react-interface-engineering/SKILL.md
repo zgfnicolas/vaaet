@@ -37,7 +37,7 @@ Skills relacionadas: `typescript-engineering` (tipos, HUD, SSE), `js-project-con
 vaaet-app/web/src/
 ├── app/                    # main.tsx, providers (QueryClient, router), rutas, layout, guardas
 ├── features/
-│   └── <dominio>/          # monitor, hitl, alerts, sources, analytics, ml, governance, auth
+│   └── <dominio>/          # monitor, hitl, alerts, sources, analytics, ml, governance, auth, account
 │       ├── api.ts          # queries y mutaciones de TanStack Query sobre shared/api
 │       ├── model.ts        # tipos, mappers DTO → view model (sólo si aportan)
 │       ├── ui/             # componentes de la feature
@@ -108,13 +108,14 @@ Mapeo de errores a UX:
 | Status | UX |
 |---|---|
 | `401` | Limpiar la caché de Query y navegar a `/login?next=<ruta>`; `next` sólo si es relativo propio (empieza con `/`, no con `//`, sin esquema). Sin reintentos |
-| `403` | Vista «Acceso restringido» sin datos; tampoco se reintenta. Un `403` por CSRF tras un login lleva a releer `/auth/csrf` una vez |
+| `403` | Vista «Acceso restringido» sin datos; tampoco se reintenta, ni siquiera un `403` de CSRF: el adaptador lee la cookie CSRF vigente en cada mutación, así que un `403` de CSRF es un bug a corregir, no un caso a reintentar. `403 password_change_required` lleva a `/account` |
 | `404` | Vista de no encontrado |
 | `409` | Mensaje accionable («el ítem cambió, recargá») |
 | `422` | Errores por campo desde `errors[]` del Problem |
 | `5xx`, timeout | Error boundary de la ruta con reintento; nunca el `detail` interno |
 
 - Arranque: `GET /api/v1/auth/csrf` y luego la query `["me"]`; las rutas privadas esperan a `me`.
+- Rutas de `docs/design.md` §9, cada una guardada por su permiso (sólo UX): además de las operativas, `/account` (toda sesión válida: sesiones propias y cambio de contraseña; también la pantalla obligatoria ante `password_change_required`) y `/admin/governance` (`governance:view`, sólo lectura). Cuentas y roles ajenos se gestionan en la Consola `/ops/`, fuera de la SPA (ADR-0051 §2–§3).
 - `queryKey` con todos los parámetros que cambian la respuesta; invalidación explícita tras cada mutación.
 - Mapper DTO → view model sólo cuando la pantalla no debe seguir la forma del contrato (labels y colores de `TrafficStatePill`).
 - Fidelidad numérica: se muestra lo que manda la API con `font-mono tabular-nums` y formato explícito; no se redondea para decidir nada.

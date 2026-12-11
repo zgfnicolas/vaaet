@@ -13,7 +13,7 @@ Prioridades: correctitud → seguridad → legibilidad → simplicidad → mante
 
 - **Hoy no existe TypeScript en el repo.** `vaaet-app/` está reservado: no se crea código, `package.json` ni scaffolding hasta que el ticket de SPEC-09 lo habilite (`.claude/rules/app-boundary.md`; el hook `PreToolUse` bloquea la ruta). Si te piden código TS antes, detenete y pedí el ticket.
 - Esta skill sirve ya para **revisar propuestas, redactar tickets y diseñar** el frontend; las reglas de §1–§12 aplican desde el primer commit de `vaaet-app/web`.
-- Decidido en `docs/adr/0044-internal-layered-modular-architecture.md` §7 y §10: Node 26 LTS, pnpm, capas `app/` → `features/<dominio>/` → `shared/{ui,api,lib}` (ADR-0049 §8; una feature importa otra sólo por su `index.ts`), cliente `openapi-typescript` + `openapi-fetch`, Zod sólo para SSE y entradas no tipadas, Vitest, Playwright, ECharts. Las versiones exactas de React, Vite, React Router, TanStack Query y TypeScript se fijan en el lockfile al hacer el scaffold (`T30`). Cualquier otra dependencia requiere aprobación.
+- Decidido en ADR-0049 §8 (que reemplaza ADR-0044 §7), ADR-0044 §10 y ADR-0051 §8: Node 26 LTS, pnpm, capas `app/` → `features/<dominio>/` → `shared/{ui,api,lib}` (ADR-0049 §8; una feature importa otra sólo por su `index.ts`), cliente `openapi-typescript` + `openapi-fetch`, Zod sólo para SSE y entradas no tipadas, Vitest, Testing Library, MSW, Playwright con `@axe-core/playwright`, `eslint-plugin-jsx-a11y`, ECharts. Las versiones exactas de React, Vite, React Router, TanStack Query y TypeScript se fijan en el lockfile al hacer el scaffold (`T30`). Cualquier otra dependencia requiere aprobación.
 
 Antes de escribir, determiná: pantalla y rol(es) de `docs/design.md`; qué permiso la habilita; qué endpoint de `/api/v1` o canal SSE consume; tamaño de los datos (cajas por frame, filas de tablas, puntos de series).
 
@@ -71,11 +71,11 @@ Regla del proyecto: `type` por defecto; `interface` sólo cuando algo se extiend
 
 ### 3.2 Los tipos del backend se generan, no se escriben
 
-La fuente de verdad del contrato HTTP es el OpenAPI que exporta Django Ninja (skill `monorepo-architecture-python-ts`, §contratos; ubicación recomendada `contracts/openapi/vaaet-api-v1.json`). Recomendación: `openapi-typescript` para generar tipos y `openapi-fetch` como cliente fino (decidido, ADR-0044 §7 y ADR-0049 §8). Reglas:
+La fuente de verdad del contrato HTTP es el OpenAPI que exporta Django Ninja (skill `monorepo-architecture-python-ts`, §contratos; ubicación recomendada `contracts/openapi/vaaet-api-v1.json`). Recomendación: `openapi-typescript` para generar tipos y `openapi-fetch` como cliente fino (decidido, ADR-0049 §8). Reglas:
 
 - Prohibido copiar a mano un tipo de respuesta de la API. Si falta en el OpenAPI, se arregla en el backend.
 - Los archivos generados no se editan; CI regenera y falla ante drift.
-- Los tipos generados son sólo de compilación. Validá en runtime lo que llega por canales no tipados por el cliente: eventos SSE, `localStorage`, parámetros de URL. Con una librería de esquemas (Zod/Valibot, dependencia a aprobar) o con un parser manual chico si son pocos casos.
+- Los tipos generados son sólo de compilación. Validá en runtime lo que llega por canales no tipados por el cliente: eventos SSE, `localStorage`, parámetros de URL. Con Zod (aprobado; no Valibot).
 
 ### 3.3 Uniones discriminadas y exhaustividad
 
@@ -121,7 +121,7 @@ export const TRAFFIC_STATE_TONE = {
 
 - El backend responde errores RFC 9457. Modelalos como una unión a partir del tipo generado y un único `parseProblem(response)` en el cliente.
 - Fallas esperables de UI (validación de formulario, 403, 409 al guardar una decisión HITL ya registrada, sesión expirada) → `Result` en el retorno del cliente o estado de formulario; la pantalla decide qué mostrar.
-- Fallas inesperadas (red caída, 5xx, bug) → `throw` con `cause` y las atrapa el `error.tsx` del segmento. Un `401` se maneja en un único lugar: renovar una vez y, si falla, `/login`.
+- Fallas inesperadas (red caída, 5xx, bug) → `throw` con `cause` y las atrapa el `errorElement` de la ruta (React Router). Un `401` se maneja en un único lugar, el adaptador de `shared/api`: no hay refresh, así que redirige a `/login` con un `next` relativo validado (ADR-0049 §8).
 - Mensajes al usuario en español, sin trazas ni detalles internos; el `detail` del backend ya viene saneado.
 - `catch` sólo para traducir, recuperar o limpiar; nunca vacío; preservar `cause`.
 
@@ -162,7 +162,7 @@ Patrones O(n²) en TS: `find` dentro de `map` → `Map` previo; `reduce` con spr
 - Timeouts con `AbortSignal.timeout(ms)` combinados con `AbortSignal.any` (verificá soporte del navegador objetivo).
 - Nada de `array.forEach(async ...)`; `Promise.all` para independientes, `allSettled` para parciales.
 - `@typescript-eslint/no-floating-promises` y `no-misused-promises` en error.
-- SSE: reconexión con backoff acotado e indicador visible (`LIVE` / reconectando); al reconectar, pedí el estado actual en lugar de reproducir todo lo perdido.
+- SSE: reconexión con backoff acotado e indicador visible (`LIVE` / reconectando); al reconectar, `EventSource` manda `Last-Event-ID` y el servidor reemite lo que quede en el ring buffer; si responde `resync`, pedí el estado actual por REST (ADR-0051 §5).
 
 ## 8. Estructura y tamaño
 
@@ -202,8 +202,8 @@ vaaet-app/web/src/
 | React 19 SPA con Vite, React Router, TanStack Query, React Compiler, TS estricto y Tailwind | decidido (`docs/stack.md`, ADR-0049 §8) |
 | Playwright (E2E + axe), Vitest, Testing Library y MSW | decidido (ADR-0049 §8, `docs/testing.md`) |
 | ESLint con `typescript-eslint` `strictTypeChecked` | recomendado; config base en `references/tooling.md` |
-| Generador OpenAPI (`openapi-typescript` + `openapi-fetch`) | decidido (ADR-0044 §7) |
-| Zod para SSE y entradas no tipadas | decidido (ADR-0044 §7); no Valibot |
+| Generador OpenAPI (`openapi-typescript` + `openapi-fetch`) | decidido (ADR-0049 §8) |
+| Zod para SSE y entradas no tipadas | decidido (ADR-0049 §8); no Valibot |
 | `eslint-plugin-sonarjs`, `knip`, `dependency-cruiser`, Biome | propuestas; sólo con un problema medido |
 | pnpm + Node 26 LTS, `pnpm-lock.yaml` en `vaaet-app/web` | decidido (ADR-0044 §10); `pnpm install --frozen-lockfile` en CI; no npm ni yarn |
 | ESLint `no-restricted-imports` para las capas | decidido (ADR-0044 §12) |

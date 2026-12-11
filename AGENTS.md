@@ -4,7 +4,8 @@
 
 VAAET convierte videos de tránsito vehicular en telemetría por minuto, estados
 conservadores de circulación y evidencia revisable por una persona (laboratorio
-batch en Google Colab; Python 3.10–3.13; licencia `AGPL-3.0-only`). Detalle en
+batch en Google Colab; Python 3.10–3.13, que pasa a 3.12–3.13 según
+[ADR-0050](docs/adr/0050-python-3-12-baseline-for-the-monorepo.md); licencia `AGPL-3.0-only`). Detalle en
 [`README.md`](README.md) y [`docs/prd.md`](docs/prd.md).
 
 ## Comandos

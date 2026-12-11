@@ -49,8 +49,7 @@ El rango no lo eligen las preferencias, lo eligen **las wheels de TensorFlow y U
 
 Hechos que debés señalar, no resolver por tu cuenta:
 
-- **Python 3.10 llegó a EOL en octubre de 2026** y sigue en la matriz y en `requires-python`. Retirarlo cambia el contrato de soporte (`AGENTS.md` declara 3.10–3.13, Pyright usa `pythonVersion: "3.10"`, Ruff `py310`): es una decisión con ADR o enmienda de ADR-0044, no un ajuste de `T55`. Si tocás versiones, mencionalo como riesgo y preguntá.
-- **Conflicto latente al sumar `vaaet-app/api` al workspace**: uv usa la **intersección** de los `requires-python` de todos los miembros para un único `uv.lock`. Con `vaaet_api` en `>=3.12` (ADR-0044 §5) dentro del workspace (ADR-0044 §10), el workspace pasa a `>=3.12` y la matriz 3.10–3.11 de SPEC-14 deja de poder sincronizar. No lo resuelvas en silencio: antes de `T20`, decidí con el responsable entre (a) que `vaaet_api` declare `>=3.10` aunque sólo se pruebe y despliegue en 3.12+, (b) retirar 3.10–3.11 de la matriz (ligado al EOL de 3.10) o (c) dejar `vaaet_api` fuera del workspace, que contradice ADR-0044 §10 y necesita ADR.
+- **Piso de Python decidido: 3.12–3.13** ([ADR-0050](../../../docs/adr/0050-python-3-12-baseline-for-the-monorepo.md)). El `uv.lock` único exige que todos los miembros compartan el rango, y Django 6 exige 3.12. Hasta su ticket de `SPEC-14` (antes o junto con `T55`), los paquetes siguen en `>=3.10,<3.14` y CI prueba 3.10–3.13; ese ticket cambia `requires-python`, la matriz, `pythonVersion` de Pyright, `target-version` de Ruff y las guías en un mismo PR.
 - **3.14 no está habilitado** (`<3.14`). Antes de proponerlo verificá que TensorFlow, Ultralytics/PyTorch y psycopg publiquen wheels para 3.14 en Linux y en Colab; si no, no hay discusión. Agregar 3.14 como job no bloqueante de compatibilidad es una propuesta razonable, sujeta a aprobación.
 - Builds *free-threaded* (`3.14t`): fuera de alcance.
 - Si se usa el Python gestionado por uv, la versión de patch se fija con `uv python pin`; en Docker y en CI con Python de la imagen, `UV_PYTHON_DOWNLOADS=never` evita que uv descargue otro intérprete.
@@ -98,7 +97,7 @@ Todo lo de esta sección es **propuesta** salvo que ya esté en el repo: present
 
 | Capa | Control propuesto | Evita | Nota VAAET |
 |---|---|---|---|
-| Resolución | `[tool.uv] exclude-newer = "7 days"` | versiones maliciosas recién publicadas | duraciones relativas requieren uv ≥ 0.9.17; va en el `pyproject.toml`, no sólo por CLI |
+| Resolución | `[tool.uv] exclude-newer = "7 days"` (plazo único de ADR-0051 §8) | versiones maliciosas recién publicadas | duraciones relativas requieren uv ≥ 0.9.17; va en el `pyproject.toml`, no sólo por CLI |
 | Fuentes | índice explícito por paquete (`explicit = true` + `[tool.uv.sources]`) | dependency confusion | caso real: **PyTorch CPU-only** para la imagen `api`/`worker`; Colab y el laboratorio usan el torch CUDA del entorno |
 | Build | `no-build = true` | código arbitrario de sdists | antes de activarlo, `uv lock` y listá qué paquetes sólo publican sdist; si aparece alguno, se decide en el plan (wheel propio, reemplazo o excepción documentada), nunca se desactiva "para que funcione" |
 | Lock | `uv lock --check` + `uv sync --locked` en CI | deriva entre `pyproject.toml` y lock | criterio de aceptación de `T55` |

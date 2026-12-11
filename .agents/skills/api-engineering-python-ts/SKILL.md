@@ -28,7 +28,7 @@ Por endpoint: método, ruta, permiso, códigos de estado por caso, esquema de en
 |---|---|---|
 | Recursos y comandos del frontend propio | REST/JSON en `/api/v1`, mismo origen | decidido |
 | Servidor → navegador en vivo (eventos, overlays, progreso de jobs) | **SSE** con `Last-Event-ID` y heartbeat de 15 s | decidido |
-| Avisar a sistemas externos (Telegram/Discord/Slack/SMTP) | **webhooks salientes** del motor de alertas (`T23`) | decidido |
+| Avisar a sistemas externos (Telegram/Discord/Slack; sin SMTP, ADR-0051 §6) | **webhooks salientes** del motor de alertas (`T23`) | decidido |
 | Video | H.264 servido con `Range`/`206` (`T24`) | decidido |
 | GraphQL, gRPC, tRPC/oRPC, WebSocket, SOAP, webhooks entrantes | no se usan | disparadores en §12 |
 | La SPA como API | **no**: la SPA React es sólo interfaz; no tiene lógica de negocio, SQL ni secretos (ADR-0040, ADR-0049) | decidido |
@@ -42,8 +42,8 @@ La lógica de dominio es una sola (`vaaet`, `vaaet_persistence`, `services.py`);
 3. **Autorización en cada endpoint** con `require(Permission.X)`; privado por defecto (skill de cuentas).
 4. **Entrada por allowlist**: modelos Pydantic con `extra="forbid"`, límites de longitud y rango; salida siempre por el schema de respuesta declarado en la operación Ninja (nunca devolver filas o dicts crudos).
 5. **Límites en todo**: body y upload (clips ≤ 200 MB y ≤ 120 s, `T25`), `limit` con máximo del servidor, filtros y orden por allowlist, consultas analíticas sólo sobre la allowlist de `contracts/metrics.yml`.
-6. **Sin bloquear el event loop**: en `async def` (SSE) no hay llamadas síncronas a la base ni a disco; van por `run_in_threadpool`. La CPU pesada (visión, inferencia) **nunca** corre en la API: va al worker.
-7. **Timeout en toda llamada saliente** (webhooks); reintentos sólo para fallos transitorios, acotados y con jitter, y fuera del request del usuario.
+6. **Sin bloquear el event loop**: en `async def` (SSE) no hay llamadas síncronas a la base ni a disco; van por `sync_to_async` de `asgiref` (el threadpool de Django). La CPU pesada (visión, inferencia) **nunca** corre en la API: va al worker.
+7. **Timeout en toda llamada saliente** (webhooks): las envía el worker, nunca el request, con hasta 3 intentos con espera exponencial y tope total de 30 s (ADR-0051 §6).
 8. **Reglas de negocio primero**: `Accident` sólo humano con nota y contexto (`RN-05`), Bandeja HITL ciega, escrituras HITL append-only con comprobante (`RN-10`), `continuity_id` y `model_revision` inmutables, fidelidad `float64` (`RN-13`). Un endpoint que las viole está mal aunque el contrato HTTP sea impecable.
 9. **Logs JSON** con `request_id` y ruta como plantilla; sin cookies, tokens, contraseñas, DSN ni URLs de webhooks.
 
@@ -68,21 +68,21 @@ No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-g
 - **Nombres JSON**: `snake_case`. Coincide con Pydantic, `contracts/metrics.yml`, las columnas y las 19 `FEATURE_COLS`; el cliente generado lo respeta. Es decisión pendiente, no la impongas sin acordarla.
 - Rutas en plural y minúsculas; acciones de dominio como subrecurso o comando documentado (`POST /api/v1/sources/{id}/control`, `POST /api/v1/analytics/rollback`), no verbos CRUD en la ruta.
 - Fechas RFC 3339 en UTC (`TIMESTAMPTZ`); IDs opacos donde no deban ser enumerables.
-- **Números**: las features y probabilidades viajan como números JSON (`float64` ida y vuelta, sin redondear en la API, `RN-13`). JSON no admite `NaN` ni `Infinity`: definí si una feature no finita se rechaza, se envía como `null` o no puede existir, y probalo. El `JSONResponse` de Starlette serializa con `allow_nan=False`: un `NaN` que llegue a la respuesta no sale como JSON inválido sino como `ValueError` y `500`.
+- **Números**: las features y probabilidades viajan como números JSON (`float64` ida y vuelta, sin redondear en la API, `RN-13`). JSON no admite `NaN` ni `Infinity`: definí si una feature no finita se rechaza, se envía como `null` o no puede existir, y probalo. Verificá en `T20` cómo serializa un `NaN` el renderer de Ninja (`NinjaJSONEncoder`, sobre `json` de la biblioteca estándar, emite `NaN` por defecto, que no es JSON válido) y fijá un renderer con `allow_nan=False` o la conversión explícita.
 - Recurso único sin envoltorio; colecciones `{"data": [...], "next_cursor": ...}`.
 - Enums (`state`, estados de job, severidad) documentados como extensibles: la web debe tolerar valores nuevos con una rama por defecto.
 
 ### 3.3 Versionado
 
 - Un único consumidor propio (la web) que se despliega junto con la API: se evoluciona compatible dentro de `/api/v1` y no se crea `/v2` por un cambio.
-- `GET /api/v1/meta/compliance` y `/health` son públicos (AGPL): tratalos como contrato estable.
+- `GET /api/v1/meta/compliance` y `GET /api/v1/health` son públicos: tratalos como contrato estable.
 - `Deprecation` (RFC 9745) y `Sunset` (RFC 8594) sólo si aparecen consumidores externos.
 
 ## 4. Semántica y errores
 
 | Caso | Respuesta |
 |---|---|
-| Creación sincrónica (fuente, regla, usuario, corte) | `201` + `Location` |
+| Creación sincrónica (fuente, regla, corte; las cuentas se crean en `/ops/`) | `201` + `Location` |
 | Trabajo diferido (`analyze-clip`, `analytics/runs`, `rollback`) | `202` + `Location` del recurso de seguimiento (§6.2) |
 | Sin contenido (logout, revocar sesión) | `204` |
 | Sin sesión válida | `401` |
@@ -93,7 +93,9 @@ No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-g
 | Upload que excede tamaño | `413` |
 | Formato de medio no soportado | `415` |
 | Entrada válida en forma pero inválida en dominio (Pydantic, `PersistenceValidationError`, `Accident` sin nota) | `422` |
-| Cola del worker llena (si se adopta) | `429` o `503` + `Retry-After` |
+| Usuario con 2 jobs `queued`/`running` pide otro upload (ADR-0051 §5) | `429` + `Retry-After` |
+| Login fallido o cuenta bloqueada | `401` `invalid_credentials`, idénticos (ADR-0051 §2) |
+| Cuenta con reset pendiente | `403` `password_change_required`, salvo `auth/me`, `auth/password`, `auth/logout` |
 | Base no disponible (`DatabaseOperationError`) | `503` |
 | Inesperado | `500` sin detalle |
 
@@ -106,9 +108,9 @@ Esqueleto del handler, paginación y concurrencia en `references/patterns.md`.
 
 ## 5. Recursos: paginación, concurrencia, caché
 
-- **Paginación keyset** para colecciones que crecen (`/alerts/history`, `/users`, jobs, historial de validaciones): orden total `(created_at, id)`, cursor opaco validado, `limit + 1` para saber si hay siguiente, `limit` acotado por el servidor e índice que empiece por el filtro. Offset sólo para listas chicas y acotadas (fuentes, reglas).
+- **Paginación keyset** para colecciones que crecen (`/alerts/history`, jobs, historial de validaciones; no hay `/users`, ADR-0049 §6): orden total `(created_at, id)`, cursor opaco validado, `limit + 1` para saber si hay siguiente, `limit` acotado por el servidor e índice que empiece por el filtro. Offset sólo para listas chicas y acotadas (fuentes, reglas).
 - **Cola HITL**: no es una colección paginable. `GET /hitl/queue?mode=priority|blind` entrega el siguiente ítem (o un lote chico) según las reglas de triage y muestreo; no expone la predicción del MLP antes del `POST`. Asignación concurrente entre revisores: definila (por ejemplo, reserva con `SKIP LOCKED` y vencimiento) antes de implementarla.
-- **Concurrencia optimista** (*propuesta*): `ETag` fuerte desde una columna `version` e `If-Match` obligatorio en `PUT /alerts/rules` y `PATCH /sources/{id}`, donde dos `admin` pueden pisarse. `UPDATE … WHERE version = :v`; `412` si no coincide, `428` si falta. Requiere columna nueva (migración).
+- **Concurrencia optimista** (*propuesta*): `ETag` fuerte desde una columna `version` e `If-Match` obligatorio en `PUT /alerts/rules/{id}` y `PATCH /sources/{id}`, donde dos `admin` pueden pisarse. `UPDATE … WHERE version = :v`; `412` si no coincide, `428` si falta. Requiere columna nueva (migración).
 - **Caché HTTP**: respuestas autenticadas con `Cache-Control: private, no-store` por defecto. Excepción con valor real: lecturas de `gold` (`/analytics/*`) con `ETag` derivado de la versión publicada en `ops.publication` y `If-None-Match` → `304` (*propuesta*).
 - Sin caché de aplicación compartida (no hay Redis). Una caché en memoria del proceso sólo acotada (LRU + TTL) y para datos no críticos; nunca permisos, sesiones ni estado HITL.
 
@@ -134,7 +136,7 @@ GET  /api/v1/jobs/{job_id}         → 200 {"status": "queued|running|succeeded|
 progreso en vivo                   → evento SSE con el id del job
 ```
 
-- Los estados son los de `analysis_jobs` (ADR-0044 §6); el reintento de jobs huérfanos y el máximo de 3 intentos son del worker. `GET /jobs/{id}` no figura en el contrato preliminar: proponelo en `T25` o documentá cómo consulta la web el estado.
+- Los estados son los de `analysis_jobs` (ADR-0044 §6); el reintento de jobs huérfanos y el máximo de 3 intentos son del worker. `GET /jobs/{id}` exige `sources:manage` y el progreso llega también por el topic `jobs` del SSE (ADR-0051 §5).
 - La autorización del recurso de seguimiento es la misma que la de la operación que lo creó.
 - `analytics/runs` y `rollback` devuelven `202` porque sólo insertan en `ops.run_requests`; el `olap-runner` ejecuta (la API nunca corre el pipeline).
 
@@ -142,17 +144,18 @@ progreso en vivo                   → evento SSE con el id del job
 
 - `NOTIFY` se emite **en la misma transacción** que el cambio y sólo se entrega si confirma: cumple el papel del outbox sin tabla extra. Lleva una señal chica (`source_id`, tipo, id, < 1 KB) y la API lee el detalle de la base.
 - Una notificación se **pierde** si la API no estaba escuchando (reinicio, conexión caída). Al (re)conectar el `LISTEN`, reconciliá leyendo de la base lo ocurrido desde el último id conocido. Sin eso, la web pierde eventos en silencio.
-- **Webhooks salientes de alertas** (`T23`): persistí primero el evento de alerta; la entrega es posterior, fuera del request, con timeout corto, reintentos acotados con jitter, payload redactado (sin secretos, DSN, URLs firmadas ni imágenes) y registro del resultado. Las URLs de destino son configuración de `admin`: validá esquema `https` y bloqueá destinos privados o de metadata (`169.254.169.254`) **después** de resolver el DNS (SSRF), sin seguir redirecciones. Nunca prometas *exactly-once*: es "al menos una vez" y el receptor debe tolerar duplicados.
+- **Webhooks salientes de alertas** (`T23`): persistí primero el evento de alerta; la entrega la hace el worker, con timeout corto, hasta 3 intentos con espera exponencial y tope total de 30 s, resultado en `delivery_status` (ADR-0051 §6), sin SMTP, payload redactado (sin secretos, DSN, URLs firmadas ni imágenes) y registro del resultado. Las URLs de destino son configuración de `admin`: validá esquema `https` y bloqueá destinos privados o de metadata (`169.254.169.254`) **después** de resolver el DNS (SSRF), sin seguir redirecciones. Nunca prometas *exactly-once*: es "al menos una vez" y el receptor debe tolerar duplicados.
 
 ## 7. Runtime
 
 - **Threadpool y pool de conexiones alineados.** Las vistas síncronas corren en hilos bajo ASGI, pero `.env.example` fija `VAAET_DB_POOL_SIZE=2` y `VAAET_DB_MAX_OVERFLOW=0` por proceso. Con más de 2 requests concurrentes a la base, el resto espera hasta `VAAET_DB_POOL_TIMEOUT` (30 s) y termina en `503`. En `T20` fijá juntos el tamaño del pool por engine, la conexión del ORM y `--limit-concurrency` de uvicorn, y validalo con una prueba de carga del perfil demo.
 - **Un proceso**: no uses `--workers N` (rompe el fan-out SSE en memoria y los ring buffers). Escalar a más procesos exige mover el fan-out (ADR nuevo).
-- **SSE**: única vista `async`, con revalidación de la sesión de Django en cada heartbeat (`auth-django-sessions-bff-python-ts` §3), ring buffer de 900 eventos por fuente, `Last-Event-ID`, heartbeat de 15 s y buffering del proxy desactivado (Caddy `flush_interval -1`). Límite de conexiones SSE por usuario para que una pestaña olvidada no agote recursos.
-- **Uploads**: `UploadFile` hacia disco temporal en streaming, verificación de tamaño mientras se lee (no confiar en `Content-Length`), límite también en Caddy (`request_body max_size`), validación del contenedor y la duración antes de encolar, y archivo movido al volumen de medios sólo si pasa.
+- **SSE**: única vista `async`, `GET /api/v1/events?topics=overlay:{source_id},alerts,jobs` (cada topic con su permiso; `403` antes de abrir), sesión comprobada cada 15 s por reloj y renovación de actividad como máximo una vez por minuto (`auth-django-sessions-bff-python-ts` §3, ADR-0051 §4–§5), ring buffer por topic (900 eventos para `overlay:*`) con id de secuencia global, `Last-Event-ID` (si el id salió del buffer, evento `resync`), heartbeat de 15 s y buffering del proxy desactivado (Caddy `flush_interval -1`). Límite de conexiones SSE por usuario para que una pestaña olvidada no agote recursos.
+- **Uploads**: `UploadedFile` de Django (`File` de Ninja) hacia disco temporal en streaming (`FILE_UPLOAD_HANDLERS` con `TemporaryFileUploadHandler`), verificación de tamaño mientras se lee (no confiar en `Content-Length`), límite también en Caddy (`request_body max_size`), validación del contenedor y la duración antes de encolar, y archivo movido al volumen de medios sólo si pasa.
+- **Medios**: video y fotogramas no pasan por Django: Caddy sirve `/media/*` con `Range` después de un `forward_auth` a `GET /api/v1/auth/media-check`, que devuelve `204`, `401` o `403` según la sesión y el permiso (`monitor:view` o `hitl:review`; ADR-0051 §5).
 - **Timeouts**: Caddy ↔ uvicorn (`--timeout-keep-alive` mayor que el idle del proxy), `statement_timeout`/`lock_timeout` de los roles SQL, timeout de webhooks. SSE no lleva timeout de lectura del proxy (sí heartbeat).
 - **Apagado**: `--timeout-graceful-shutdown` menor que el `stop_grace_period` de Compose; al recibir SIGTERM, cerrar los streams SSE con un evento para que el apagado no espere conexiones eternas y cerrar el `LISTEN` y los engines.
-- **Health**: hay dos rutas en los documentos (`/health` en ADR-0044 §5 y `application-architecture.md` §7; `/api/v1/health` en `T20`). Unificalas en `T20`. Contenido sugerido: proceso vivo, bundle validado (`RN-06`) y base accesible, redactado y fuera de las métricas de negocio.
+- **Health**: `GET /api/v1/health`, también para el healthcheck de Compose (ADR-0051 §5). Contenido sugerido: proceso vivo, bundle validado (`RN-06`) y base accesible, redactado y fuera de las métricas de negocio.
 
 ## 8. Seguridad (OWASP API Top 10, en lo que aplica)
 
@@ -169,7 +172,7 @@ progreso en vivo                   → evento SSE con el id del job
 | API9 inventario | un único `/api/v1` documentado en el JSON versionado |
 | API10 APIs de terceros | respuestas de webhooks no se procesan más allá del código de estado |
 
-Rate limiting distribuido no aplica (no hay Redis ni varias réplicas); el bloqueo por cuenta del login es de ADR-0049 §5 (`django-axes`); la limitación por IP es requisito previo a producción. Para clips, limitar jobs encolados por usuario es la defensa útil (*propuesta*).
+Rate limiting distribuido no aplica (no hay Redis ni varias réplicas); el bloqueo por cuenta del login es de ADR-0049 §5 (`django-axes`); la limitación por IP es requisito previo a producción. Para clips, como máximo 2 jobs `queued` o `running` por usuario y `429` al excedente (ADR-0051 §5); Caddy no aplica rate limit.
 
 ## 9. Observabilidad
 
@@ -215,5 +218,5 @@ Un `200` aislado no prueba idempotencia, autorización ni comportamiento bajo ca
 - Paginación keyset donde la colección crece; idempotencia resuelta (clave natural o `Idempotency-Key`) en `POST` con efectos, con prueba concurrente.
 - Trabajo pesado en el worker con `202` y recurso de seguimiento; eventos con reconciliación tras reconexión.
 - Webhooks con timeout, redacción, validación SSRF y entrega fuera del request.
-- Pool y concurrencia de uvicorn alineados y medidos; apagado ordenado con SSE; health unificado.
+- Pool y concurrencia de uvicorn alineados y medidos; apagado ordenado con SSE; `GET /api/v1/health`.
 - Logs JSON redactados con `request_id`; decisiones pendientes de §3.2 y §7 resueltas en el plan y documentadas en un solo lugar.

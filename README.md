@@ -19,7 +19,7 @@ Monorepo de visión artificial y MLOps que convierte videos de tránsito vehicul
 
 | Componente | Responsabilidad | Stack principal |
 |---|---|---|
-| [`vaaet-core/`](vaaet-core/README.md) (`vaaet`) | Percepción, telemetría, 19 features, política temporal e inferencia portable | Python 3.10–3.13, OpenCV, YOLO 11, TF/Keras, scikit-learn |
+| [`vaaet-core/`](vaaet-core/README.md) (`vaaet`) | Percepción, telemetría, 19 features, política temporal e inferencia portable | Python 3.10–3.13 (3.12–3.13 desde `T62`, ADR-0050), OpenCV, YOLO 11, TF/Keras, scikit-learn |
 | [`vaaet-persistence/`](vaaet-persistence/README.md) (`vaaet_persistence`) | Configuración, consultas, escrituras idempotentes, auditoría y migraciones | PostgreSQL 17, SQLAlchemy, psycopg2, Alembic |
 | [`vaaet-ml/`](vaaet-ml/README.md) (`vaaet_ml`) | Cuatro notebooks Colab, entrenamiento, evaluación read-only, HITL y DVC | Google Colab, pandas, DVC, ipywidgets |
 | [`vaaet-app/`](vaaet-app/README.md) | Frontera reservada para futura API HTTP y Web App | Sin código ni dependencias aún |
@@ -37,7 +37,7 @@ Cada notebook instala `vaaet-core`, `vaaet-persistence` y `vaaet-ml` en orden de
 | **Inferencia** | [analyze_traffic_video.ipynb](https://colab.research.google.com/github/zgfnicolas/vaaet/blob/main/vaaet-ml/notebooks/inference/analyze_traffic_video.ipynb) | Video MP4 + bundle v3 válido |
 | **Evaluación (read-only)** | [evaluate_models_and_eda.ipynb](https://colab.research.google.com/github/zgfnicolas/vaaet/blob/main/vaaet-ml/notebooks/evaluation/evaluate_models_and_eda.ipynb) | Dos bundles + holdout congelado |
 
-### Local (Python 3.10–3.13)
+### Local (Python 3.10–3.13; 3.12–3.13 desde `T62`, ADR-0050)
 
 ```bash
 git clone https://github.com/zgfnicolas/vaaet.git

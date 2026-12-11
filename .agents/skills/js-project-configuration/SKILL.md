@@ -49,7 +49,7 @@ Archivos completos y comentados sólo donde hay una decisión: `vaaet-app/web/pa
 ```
 
 - `.nvmrc` dice `26` (ADR); si `T30` decide fijar el patch (`26.x.y`) para que local, CI e imagen coincidan, es una precisión razonable: proponela y alineá la etiqueta de la imagen base.
-- Corepack ya no viene con Node ≥ 25: en CI se instala pnpm con `pnpm/action-setup` (lee `packageManager`); en local, instalador oficial, mise o Volta.
+- Corepack ya no viene con Node ≥ 25: en CI se instala pnpm con `pnpm/action-setup` (lee `packageManager`); en local, `npm install -g pnpm@<versión de packageManager>`.
 - Vite transpila TypeScript con esbuild sin chequear tipos: el typecheck es `tsc --noEmit` aparte y el *type stripping* de Node no aplica a `web` (ver `typescript-engineering`).
 
 ## 2. Reglas duras
@@ -157,8 +157,10 @@ Se agrega en `T30` un job `web` al `ci.yml` existente, filtrado por `vaaet-app/w
       run:
         working-directory: vaaet-app/web
     steps:
-      - uses: actions/checkout@v4                       # propuesta: fijar por SHA
-      - uses: pnpm/action-setup@v4                      # lee packageManager; verificar major vigente
+      - uses: actions/checkout@<sha-completo>           # v4, fijada por SHA
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@<sha-completo>          # v4, fijada por SHA; lee packageManager
         with:
           package_json_file: vaaet-app/web/package.json
       - uses: actions/setup-node@v4

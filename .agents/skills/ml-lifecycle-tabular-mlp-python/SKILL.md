@@ -90,7 +90,7 @@ Cada una requiere aprobación; las que agregan dependencias o tocan el bundle, a
 ## 5. Monitoreo y reentrenamiento
 
 - Señales: PSI por feature (alerta `> 0,20` en `SPEC-05`), distribución de probabilidades y de abstención, tasa de `accident_rule_triggered`, ECE y F1-macro sobre etiquetas humanas de la muestra ciega. Son señales operativas para decidir si investigar; la evidencia para promover sigue siendo el holdout humano congelado (regla 3).
-- Reentrenar es una decisión humana disparada por evidencia (drift sostenido, caída sobre etiquetas humanas, suficiente soporte HITL nuevo). Siempre pasa por el mismo arnés: lock, holdout, gates, comparación y shadow mode.
+- Reentrenar es una decisión humana disparada por evidencia (drift sostenido, caída sobre etiquetas humanas, suficiente soporte HITL nuevo). Siempre pasa por el mismo arnés: lock, holdout, gates, comparación y shadow mode. Al armar el lote de un corte (`03_retrain_hitl_classifier`, `T63`), excluí las ventanas de clips del holdout congelado: la API no conoce el holdout y la Bandeja no las filtra (ADR-0053 §1).
 - Rollback: cambiar `VAAET_MODEL_REVISION` a otro tag `model/prod-*` existente (ADR-0044 §6); los tags nunca se mueven.
 
 ## 6. Pruebas

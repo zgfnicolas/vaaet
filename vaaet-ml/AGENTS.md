@@ -6,7 +6,7 @@
 |---|---|
 | Proyecto | VAAET ML — Video Advanced Analysis of Traffic |
 | Versión | 4.9.3 |
-| Runtime objetivo | Python 3.10–3.13; Google Colab |
+| Runtime objetivo | Python 3.10–3.13 (3.12–3.13 desde `T62`, ADR-0050); Google Colab |
 | Responsable | Facundo Nicolás González |
 | Última revisión | 2026-12-06 |
 
@@ -66,7 +66,7 @@ Arquitectura objetivo (ADR-0044 §4), de arriba hacia abajo: notebooks →
 `dvc_registry`, fachadas DB). `vaaet_ml.ui` contiene widgets y sólo lo importan
 notebooks. `evaluation` puede leer `training` (holdouts, observabilidad), nunca
 a la inversa. `lint-imports` verifica estas reglas (`.importlinter`). Deuda
-pendiente (se corrige en `T06`/`T07`, `SPEC-02`): todavía no
+pendiente (se corrige en `T06`/`T07` (`02_train_seed_bootstrap`) y `T63` (`03_retrain_hitl_classifier`), `SPEC-02`): todavía no
 existe `vaaet_ml.workflows` y parte de la lógica de entrenamiento sigue escrita
 en celdas. No agregues lógica nueva en celdas: ubicala en el paquete
 correspondiente.
@@ -104,9 +104,9 @@ su estilo documental.
 1. Instalar `../vaaet-core`, `../vaaet-persistence` y luego este componente local (con `pip` hasta `T55`; luego `uv sync --locked`).
 2. `ruff check src tests scripts` y `lint-imports`
 3. `pyright --project ../pyrightconfig.json`
-4. `pytest tests/ -v --tb=short`
+4. `pytest tests -v --tb=short -m "not postgres"` y `ruff check notebooks --select F821`
 5. `python -m compileall -q src tests scripts`
-6. Compilar las celdas de los cuatro notebooks con `ast.parse()`.
+6. `python scripts/audit_notebooks.py notebooks` (incluye compilar las celdas).
 7. Comprobar enlaces Markdown.
 8. Ejecutar `git diff --check`.
 

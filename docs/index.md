@@ -34,7 +34,7 @@ Leé las [instrucciones en `AGENTS.md`](../AGENTS.md) y los archivos locales del
 - [Catálogo de métricas y SLOs (`contracts/metrics.yml`)](../contracts/metrics.yml) · [Contrato de fuentes (`contracts/sources.yml`)](../contracts/sources.yml)
 - [Modelo de datos PostgreSQL (`vaaet-db-v3`)](data-model.md)
 - [Linaje de datos](data-lineage.md)
-- [Índice de ADRs (`0001`–`0052`)](adr/README.md) · [Arquitectura interna y toolchain (ADR-0044)](adr/0044-internal-layered-modular-architecture.md) · [Catálogo de permisos (ADR-0046)](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) · [Django, React SPA y sesiones de Django (ADR-0049)](adr/0049-django-ninja-react-spa-and-django-sessions.md) · [Cuentas, superficie HTTP, sesión y medios (ADR-0051)](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md)
+- [Índice de ADRs (`0001`–`0053`)](adr/README.md) · [Arquitectura interna y toolchain (ADR-0044)](adr/0044-internal-layered-modular-architecture.md) · [Catálogo de permisos (ADR-0046)](adr/0046-stateful-opaque-sessions-and-permission-catalog.md) · [Django, React SPA y sesiones de Django (ADR-0049)](adr/0049-django-ninja-react-spa-and-django-sessions.md) · [Cuentas, superficie HTTP, sesión y medios (ADR-0051)](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) · [Precisiones de `vaaet-app` y del holdout (ADR-0053)](adr/0053-implementation-precisions-for-vaaet-app-and-holdout.md)
 - [Índice de diagramas](diagrams/index.md)
 
 ### Machine Learning y MLOps

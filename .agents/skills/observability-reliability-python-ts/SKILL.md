@@ -28,7 +28,7 @@ Consecuencia: la mayor parte de la observabilidad de VAAET **vive o vivirá en P
 
 ## 1. Reglas duras
 
-1. Secretos, DSN, tokens, cookies, `token_hash`, material SISE y datos HITL nunca en logs, eventos SSE, `NOTIFY`, `error_category` ni respuestas de error (`RNF-04`, ADR-0044 §5; datos HITL: `RN-09`..`RN-11`).
+1. Secretos, DSN, tokens, cookies, material SISE y datos HITL nunca en logs, eventos SSE, `NOTIFY`, `error_category` ni respuestas de error (`RNF-04`, ADR-0044 §5; datos HITL: `RN-09`..`RN-11`).
 2. Cada excepción inesperada se loguea **una vez**, en el borde (handler de la API, bucle del worker, ciclo del runner), con traceback. Las capas intermedias propagan sin loguear.
 3. Los errores esperados (422, 401, 403, 404, 409) no son `ERROR`.
 4. Toda llamada de red o a la base tiene timeout: `statement_timeout` y `lock_timeout` del perfil, `connect_timeout`, timeout explícito en webhooks salientes.
@@ -117,7 +117,7 @@ Uso: `logger.info("Segment analyzed", extra={"event": "jobs.segment.completed", 
 ### 2.4 Redacción
 
 - Redactá en el origen: `SecretStr`, DTOs sin campos sensibles, `safe_sqlstate()` en lugar del mensaje del driver.
-- La lista blanca del formateador es la defensa principal; además, un test verifica que claves como `password`, `token`, `cookie`, `authorization`, `dsn` o `token_hash` pasadas en `extra` no aparecen en la salida.
+- La lista blanca del formateador es la defensa principal; además, un test verifica que claves como `password`, `token`, `cookie`, `authorization`, `dsn` o `sessionid` pasadas en `extra` no aparecen en la salida.
 - Tracebacks: las excepciones del driver se traducen antes de llegar al handler (`safe_sqlstate()`, `raise … from None` sólo donde se oculta un dato sensible, `django-web-architecture-patterns-python` §10), así el traceback no lleva el mensaje del driver. Nunca se loguean variables locales.
 - Logs de acceso de uvicorn: sin query string si puede llevar datos; sin cuerpo nunca.
 

@@ -50,7 +50,7 @@ Subir de nivel se justifica con una medición o un incidente y un ADR; nunca "po
   - todo lo demás por los repositorios de `vaaet_persistence` (funciones sobre `Connection`) con el engine SQLAlchemy del **rol SQL** que corresponde.
 - **Sin modelos de Django sobre tablas de Alembic**, ni siquiera con `managed = False`: duplicarían el esquema y saltearían `vaaet-persistence`.
 - **Sin FK desde tablas de Alembic hacia `vaaet_web`**: las referencias a una persona usan el UUID del usuario o, en HITL, su `reviewer_pseudonym` como `reviewer_id` (ADR-0049 §5).
-- El `service` abre **una** transacción por caso de uso y confirma antes de devolver. Efectos externos (webhooks, `NOTIFY` que no va en la misma transacción) después del commit.
+- El `service` abre **una** transacción por caso de uso y confirma antes de devolver. Efectos externos después del commit (`NOTIFY` que no va en la misma transacción); los webhooks nunca salen del request: los envía el worker (ADR-0053 §3).
 - `services`, `selectors` y `vaaet_persistence` no importan `ninja` ni `django.http`; los errores se traducen en un único handler de `platform`.
 - **Vistas síncronas** para todo lo que toca la base; **un único SSE `async`** que no consulta la base en el event loop.
 - Configuración tipada y validada al arrancar; `DEBUG=False` fuera de `dev`; secretos como `SecretStr` leídos de archivos montados.
@@ -84,7 +84,7 @@ vaaet-app/api/
     │   ├── services.py      # casos de uso que escriben
     │   ├── selectors.py     # lecturas compuestas (sólo si aportan)
     │   └── schemas.py       # DTO Pydantic de entrada y salida
-    ├── platform/            # errores RFC 9457, engines por rol, Permission/require, logging, /api/v1/health, /api/v1/meta/compliance
+    ├── platform/            # errores RFC 9457, engines por rol, Permission/require, logging, /api/v1/health, /api/v1/meta/compliance, /api/v1/meta/governance
     ├── worker/              # python -m vaaet_api.worker (sin Django)
     └── openapi_export.py
 ```
@@ -254,7 +254,7 @@ def replace_rule(actor: Actor, rule_id: int, cmd: ReplaceRule) -> AlertRule:
 
 - Elegí el engine del **rol** correcto (`vaaet_reviewer_role` para HITL, `vaaet_olap_reader_role` para `gold`): es la segunda barrera de autorización (ADR-0044 §8).
 - En `accounts`, que usa el ORM: `transaction.atomic()` explícito en el service. Para el ORM rige `on_commit` para efectos posteriores; en SQLAlchemy, hacelos después del bloque `begin()`.
-- **Sin llamadas HTTP dentro de una transacción** (webhooks de alertas: después del commit, o desde el worker).
+- **Sin llamadas HTTP dentro de una transacción** (los webhooks de alertas los envía sólo el worker, ADR-0053 §3).
 - Las dos transacciones (ORM y SQLAlchemy) no son atómicas entre sí. Ningún caso de uso debe necesitar escribir en ambas a la vez; si aparece uno, rediseñalo (por ejemplo, referenciá el UUID del usuario sin tocar `vaaet_web`).
 
 ## 7. Concurrencia

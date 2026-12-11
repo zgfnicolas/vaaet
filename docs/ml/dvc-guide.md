@@ -2,7 +2,7 @@
 
 Estado: **Normativo y vigente** (estandarización S3/R2 gobernada por [ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md)) · Última actualización: 2026-12-04
 
-El **Registro de modelos** (`vaaet-registry` sobre DVC) versiona cada bundle v3 completo de forma inmutable sin guardar binarios pesados en Git. El único protocolo admitido es **S3-compatible** —con **Cloudflare R2** como remoto principal y **AWS S3 / MinIO local** para portabilidad y pruebas—; Google Drive queda retirado y no forma parte del registro ([ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md)).
+El **Registro de modelos** (`vaaet-registry` sobre DVC) versiona cada bundle v3 completo de forma inmutable sin guardar binarios pesados en Git. El único protocolo admitido es **S3-compatible** —con **Cloudflare R2** como remoto principal y **AWS S3 / MinIO local** para portabilidad y pruebas—; Google Drive queda retirado como destino y no forma parte del registro (el código conserva el soporte `gdrive` hasta `T09`, como indica [`docs/index.md`](../index.md)) ([ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md)).
 
 ---
 

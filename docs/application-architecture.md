@@ -96,7 +96,7 @@ Autenticación propia en Django sobre `postgres-oltp` con **sesiones de Django c
 ## 4. Centro de alertas configurables
 
 - **Reglas configurables en `JSONB`**: cada regla define condición (p. ej. **Candidato de incidente**, `Congested` sostenido $\ge K$ min, frescura `gold` > 60 min o **Deriva de covariables** `PSI > 0,20`), severidad y **ventana anti-spam (*cooldown*)**.
-- **Entrega**: centro de notificaciones en vivo por **SSE** (topic `alerts`) + **Webhook saliente opcional** (Telegram, Discord o Slack; sin SMTP) con carga útil redactada sin URLs firmadas, secretos ni imágenes de video. Lo envía el worker, nunca el request: hasta 3 intentos con espera exponencial y tope de 30 s, con el resultado en `delivery_status`; `AlertRuleEditor` puede encolar un envío de prueba ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §6).
+- **Entrega**: centro de notificaciones en vivo por **SSE** (topic `alerts`) + **Webhook saliente opcional** (Telegram, Discord o Slack; sin SMTP) con carga útil redactada sin URLs firmadas, secretos ni imágenes de video. Las reglas se evalúan donde nacen los estados (API para Replay, worker para clips) y el evento queda `pending` en `vaaet_app.alert_events`; la prueba de una regla inserta un evento `test`. La función de envío la entrega `T23` y el worker toma los pendientes y la ejecuta (`T25`), nunca el request ([ADR-0053](adr/0053-implementation-precisions-for-vaaet-app-and-holdout.md) §3): hasta 3 intentos con espera exponencial y tope de 30 s, con el resultado en `delivery_status`; `AlertRuleEditor` puede encolar un envío de prueba ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §6).
 
 ---
 
@@ -105,6 +105,7 @@ Autenticación propia en Django sobre `postgres-oltp` con **sesiones de Django c
 1. **Feedback humano centralizado en la Web App (`hitl_reviewer`)**:
    - **Triage prioritario**: encola toda **Ventana operativa** con `accident_rule_triggered = true`, abstención (`decision_abstained`) o `confidence < VAAET_HITL_TRIAGE_CONFIDENCE` (0,60 por defecto). Presenta video con contexto `±2 min` y telemetría objetiva bajo el rótulo neutro *«Revisión prioritaria»*, **ocultando la clase y probabilidades del MLP hasta que el revisor envía su Etiqueta validada**.
    - **Muestreo ciego (`VAAET_HITL_BLIND_RATE`, 10 % por defecto; rango válido 5–10 %)**: elige al azar, con probabilidad uniforme y semilla registrada, ventanas **no priorizadas**, sin filtrar por certeza, para la **auditoría de errores silenciosos**. No alimenta el **Conjunto reservado (Holdout)**, que sigue siendo de clips completos ([ADR-0052](adr/0052-persisted-hitl-selection-and-blind-sampling-audit.md)).
+   - La Bandeja no filtra los clips del holdout congelado: la exclusión se aplica en el laboratorio al armar el lote de cada corte ([ADR-0053](adr/0053-implementation-precisions-for-vaaet-app-and-holdout.md) §1).
    - *(Planificado, `T12` y `T22`)* Cada selección queda en `vaaet_ops.hitl_sample`, y cada validación registra su `review_mode` (`priority`, `blind` o `lab`) y `review_source = 'web'`.
    - Para marcar `3: Accidente confirmado`, la UI y el backend exigen `notes` no vacía y confirmación de contexto temporal (`RN-05`). La escritura es *append-only* en `vaaet_feedback.human_validations` (`RN-09`) con comprobante transaccional (`RN-13`).
 2. **Disparo controlado del reentrenamiento (`ml_engineer` → Laboratorio)**:
@@ -129,7 +130,7 @@ Cada endpoint exige un **permiso** del catálogo de [roles.md](roles.md) §5, nu
 
 | App de Django | Endpoints base | Permiso |
 |---|---|---|
-| `accounts` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login` · `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`, `POST /api/v1/auth/password` · `GET /api/v1/auth/media-check` (`forward_auth` de Caddy) | Público · sesión válida · sesión válida y permiso del recurso pedido |
+| `accounts` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login` · `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`, `POST /api/v1/auth/password` · `GET /api/v1/auth/media-check` (`forward_auth` de Caddy; `T20`, ADR-0053 §4) | Público · sesión válida · sesión válida y permiso del recurso pedido |
 | `accounts` (Consola `/ops/`) | Admin de Django: cuentas, roles, resets y sesiones | `users:manage` |
 | `streams` | `GET /api/v1/sources` · `POST/PATCH /api/v1/sources`, `POST /api/v1/sources/{id}/control`, `POST /api/v1/jobs/analyze-clip`, `GET /api/v1/jobs/{id}` | `monitor:view` · `sources:manage` |
 | `streams` (SSE) | `GET /api/v1/events?topics=overlay:{source_id},alerts,jobs` (única vista async) | `monitor:view` para `overlay:*` y `alerts`; `sources:manage` para `jobs` |
@@ -138,4 +139,4 @@ Cada endpoint exige un **permiso** del catálogo de [roles.md](roles.md) §5, nu
 | `analytics` | `GET /api/v1/analytics/health`, `POST /api/v1/analytics/query` (*allowlist* `metrics.yml`), `GET /api/v1/analytics/mining/{eda|stl|outliers|clusters|markov}`, `GET /api/v1/analytics/quarantine` · `POST /api/v1/analytics/runs`, `POST /api/v1/analytics/rollback` (sólo encolan en `ops.run_requests`: `202`, o `409` si hay un pedido igual pendiente), `PATCH /api/v1/analytics/quarantine/{id}` | `analytics:read` · `medallion:operate` |
 | `ml_ops` | `GET /api/v1/ml/active-revision` · `GET /api/v1/ml/performance`, `GET /api/v1/ml/drift`, `GET/POST /api/v1/ml/retraining-cuts` | `model:view` · `ml:audit` |
 | `platform` (no es dominio) | `GET /api/v1/health`, `GET /api/v1/meta/compliance` | Público |
-| `platform` (panel de gobernanza) | Datos de `/admin/governance`: checklist AGPL, tag publicado, revisión activa y salud (sólo lectura) | `governance:view` |
+| `platform` (panel de gobernanza) | `GET /api/v1/meta/governance` (`T21`): datos de `/admin/governance`, es decir checklist AGPL, tag publicado, revisión activa y salud, en sólo lectura ([ADR-0053](adr/0053-implementation-precisions-for-vaaet-app-and-holdout.md) §5) | `governance:view` |

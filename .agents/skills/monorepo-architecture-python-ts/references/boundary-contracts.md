@@ -4,7 +4,7 @@
 
 ## import-linter
 
-Ubicación sugerida: `.importlinter` en la raíz (no existe `pyproject.toml` raíz y no conviene crearlo sólo para esto). Se ejecuta con `lint-imports` desde un entorno donde estén instalados todos los componentes involucrados.
+Ubicación vigente: un `.importlinter` por componente (`vaaet-core/`, `vaaet-persistence/`, `vaaet-ml/`), ejecutado con `lint-imports` desde ese directorio. Los contratos de abajo que cruzan componentes son borrador: van en el `.importlinter` del componente que importa, nunca en la raíz.
 
 ```ini
 [importlinter]

@@ -95,7 +95,7 @@ Los puntos marcados como *planificado* están aprobados por ADR y se implementan
 
 | ID | Categoría | Requisito |
 |---|---|---|
-| RNF-01 | Portabilidad | Python 3.12–3.13 ([ADR-0050](adr/0050-python-3-12-baseline-for-the-monorepo.md); hasta su ticket de `SPEC-14`, el código y CI todavía admiten 3.10–3.13); `vaaet-core` no importa `vaaet_ml`, PostgreSQL, DVC, Colab ni Drive; `vaaet-persistence` sólo depende del core base. |
+| RNF-01 | Portabilidad | Python 3.12–3.13 ([ADR-0050](adr/0050-python-3-12-baseline-for-the-monorepo.md); hasta `T62`, el código y CI todavía admiten 3.10–3.13); `vaaet-core` no importa `vaaet_ml`, PostgreSQL, DVC, Colab ni Drive; `vaaet-persistence` sólo depende del core base. |
 | RNF-02 | Precisión numérica | Las medidas continuas, features y probabilidades preservan `float64` (`DOUBLE PRECISION` en PostgreSQL) sin redondeo silencioso en registros nuevos. |
 | RNF-03 | Fiabilidad y orden | La visión ejecuta un pipeline Pipe-and-Filter síncrono y ordenado; ante error de decodificación termina de forma segura conservando resultados ya materializados. |
 | RNF-04 | Seguridad y secretos | Credenciales en Colab Secrets o `.env` local (nunca `getpass` ni en Git); TLS `verify-full` recomendado; `pipeline_runs` redacta categorías de error sin DSN ni contraseñas. |

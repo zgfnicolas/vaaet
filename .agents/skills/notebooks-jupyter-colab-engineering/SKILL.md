@@ -16,7 +16,7 @@ Prioridades: reproducibilidad → correctitud → seguridad → claridad pedagó
 | | Hoy | Objetivo (`SPEC-02`, ADR-0044 §4) |
 |---|---|---|
 | Notebooks | 4 en subcarpetas: `data-collection` (10 celdas), `evaluation` (12), `inference` (22), `training` (44) | 5 planos y numerados en `vaaet-ml/notebooks/`: `01_collect_traffic_telemetry`, `02_train_seed_bootstrap`, `03_retrain_hitl_classifier`, `04_analyze_traffic_video`, `05_evaluate_models_and_eda` |
-| Lógica | parte del entrenamiento sigue en celdas (deuda de `T06`/`T07`) | todo en `vaaet_ml.workflows.<nombre>`, etapas `dataclass frozen → dataclass frozen` |
+| Lógica | parte del entrenamiento sigue en celdas (deuda de `T06`/`T07` y `T63`) | todo en `vaaet_ml.workflows.<nombre>`, etapas `dataclass frozen → dataclass frozen` |
 | Tamaño | auditor: aviso a partir de 50 líneas por celda, error a partir de 500 | ≤ 20 celdas por notebook, celdas de pocas líneas con Markdown didáctico antes y después |
 | Configuración | una celda `# Configuración del workflow` | celda con tag `parameters` + `RunConfig` inmutable |
 | Corrida | manifiestos de etapa (`vaaet_ml.workflow_state`) y evidencia de runtime | además `manifest.json` y `logs.jsonl` atómicos por corrida |
@@ -35,7 +35,7 @@ Hasta que `SPEC-02` cree los cinco, rigen los cuatro actuales: no agregues un qu
 6. **Sin DDL ni Alembic** desde notebooks (`RN-12`); sin configurar ni autenticar DVC (`.dvc/config.local` vive fuera); sin descargar o versionar pesos YOLO en Git.
 7. **Outputs limpios** en Git: hoy los cuatro notebooks tienen cero outputs y así se mantienen.
 8. **Evaluación read-only**: el notebook de evaluación no crea `pipeline_run` ni persiste (`RN-08`).
-9. **Compatibilidad Colab**: Python 3.10–3.13; no reemplazar Python ni paquetes preinstalados con `apt` o `pip`; nada que rompa Colab Free.
+9. **Compatibilidad Colab**: Python 3.10–3.13 (3.12–3.13 desde `T62`, ADR-0050); no reemplazar Python ni paquetes preinstalados con `apt` o `pip`; nada que rompa Colab Free.
 
 ## 2. Estructura de un notebook
 

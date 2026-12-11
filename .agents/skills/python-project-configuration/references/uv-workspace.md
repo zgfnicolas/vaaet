@@ -81,12 +81,14 @@ En `vaaet-persistence` y `vaaet-ml`, `vaaet-core==0.2.2` queda como requisito y 
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]   # 3.10 EOL: ver §1 de la skill
+        python-version: ["3.10", "3.11", "3.12", "3.13"]   # hasta T62; luego ["3.12", "3.13"] (ADR-0050)
     env:
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
-      - uses: actions/checkout@v4                  # propuesta: fijar por SHA
-      - uses: astral-sh/setup-uv@v7                # verificar la major vigente; fijar por SHA
+      - uses: actions/checkout@<sha-completo>      # v4, fijada por SHA
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@<sha-completo>    # v7, fijada por SHA; verificar la major vigente
         with:
           version: "0.9.x"                         # versión exacta, igual que required-version
           enable-cache: true

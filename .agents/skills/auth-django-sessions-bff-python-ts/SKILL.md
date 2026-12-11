@@ -9,7 +9,7 @@ Guía operativa para agentes, derivada de SKL-AUTH-HYBRID-001 y de la sección �
 
 ## 0. Estado y condiciones de uso
 
-- Decisión aceptada; implementación en `T20` (API), `T31` (login y guardas de la SPA) y `T37` (pantalla de sesiones propias). `vaaet-app/` no tiene código hasta entonces.
+- Decisión aceptada; implementación en `T20` (API), `T31` (login, guardas de la SPA y `/account` con las sesiones propias). `vaaet-app/` no tiene código hasta entonces.
 - Sin dependencias extra para sesiones y CSRF: son de Django. `django-axes` y `argon2-cffi` (cuentas) requieren aprobación en `T20`. **PyJWT, `django-allauth`, `mozilla-django-oidc`, `django-redis` y `httpx` no se agregan** hasta su disparador (§8).
 
 ### Qué se adoptó del esquema híbrido genérico y qué no

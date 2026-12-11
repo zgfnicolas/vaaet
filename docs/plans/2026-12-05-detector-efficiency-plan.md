@@ -3,8 +3,8 @@
 - Fecha: 2026-12-05
 - Estado: Activo (ejecutar **un ticket por vez** con revisión humana al cierre de cada uno)
 - Referencias normativas: [ADR-0042](../adr/0042-detector-execution-profiles-and-reference-variant.md), [business-rules.md](../business-rules.md) (`RN-03`, `RN-04`, `RN-12`, `RN-14`, `RN-15`), [stack.md](../stack.md), [testing.md](../testing.md), [colab-guide.md](../operations/colab-guide.md), [runbook AWS](../operations/aws-temporary-demo-runbook.md), [GLOSSARY.md](../../GLOSSARY.md)
-- Spec de seguimiento: `SPEC-12` (#100) en GitHub Issues, tickets `T41`..`T48` (#101..#108)
-- Avance: 0/8 tickets cerrados
+- Spec de seguimiento: `SPEC-12` (#100) en GitHub Issues, tickets `T41`..`T48` (#101..#108) y `T59`..`T61` (#138..#140, agregados por la auditoría de coherencia del 2026-12-10); `T43` implementa además la fase 1 de [ADR-0047](../adr/0047-shared-psi-in-core-and-bundle-drift-reference.md) (módulo PSI del core)
+- Avance: 0/11 tickets cerrados
 - Relación con el [plan maestro](2026-12-04-vaaet-evolution-master-plan.md): complementa la Fase 1 (`FrameOverlay`, modo sin píxeles quemados) y la Fase 4 (demo AWS) sin alterar su secuencia.
 
 ---

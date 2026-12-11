@@ -42,7 +42,8 @@ flowchart LR
     APP -. "escrituras y HITL" .-> OLTP
     APP -. "consultas ROLAP / allowlist" .-> OLAP
     OLTP -. "extractor incremental\nREAD ONLY + watermark" .-> OLAP
-    APP -. "bundle v3 validado" .-> R2
+    MI["model-init (dvc get)"] -. "bundle v3 desde R2" .-> R2
+    MI -. "volumen de sólo lectura" .-> APP
 ```
 
 ## 4. Estrategia de solución
@@ -80,7 +81,7 @@ flowchart TB
 | Contenedor / Paquete | Ruta | Tecnología | Responsabilidad y límites |
 |---|---|---|---|
 | `vaaet-core` (`vaaet`) | `vaaet-core/src/vaaet/` | Python, OpenCV, Ultralytics, TF/Keras, scikit-learn | Visión, telemetría, 19 features, política temporal e inferencia *manifest-first*. No importa `vaaet_ml`, DB, DVC, R2 ni Drive. |
-| `vaaet-persistence` (`vaaet_persistence`) | `vaaet-persistence/src/vaaet_persistence/` | SQLAlchemy, psycopg2/psycopg, Alembic; SciPy y Statsmodels en `[analytics]` *(planificado)* | Única capa SQL y autoridad DDL, perfiles de mínimo privilegio, comprobantes. *Planificado*: cadena OLAP, runner Medallón y minería estadística compartida. |
+| `vaaet-persistence` (`vaaet_persistence`) | `vaaet-persistence/src/vaaet_persistence/` | SQLAlchemy, psycopg2/psycopg, Alembic; SciPy y Statsmodels en `[analytics]` *(planificado)* | Única capa SQL y autoridad DDL (salvo el esquema `vaaet_web` de Django, ADR-0049 §3), perfiles de mínimo privilegio, comprobantes. *Planificado*: cadena OLAP, runner Medallón y minería estadística compartida. |
 | `vaaet-ml` (`vaaet_ml`) | `vaaet-ml/src/vaaet_ml/` | Python, pandas, DVC | Datasets, snapshots, input locks, holdouts, entrenamiento, evaluación *read-only* $1..N$ y adaptadores Colab Web ↔ VS Code / R2. |
 | Notebooks | `vaaet-ml/notebooks/` | Jupyter / VS Code + Colab | Presentación delgada (≤ 20 celdas) que invoca las etapas de `vaaet_ml.workflows`: 4 notebooks vigentes, evolucionando a 5 (`01_`..`05_`) en `SPEC-02` (`ADR-0040`, `ADR-0044`). |
 | Contratos | `contracts/` | YAML | `metrics.yml` y `sources.yml` como fuente única para la API, dashboards y notebooks (`ADR-0039`). |
@@ -111,7 +112,7 @@ Un `VideoViewPlan` opcional permite declarar tramos offline de cámara o zoom me
 - **Evidencia operacional pendiente**: los ~2.068 registros históricos son sólo para *bootstrap* piloto; falta holdout humano y *ground truth* de velocidad/detección para acreditar calidad productiva (ver [sesgos y limitaciones](ml/bias-and-limitations.md)).
 - **Dependencia de GPU efímera**: Colab Free/Pro no garantiza acelerador ni duración de sesión; clips extensos requieren particionado manual.
 - **Calibración manual offline**: los cambios de cámara/zoom no se detectan automáticamente y exigen `VideoViewPlan` local medido por el operador.
-- **Deuda de capas conocida**: todavía no existe `vaaet_ml.workflows` y parte de la lógica de entrenamiento sigue escrita en celdas; se corrige en `T06`/`T07` (`SPEC-02`). Los contratos de capas de los tres componentes se verifican con `lint-imports` en CI.
+- **Deuda de capas conocida**: todavía no existe `vaaet_ml.workflows` y parte de la lógica de entrenamiento sigue escrita en celdas; se corrige en `T06`/`T07` (`02_train_seed_bootstrap`) y `T63` (`03_retrain_hitl_classifier`) (`SPEC-02`). Los contratos de capas de los tres componentes se verifican con `lint-imports` en CI.
 - **Implementación de `postgres-olap` y `vaaet-app/`**: diseño aprobado en `ADR-0037`, `ADR-0039` y `ADR-0040`, pendiente de ejecución por fases según el [roadmap](roadmap.md) y cumplimiento previo del [checklist AGPL](governance/agpl-demo-release-checklist.md).
 
 Decisiones: [índice de ADRs](adr/README.md) · Stack: [stack.md](stack.md) · App: [application-architecture.md](application-architecture.md) · UX/UI: [design.md](design.md) · Analítica Medallón: [analytics-architecture.md](analytics-architecture.md) · Diagramas: [índice de diagramas](diagrams/index.md).

@@ -18,7 +18,7 @@ El nombre recomendado del video es `bridge_YYYY-MM-DD_HH-MM-SS_to_HH-MM-SS.mp4`.
 ## Runtime
 
 Seleccioná **Runtime > Change runtime type > GPU**. VAAET soporta Python
-3.10–3.13. Los runtimes administrados actuales pueden exponer Python 3.13; la
+3.10–3.13 (3.12–3.13 desde `T62`, ADR-0050). Los runtimes administrados actuales pueden exponer Python 3.13; la
 celda de setup valida la versión tras instalar los extras seleccionados y usa TensorFlow 2.20 como
 mínimo en ese intérprete. La primera celda muestra versiones, GPU y commit para
 que cada ejecución sea auditable.

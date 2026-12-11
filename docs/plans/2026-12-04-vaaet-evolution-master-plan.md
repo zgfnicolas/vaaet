@@ -4,6 +4,7 @@
 - Estado: Activo (ejecutar **una fase por vez** con revisión humana al cierre de cada fase)
 - Referencias normativas: [roadmap.md](../roadmap.md), [stack.md](../stack.md), [application-architecture.md](../application-architecture.md), [design.md](../design.md), [analytics-architecture.md](../analytics-architecture.md), [roles.md](../roles.md), [ADR-0037](../adr/0037-web-app-boundary-video-source-port-and-canvas-hud.md), [ADR-0039](../adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), [ADR-0040](../adr/0040-unified-fastapi-backend-rbac-6-roles-and-5-notebooks.md), [ADR-0041](../adr/0041-direct-postgres-ingestion-and-s3-model-registry.md), [ADR-0044](../adr/0044-internal-layered-modular-architecture.md), [GLOSSARY.md](../../GLOSSARY.md)
 - **Precedencia**: la asignación de specs a fases y el orden canónico viven en [roadmap.md](../roadmap.md); la arquitectura interna, los servicios de Compose, los roles SQL y la toolchain (uv + pnpm) en ADR-0044. Ante cualquier diferencia con el detalle de este plan, rigen esos documentos.
+- **Detalle desactualizado conocido** (rige lo indicado): el PSI vive en `vaaet-core` ([ADR-0047](../adr/0047-shared-psi-in-core-and-bundle-drift-reference.md), `T43`); Compose nace en la Fase 1 con `T38` (ADR-0051 §9); la Fase 0 sale con el bundle piloto y la certificación pasa a la Fase 1 (`T63`, `T08`, `T09`); el Gestor de Fuentes exige `sources:manage` (`admin` y `super_admin`); el término es **Conector Replay**; faltan acá `T57` y `T59`–`T63` (ver [roadmap.md](../roadmap.md)).
 
 ---
 

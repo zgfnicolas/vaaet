@@ -1,6 +1,6 @@
 # Plan: coherencia de documentación, skills e issues tras ADR-0049
 
-Estado: **Fases 1 a 4 completadas; pendiente de revisión, commit y PR** · Fecha: 2026-12-10
+Estado: **Fases 1 a 4 completadas; PR #148 abierto** · Fecha: 2026-12-10
 
 Tres auditorías de sólo lectura (documentación y ADR, skills, issues) encontraron contradicciones, ambigüedades y huecos después de adoptar ADR-0049. Las decisiones salen de una sesión `/grill-with-docs` del 2026-12-10. Como ADR-0049 ya está aceptado y los ADR aprobados no se modifican, las decisiones nuevas van en ADR nuevos que lo precisan.
 

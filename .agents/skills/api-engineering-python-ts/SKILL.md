@@ -96,6 +96,8 @@ No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-g
 | Usuario con 2 jobs `queued`/`running` pide otro upload (ADR-0051 §5) | `429` + `Retry-After` |
 | Upload de clip sin la declaración «Tengo derecho a usar este video» (ADR-0057 §2) | `422` con `code = "rights_attestation_required"` |
 | Crear, reemplazar o arrancar una fuente RTSP/HLS con `VAAET_ENABLE_RTSP_HLS=false` (demo AWS, ADR-0057 §1) | `422` con `code = "source_kind_disabled"`; la SPA consulta `GET /api/v1/sources/kinds` para no ofrecerla |
+| `DELETE /api/v1/jobs/{id}/media` o `/sources/{id}/media` con ventanas pendientes sin `?confirm_pending_review=true` (ADR-0058 §5) | `409` con `code = "media_pending_review"`; con el job `queued`/`running`, `409 job_running`; aceptado, `202` (el worker borra) |
+| Pedir medios ya borrados por retención, buffer o a mano (ADR-0058 §3) | `404` en `/media/*`; el job sigue devolviendo sus resultados con `media_deleted_at` |
 | Login fallido o cuenta bloqueada | `401` `invalid_credentials`, idénticos (ADR-0051 §2) |
 | Cuenta con reset pendiente | `403` `password_change_required`, salvo `auth/me`, `auth/password`, `auth/logout` |
 | Base no disponible (`DatabaseOperationError`) | `503` |

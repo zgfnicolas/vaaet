@@ -23,12 +23,15 @@ Este documento fija el stack tecnológico canónico del monorepo VAAET (la arqui
 
 ## 2. Entornos operativos (2 entornos, cero multi-nube redundante)
 
-Por criterio *KISS / YAGNI*, VAAET evita plataformas intermedias heterogéneas (Render, Supabase, Vercel) y estandariza exactamente **dos entornos** sobre el mismo `docker-compose.yml` *(planificado, `SPEC-11`)*. Servicios ([ADR-0044](adr/0044-internal-layered-modular-architecture.md) §9, precisado por ADR-0049): `postgres-oltp` y `postgres-olap` (`postgres:17`), `db-migrate` y `model-init` (de un solo uso), `api`, `worker` y `olap-runner`; el perfil `dev-s3` agrega `minio` y el perfil `demo` agrega `caddy` (TLS), que además sirve el build de la SPA ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §9):
+Por criterio *KISS / YAGNI*, VAAET evita plataformas intermedias heterogéneas (Render, Supabase, Vercel) y estandariza **dos entornos** sobre el mismo `docker-compose.yml` *(planificado, `SPEC-11`)*. Servicios ([ADR-0044](adr/0044-internal-layered-modular-architecture.md) §9, precisado por ADR-0049): `postgres-oltp` y `postgres-olap` (`postgres:17`), `db-migrate` y `model-init` (de un solo uso), `api`, `worker` y `olap-runner`; el perfil `dev-s3` agrega `minio` y el perfil `demo` agrega `caddy` (TLS), que además sirve el build de la SPA ([ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md) §9):
 
 | Entorno | Dónde corre | Qué ejecuta | Propósito |
 |---|---|---|---|
 | **`dev` (local + Colab GPU)** | Máquina del desarrollador + kernel remoto Google Colab | `docker-compose.yml` local (perfil por defecto o `dev-s3`); los notebooks del laboratorio (4 vigentes, 5 planificados) se ejecutan por igual desde **VS Code (`Google.colab`)** o **Google Colab Web** usando GPU remota | Desarrollo diario, pruebas unitarias/integración, recolección, reentrenamiento HITL y evaluación $1..N$ sin requerir GPU local. |
 | **`demo` (AWS efímero, ventana máx. 7 días con encendido sólo por presentación; planificado)** | Instancia única EC2 en AWS bajo **vía pública `AGPL-3.0-only`** (`ADR-0022`) | Mismo `docker-compose.yml` con perfil `demo`: Conector Replay determinista en bucle continuo mientras la instancia está encendida + worker de jobs con concurrencia 1 para clips cortos (≤ 120 s) | Demostración académica frente a la cátedra LSI sobre una cuenta en plan Free (sin cargos), stack CloudFormation desplegado con `infra/aws/`, encendido manual por presentación y limpieza obligatoria ([runbook AWS](operations/aws-temporary-demo-runbook.md), `ADR-0043`; implementación pendiente en `SPEC-13`). |
+| **`prod-gpu` (sólo documentado)** | No existe: no hay infraestructura, perfil de Compose ni código | Descripto en [ADR-0042](adr/0042-detector-execution-profiles-and-reference-variant.md) (TensorRT FP16 sobre GPU NVIDIA) | Referencia para una producción futura; no se implementa sin licencia Ultralytics Enterprise verificada ni hardware para el control de equivalencia (ver restricción 3) |
+
+El tercero, `prod-gpu`, es sólo documental: no se despliega ni se prueba, y no cuenta como entorno del proyecto.
 
 ### Restricciones de hardware y ejecución dual Colab Web ↔ VS Code
 

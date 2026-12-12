@@ -193,6 +193,7 @@ Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo h
 - **SSE**: un cliente lento no frena al resto; ring buffer de 900 eventos por fuente; si el cliente queda fuera del buffer, se reconecta con `Last-Event-ID`; cómo se le avisa que perdió eventos (p. ej. un evento de resincronización) es **propuesta** para `T20`.
 - **Webhooks**: su falla queda en `delivery_status` del evento de alerta; la alerta ya está persistida.
 - **Ciclo de vigilancia** del worker (ADR-0054 §3): logueá inicio, fin y último éxito de cada corrida. Un ciclo que no corre hace más de 5 min es en sí una señal; **propuesta**: mostrarlo en la salud de los servicios de `GET /api/v1/meta/governance` (ADR-0053 §5).
+- **Limpieza de medios** (ADR-0058 §3): corre en el Ciclo de vigilancia, como máximo una vez por hora. Logueá cuántos archivos y bytes borró por motivo (`retention`, `hitl_expired`) y el tamaño del volumen `media`; un volumen que crece entre corridas sin altas de clips es una señal.
 - **API**: si la base no responde, 503 (agregar `Retry-After` es propuesta); nunca respuestas parciales presentadas como completas. Toda respuesta analítica expone `staleness_seconds` y `quality_status`.
 - `Accident`, estados de HITL y permisos nunca se sirven desde un fallback.
 

@@ -88,6 +88,18 @@ _Evitar_: Holdout, evaluación del candidato
 Espacio de trabajo de la aplicación donde una persona revisora recibe las ventanas del **Triage prioritario** y del **Muestreo ciego** y registra sus **Etiquetas validadas**.
 _Evitar_: Cola de errores, inbox de revisión
 
+**Buffer móvil**:
+Últimos minutos de video de una fuente RTSP/HLS que se conservan para la vista en vivo y el contexto de revisión; lo que sale del buffer se descarta salvo que la **Bandeja HITL** lo haya elegido.
+_Evitar_: Grabación continua, DVR
+
+**Evidencia vencida**:
+Ventana reservada para la **Bandeja HITL** cuyo video se borró al cumplirse el tope de espera sin validarse; deja de mostrarse y cuenta como sin respuesta.
+_Evitar_: Ventana perdida, revisión caducada
+
+**Reserva de revisión**:
+Marca que el worker pone a una ventana al cerrarla, por triage o por sorteo ciego, para conservar su video hasta que una persona la revise en la **Bandeja HITL**.
+_Evitar_: Retención HITL, hold
+
 **Sesión de revisión**:
 Unidad de trabajo sellada del laboratorio en la que una persona revisa un lote de ventanas y cuyas decisiones se recuperan sólo dentro de esa misma unidad.
 _Evitar_: Sesión (a secas), sesión de acceso

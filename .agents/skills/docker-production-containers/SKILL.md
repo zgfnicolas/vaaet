@@ -86,7 +86,7 @@ Esqueleto en `references/compose.md`. Reglas:
 | `oltp_data`, `olap_data` | `/var/lib/postgresql/data` | layout de la imagen **17** (la 18 cambió a `/var/lib/postgresql`); verificá antes de cualquier upgrade mayor, que además es un ADR |
 | `model_bundle` | escribe `model-init`; `api`/`worker` con `:ro` | rollback = cambiar `VAAET_MODEL_REVISION` y reiniciar; los tags no se mueven |
 | `detector_weights`, `openvino_cache` | `worker` (y `api` si analiza) | se llenan al arrancar desde fuentes aprobadas; nunca en la imagen |
-| `media` | `worker` escribe segmentos H.264 + JSONL de `FrameOverlay`; `api` lee las trazas y `caddy` sirve el video en `/media/*` tras `forward_auth` (ADR-0051 §5) | compartido; limpieza por retención |
+| `media` | `worker` escribe segmentos H.264 + JSONL de `FrameOverlay`; `api` lee las trazas y `caddy` sirve el video en `/media/*` tras `forward_auth` (ADR-0051 §5) | compartido; sólo el `worker` escribe y borra (la API marca los pedidos de borrado); carpetas `jobs/` y `hitl/`, retención según ADR-0058 |
 | `minio_data` | perfil `dev-s3` | sólo desarrollo |
 
 Nada de negocio en la capa escribible del contenedor. Un volumen no es un backup: `pg_dump` según la skill `postgresql-engineering`. En `demo` las bases en un solo host son punto único de falla, aceptado para una ventana de 7 días (ADR-0043).

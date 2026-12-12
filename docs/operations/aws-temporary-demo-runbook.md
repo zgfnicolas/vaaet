@@ -142,7 +142,10 @@ hacer falta y no debe quedar una contraseña en SSM.
 1. PostgreSQL y los medios residen en el volumen cifrado de la instancia, con clips
    aprobados, sintéticos o subidos con declaración de derechos (ADR-0057), sin
    snapshots ni copias de seguridad. Todo dato de la demo, incluidos los clips
-   subidos y sus resultados, se elimina con el stack.
+   subidos y sus resultados, se elimina con el stack. Mientras la demo está
+   activa, el video de los clips subidos se borra a los 7 días, salvo el de
+   revisiones pendientes o accidentes validados, y se puede borrar a mano
+   (ADR-0058).
 2. Al cerrar, ejecutar `teardown` y luego `verify-teardown`. El barrido debe
    confirmar que no quedan instancias, volúmenes, Elastic IP, parámetros,
    grupos de logs ni el stack. El historial de CloudTrail administrado por AWS

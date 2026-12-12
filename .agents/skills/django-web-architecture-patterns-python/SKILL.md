@@ -278,6 +278,7 @@ def replace_rule(actor: Actor, rule_id: int, cmd: ReplaceRule) -> AlertRule:
 | Efecto ligado a una escritura (alerta, fin de job) | Escritura + `NOTIFY` en la misma transacción; la API reconcilia desde la base |
 | Corrida Medallón o rollback | Fila en `ops.run_requests` → `olap-runner` |
 | Purga de sesiones vencidas | Desde el login, como máximo una vez por hora, con `pg_try_advisory_lock` (ADR-0049 §4); sin hilos ni schedulers |
+| Alertas periódicas (`accident_confirmed`, `stale_data`, `hitl_backlog`, `model_drift`) y envío de eventos `pending` | **Ciclo de vigilancia** del worker: cuando está libre y al terminar cada job si pasaron ≥ 60 s; `pg_try_advisory_lock` (si no lo obtiene, omite la vuelta) e idempotente por `dedup_key` (ADR-0054 §3); nunca en la API |
 
 - Nada de hilos, `asyncio.create_task` ni schedulers dentro del proceso de la API para trabajo periódico (concurrencia implícita).
 - Toda tarea periódica es idempotente, en UTC, con advisory lock y log del último éxito.

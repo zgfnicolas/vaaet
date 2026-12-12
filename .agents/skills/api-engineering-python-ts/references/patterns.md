@@ -85,9 +85,11 @@ class AlertRuleIn(BaseModel):
     model_config = ConfigDict(extra="forbid")  # campos desconocidos → 422
 
     name: str = Field(min_length=1, max_length=120)
+    alert_type: AlertType                             # uno de los 8 del catálogo (ADR-0054 §1)
     severity: AlertSeverity
     cooldown_seconds: int = Field(ge=60, le=86_400)  # T23: cooldown_seconds >= 60
-    condition: AlertCondition                         # modelo cerrado, no dict libre
+    threshold: AlertThreshold                         # modelo cerrado por tipo, no dict libre
+    destination: str | None = None                    # nombre del Destino de alertas, nunca la URL
 
 
 class AlertRuleOut(BaseModel):
@@ -95,10 +97,11 @@ class AlertRuleOut(BaseModel):
 
     id: int
     name: str
+    alert_type: AlertType
     severity: AlertSeverity
     cooldown_seconds: int
-    # Nunca la URL completa del webhook: puede contener un token.
-    webhook_configured: bool
+    # Sólo el nombre del destino: la URL vive en un secreto montado y contiene un token (ADR-0054 §5).
+    destination: str | None
 ```
 
 `api.py` declara `response=AlertRuleOut` en el router Ninja; el service devuelve tipos de dominio y la vista los mapea.

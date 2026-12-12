@@ -63,6 +63,7 @@ Los puntos marcados como *planificado* están aprobados por ADR y se implementan
 | HU-05 | investigador ML | comparar Champion y Challenger en el notebook de evaluación | decidir una promoción humana sobre un holdout congelado | Alta |
 | HU-06 | revisor HITL | revisar predicciones exportadas y registrar validaciones | generar ground truth auditable y confirmar si hubo `Accident` | Alta |
 | HU-07 | operador / investigador | habilitar persistencia PostgreSQL por perfil | guardar corridas, telemetría y validaciones de forma idempotente | Media |
+| HU-08 | cada rol de `vaaet-app` | recibir en el chat de mi equipo sólo las alertas del **Catálogo de alertas** que me tocan | actuar a tiempo sin abrir la web ni recibir ruido | Media |
 
 ### Criterios de aceptación
 
@@ -90,6 +91,11 @@ Los puntos marcados como *planificado* están aprobados por ADR y se implementan
 
 **HU-07 — Persistencia PostgreSQL opcional**
 - Dado un fallo de conexión o ausencia de credenciales PostgreSQL, cuando corre adquisición o inferencia, entonces el workflow preserva los outputs locales (CSV/video) e informa explícitamente que no hubo persistencia.
+
+**HU-08 — Alertas por audiencia** *(planificado, `SPEC-06`/`SPEC-07`, ADR-0054)*
+- Dado un **Candidato de incidente**, cuando se dispara su regla, entonces los destinos de `operator` (`operacion`) y de `hitl_reviewer` (`revision`) reciben «posible incidente, requiere validación humana», sin la palabra «accidente», sin imágenes y con enlace a la web (`RN-05`).
+- Dado un `hitl_reviewer` que confirma `Accident`, cuando se guarda la validación, entonces el destino de `operator` y `admin` (`operacion`) recibe la alerta `accident_confirmed` sin el pseudónimo de quien revisó.
+- Dada una misma condición repetida dentro del *cooldown*, cuando el ciclo la vuelve a evaluar, entonces no se emite otro evento ni otro mensaje.
 
 ## 7. Requisitos no funcionales
 

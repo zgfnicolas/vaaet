@@ -166,7 +166,7 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 | `HitlBlindReviewCard` | Panel de revisión HITL que **oculta clase y probabilidades del MLP hasta el `POST`** de la **Etiqueta validada**, exige `notes` + check de contexto para `3: Accidente confirmado` y revela la comparación post-envío. |
 | `AnalyticsChartCard` | Contenedor ECharts con cabecera de metadatos (`data_version`, frescura, filtros), rótulo **Observado** vs. **Estimado**, botón **Ver como tabla** (accesibilidad) y descarga controlada. |
 | `DataTable` | Tabla densa estilo Vercel (`40px` altura de fila, `tabular-nums`, paginación keyset, ordenamiento, estado vacío y modo tarjetas en `< 640px`). |
-| `AlertRuleEditor` | Editor tipado de reglas `JSONB` con condición, umbral, *cooldown* anti-spam y prueba de Webhook redactado (`POST /api/v1/alerts/rules/{id}/test`, encolada al worker). |
+| `AlertRuleEditor` | Editor tipado de reglas: selector del tipo (los 8 del **Catálogo de alertas**, ADR-0054), umbral, severidad, *cooldown* anti-spam y selector del **Destino de alertas** por nombre (la URL no se ve ni se edita), más la prueba de Webhook redactado (`POST /api/v1/alerts/rules/{id}/test`, que deja un evento `pending` para el worker). |
 
 ---
 
@@ -176,7 +176,7 @@ La interfaz se diseña primero para **`360px–639px`** y se expande progresivam
 |---|---|---|---|---|
 | 1 | `/login` | Inicio de sesión | Público | Tarjeta centrada minimalista, email + contraseña (pegar permitido), un único error genérico ante credenciales inválidas o cuenta bloqueada, errores RFC 9457, aviso legal AGPL-3.0 y aviso de privacidad breve (responsable, finalidad, datos de sesión, retención —`ip` y `user_agent` hasta 8 h después del último uso y, en la demo, nunca más de 7 días—, derechos y contacto; enlazado desde `/compliance`) |
 | 2 | `/monitor` | Monitoreo en vivo *(home operativa)* | `monitor:view` (todos los roles) | `VideoHudPlayer` con toggle HUD, estado de la última **Ventana operativa**, telemetría en vivo (velocidad, volumen, pesados, calidad) y feed de alertas SSE |
-| 3 | `/alerts` | Centro de alertas y reglas | `monitor:view` (lectura) · `alerts:configure` (reglas globales) | Historial filtrable de alertas, estado de *cooldown*, `AlertRuleEditor` (`JSONB` + Webhook) |
+| 3 | `/alerts` | Centro de alertas y reglas | `monitor:view` (lectura) · `alerts:configure` (reglas globales) | Historial filtrable de alertas, estado de *cooldown*, `AlertRuleEditor` (tipo del catálogo, umbral y destino) |
 | 4 | `/hitl` | Bandeja HITL (Revisión humana) | `hitl:review` | Pestañas **Triage prioritario** y **Muestreo ciego**, reproductor de contexto `±2 min`, telemetría objetiva y `HitlBlindReviewCard` |
 | 5 | `/sources` | Gestor de Fuentes de Video y Clips | `sources:manage` | Listado de conectores `VideoSourcePort` (**Conector Replay**, **Conector de Carga de clips** con progreso del job por SSE, **Conector RTSP/HLS**), botones Start/Stop y estado `continuity_id` |
 | 6 | `/analytics` | Data Warehousing, ROLAP y Minería Vial | `analytics:read` | **Salud Medallón** (versión `gold`, frescura, conteos en **Cuarentena de datos**, botón corrida manual / rollback y cambio de estado de la cuarentena con `medallion:operate`), explorador ROLAP (`ROLLUP`/`CUBE` desde `metrics.yml`) y gráficos de minería clásica (STL+MAD, `Isolation Forest`, Clustering+ARI+PCA, Cadenas de Markov) |

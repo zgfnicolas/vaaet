@@ -95,8 +95,23 @@ Autenticación propia en Django sobre `postgres-oltp` con **sesiones de Django c
 
 ## 4. Centro de alertas configurables
 
-- **Reglas configurables en `JSONB`**: cada regla define condición (p. ej. **Candidato de incidente**, `Congested` sostenido $\ge K$ min, frescura `gold` > 60 min o **Deriva de covariables** `PSI > 0,20`), severidad y **ventana anti-spam (*cooldown*)**.
-- **Entrega**: centro de notificaciones en vivo por **SSE** (topic `alerts`) + **Webhook saliente opcional** (Telegram, Discord o Slack; sin SMTP) con carga útil redactada sin URLs firmadas, secretos ni imágenes de video. Las reglas se evalúan donde nacen los estados (API para Replay, worker para clips) y el evento queda `pending` en `vaaet_app.alert_events`; la prueba de una regla inserta un evento `test`. La función de envío la entrega `T23` y el worker toma los pendientes y la ejecuta (`T25`), nunca el request ([ADR-0053](adr/0053-implementation-precisions-for-vaaet-app-and-holdout.md) §3): hasta 3 intentos con espera exponencial y tope de 30 s, con el resultado en `delivery_status`; `AlertRuleEditor` puede encolar un envío de prueba ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §6).
+- **Catálogo de alertas** cerrado ([ADR-0054](adr/0054-closed-alert-catalog-watch-cycle-and-audience-destinations.md) §1): cada **Regla de alerta** elige uno de estos 8 tipos, ajusta su umbral en `JSONB` validado, su severidad, su **ventana anti-spam (*cooldown*)** y su **Destino de alertas**. Sumar un tipo exige un ADR nuevo.
+
+  | # | `alert_type` | Disparo por defecto | Audiencia | Severidad | Webhook |
+  |---|---|---|---|---|---|
+  | 1 | `incident_candidate` | **Candidato de incidente** (`accident_rule_triggered`) | `operator`, `hitl_reviewer` | crítica | sí, siempre |
+  | 2 | `accident_confirmed` | **Accidente confirmado** por un `hitl_reviewer` | `operator`, `admin` | crítica | sí |
+  | 3 | `sustained_congestion` | `Congested` durante ≥ 10 min | `operator` | alta | sí |
+  | 4 | `source_down` | Replay ilegible o RTSP/HLS que agota la reconexión | `admin` | alta | sí |
+  | 5 | `stale_data` | `gold` sin publicar hace > 60 min o corrida Medallón fallida | `data_engineer` | alta | sí |
+  | 6 | `job_failed` | análisis de clip fallido tras 3 intentos | `admin` | media | no, sólo web |
+  | 7 | `hitl_backlog` | > 20 ventanas de triage pendientes hace > 24 h | `hitl_reviewer` | media | sí, máx. 1 por día |
+  | 8 | `model_drift` | **Deriva de covariables** con `PSI > 0,20`, medida una vez por día | `ml_engineer` | media | sí, máx. 1 por día |
+
+- **Mensaje por plantilla** (§2): `incident_candidate` dice «posible incidente, requiere validación humana» y nunca «accidente» (`RN-05`); todo mensaje lleva fuente, hora, estado y enlace a la web, y nunca imágenes, video, notas HITL ni el pseudónimo de quien revisó.
+- **Dónde se evalúa** (§3): la API en el Conector Replay (1, 3 y 4); el worker al procesar clips y segmentos RTSP/HLS (1, 3, 4 y 6); el **Ciclo de vigilancia** del worker, cuando está libre y al terminar cada job si pasaron ≥ 60 s, para 2, 5, 7 y 8 y para enviar los eventos `pending`. La API no corre tareas periódicas. Mientras el worker procesa un clip, el envío de un aviso puede demorarse hasta lo que dura el job.
+- **Entrega**: centro de notificaciones en vivo por **SSE** (topic `alerts`) + **Webhook saliente opcional** (Telegram, Discord o Slack; sin SMTP) con carga útil redactada sin URLs firmadas, secretos ni imágenes de video. Todo evento nace `pending` en `vaaet_app.alert_events`, con un `dedup_key` único; la prueba de una regla inserta un evento con `is_test = true`. La función de envío la entrega `T23` y el worker toma los pendientes y la ejecuta (`T25`), nunca el request ([ADR-0053](adr/0053-implementation-precisions-for-vaaet-app-and-holdout.md) §3): hasta 3 intentos con espera exponencial y tope de 30 s, con el resultado en `delivery_status`; `AlertRuleEditor` puede encolar un envío de prueba ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §6).
+- **Destinos por audiencia** ([ADR-0054](adr/0054-closed-alert-catalog-watch-cycle-and-audience-destinations.md) §5): cada **Destino de alertas** (sugeridos: `operacion`, `revision`, `datos`, `ml`) asocia un nombre a Telegram, Discord o Slack y a su URL. Se carga como secreto montado en el despliegue, nunca en la base ni en respuestas de la API; la API sólo expone los nombres. Sólo se aceptan `api.telegram.org`, `discord.com` y `hooks.slack.com` por `https` y puerto 443, validados sobre la URL parseada, sin credenciales embebidas y sin seguir redirecciones. Cambiar un destino es configuración de despliegue, no una acción de la UI. Mapeo sugerido: `operator` y `admin` → `operacion`; `hitl_reviewer` → `revision`; `data_engineer` → `datos`; `ml_engineer` → `ml`. Una regla envía a un solo destino: un tipo con dos audiencias (por ejemplo, `incident_candidate` para `operacion` y `revision`) se configura con una regla por destino.
 
 ---
 

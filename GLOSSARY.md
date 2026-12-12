@@ -99,8 +99,20 @@ Condición configurada sobre las señales de la aplicación (por ejemplo, un **C
 _Evitar_: Alarma, trigger, notificación (para la configuración)
 
 **Alerta**:
-Aviso emitido cuando se cumple una **Regla de alerta**, visible en vivo y, opcionalmente, enviado a un destino externo.
+Aviso emitido cuando se cumple una **Regla de alerta**, visible en vivo y, opcionalmente, enviado a un **Destino de alertas**.
 _Evitar_: Notificación de accidente, incidente confirmado
+
+**Catálogo de alertas**:
+Lista cerrada de los tipos de **Alerta** que el sistema puede emitir, cada uno con su audiencia y su severidad.
+_Evitar_: Condición libre, alerta personalizada
+
+**Destino de alertas**:
+Canal externo con nombre propio al que una **Regla de alerta** envía sus avisos, uno por audiencia.
+_Evitar_: Webhook (para el canal), suscripción
+
+**Ciclo de vigilancia**:
+Revisión periódica que detecta las **Alertas** que no nacen de un evento puntual (un accidente confirmado, datos desactualizados, una Bandeja acumulada o la deriva del modelo) y envía las pendientes.
+_Evitar_: Cron, scheduler
 
 ## Ciclo de vida del modelo y fiabilidad
 

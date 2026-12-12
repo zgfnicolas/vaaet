@@ -22,7 +22,7 @@ El **Conector RTSP/HLS** (`T26`, #83) se conecta a cámaras autenticadas, pero n
 | Q99 | La URL visible es sólo esquema, host y puerto, y sólo la ven quienes tienen `sources:manage`; ni logs ni auditoría guardan la ruta |
 | Q100 | El alta de una cámara exige la casilla «Tengo autorización para usar esta cámara», auditada; se bloquean explícitamente los hosts de YouTube |
 | Q101 | Revisión, sin decisión de producto: cualquier cambio de URL exige reenviarla; `kind` inmutable; `source_id` UUID generado por la API; `source_undecryptable`; reemplazar la URL rota el `continuity_id`; `secret_changes` polimórfica sin FK; tabla de redes de Compose en el ADR |
-| Q102 | Segunda revisión: la barrera de red usa `DOCKER-USER` para lo reenviado e `INPUT` para el propio host, exceptúa el DNS de la VPC y persiste como unidad systemd; la red `data` queda fuera del filtro como riesgo aceptado; rotar el `continuity_id` al reemplazar la URL es una decisión que extiende `RN-02` |
+| Q102 | Segunda revisión: la barrera de red usa `DOCKER-USER` para lo reenviado e `INPUT` para el propio host, exceptúa el DNS de la VPC y persiste como unidad systemd; la red `data` queda fuera del filtro como riesgo aceptado; rotar el `continuity_id` al reemplazar la URL es una decisión que extiende `RN-02` (confirmada el 2026-12-12, ADR-0057 §3) |
 
 ## Fase 1 — ADR
 

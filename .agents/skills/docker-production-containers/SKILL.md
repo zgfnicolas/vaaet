@@ -75,7 +75,7 @@ Esqueleto en `references/compose.md`. Reglas:
 
 - **Redes**: `edge` (caddy ↔ api) y `data` con `internal: true` (api, worker, olap-runner, db-migrate ↔ postgres-*). `model-init` necesita salida a R2/S3: va en una red propia con egress, no en `data`. El worker también necesita salida (cámaras RTSP/HLS y webhooks): suma una red `egress` sin `internal` y con `enable_ipv6: false`, que no comparte con `model-init`; `api`, `olap-runner` y `db-migrate` nunca tienen salida. Las subredes de `edge`, `data` y `egress` se fijan con `ipam`, y en la demo AWS el user-data instala reglas `DOCKER-USER` que limitan `egress` a IP públicas (topología y reglas en ADR-0056 §4 y §5).
 - **Orden de arranque**: `postgres-*` healthy → `db-migrate` (`service_completed_successfully`) → `model-init` (`service_completed_successfully`) → `api`/`worker`/`olap-runner`. `depends_on` ordena el arranque; no reemplaza reconexión con backoff en la app.
-- **Perfiles**: por defecto (desarrollo), `dev-s3` (agrega `minio`), `demo` (agrega `caddy`). Producción no existe: el perfil `prod-gpu` está sólo documentado (ADR-0042).
+- **Perfiles**: por defecto (desarrollo), `dev-s3` (agrega `minio`), `demo` (agrega `caddy` y fija `VAAET_ENABLE_RTSP_HLS=false` en `api` y `worker`, ADR-0057). Producción no existe: el perfil `prod-gpu` está sólo documentado (ADR-0042).
 - Desarrollo publica bases y API en `127.0.0.1`; `demo` sólo `caddy`.
 - `demo` usa `-f docker-compose.yml` explícito y sólo hace `pull` por digest.
 

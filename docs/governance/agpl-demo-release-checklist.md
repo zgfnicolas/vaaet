@@ -39,7 +39,7 @@ despliegue.
 | Peso YOLO ajustado | N/A si no existe | Dataset, entrenamiento y licencia | Requiere revisión explícita | N/A |
 | Bundle v3 MLP | Pendiente | Manifiesto, checksum y lineage | Requiere revisión explícita | Pendiente |
 | Video de muestra | Pendiente | Sintético, redaccionado o con permiso | Requiere revisión explícita | Pendiente |
-| Clips subidos en ejecución | Por clip: declaración auditada en el job | Declarados con derecho de uso por `admin` o `super_admin` ([ADR-0057](../adr/0057-video-sources-enabled-in-the-aws-demo.md) §2) | No: sin descarga pública ni copia fuera de la instancia; se borran con el teardown | Aprobado como clase si se cumplen las condiciones de ADR-0057 §2 |
+| Clips subidos en ejecución | Por clip: declaración auditada en el job | Declarados con derecho de uso por `admin` o `super_admin` ([ADR-0057](../adr/0057-video-sources-enabled-in-the-aws-demo.md) §2) | No: sin descarga pública ni copia fuera de la instancia, incluidas las copias de revisión (`hitl/`); se borran por retención, a mano con reautenticación ([ADR-0058](../adr/0058-media-storage-and-retention.md)) o con el teardown | Aprobado como clase si se cumplen las condiciones de ADR-0057 §2 |
 | Dataset de entrenamiento | N/A salvo que sea necesario y redistribuible | Propietario y licencia | No publicar por defecto | N/A |
 
 No adjuntes en Git videos SISE, datos HITL, secretos, credenciales, DSN,

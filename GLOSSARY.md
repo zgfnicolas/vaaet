@@ -20,6 +20,10 @@ _Evitar_: Frame clasificado, estado instantáneo, muestra suelta
 Origen configurado de un **Stream de monitoreo** que la aplicación observa a través de exactamente un **Conector**.
 _Evitar_: Cámara (para la configuración), canal, feed
 
+**Gestor de Fuentes de Video**:
+Pantalla y servicio de la aplicación donde quien gestiona fuentes da de alta, controla y archiva las **Fuentes de video** y sus clips, sin importar el **Conector**.
+_Evitar_: VideoSourcePort (es el nombre técnico de la interfaz), administrador de cámaras
+
 **Conector**:
 Forma intercambiable en que una **Fuente de video** entrega su video a la aplicación; existen tres: **Conector Replay**, **Conector de Carga de clips** y **Conector RTSP/HLS**.
 _Evitar_: Adaptador de cámara, driver, integración
@@ -209,6 +213,14 @@ _Evitar_: Admin (se confunde con el **Rol** `admin`), panel de usuarios
 **Analista de laboratorio**:
 Persona que procesa clips autorizados y revisa salidas en los notebooks del laboratorio, fuera de la aplicación web.
 _Evitar_: Operador (se confunde con el **Rol** `operator`), analista de video
+
+**Comprobante de persistencia**:
+Registro que prueba que un lote de datos o una decisión humana quedó guardado completo y verificado; sin él, nada entra al entrenamiento ni al catálogo de revisión.
+_Evitar_: Recibo, log de guardado
+
+**Continuidad**:
+Tramo ininterrumpido de una misma vista de cámara, dentro del cual el historial temporal del análisis es válido; un cambio de vista, un hueco largo o una URL nueva abren otra.
+_Evitar_: Sesión de video, stream id
 
 **Identidad administrativa**:
 Única credencial de base de datos autorizada a crear o modificar estructuras y a provisionar credenciales, usada sólo fuera de los notebooks y de la aplicación en ejecución.

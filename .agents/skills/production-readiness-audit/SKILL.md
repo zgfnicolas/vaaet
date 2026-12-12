@@ -18,7 +18,7 @@ Prioridades: Seguridad → Integridad de datos y reglas RN-xx → Cumplimiento d
 | Audiencia | cátedra LSI: docente evaluador y 1–2 personas más |
 | Datos | telemetría de tránsito, validaciones HITL, cuentas de 6 roles; video de vía pública (posibles patentes/personas) |
 | Jurisdicción | Argentina (Ley 25.326 de datos personales); la demo no usa material privado SISE |
-| Gates normativos | [checklist AGPL](../../../docs/governance/agpl-demo-release-checklist.md), [runbook AWS](../../../docs/operations/aws-temporary-demo-runbook.md), `ADR-0022`, `ADR-0043`, `RN-01`..`RN-15` |
+| Gates normativos | [checklist AGPL](../../../docs/governance/agpl-demo-release-checklist.md), [runbook AWS](../../../docs/operations/aws-temporary-demo-runbook.md), `ADR-0022`, `ADR-0043`, `RN-01`..`RN-17` |
 | Flujos críticos | login → `/monitor` (Replay + SSE + HUD) → `/hitl` (validación ciega, `Accident` con nota) → `/analytics` y `/ml` → `/compliance` |
 
 Determiná sólo lo que varía: **commit/tag auditado, entorno y gate** (`ensayo T54`, `presentación`, `release vX.Y.Z`, `cierre de spec`, `revisión periódica`).

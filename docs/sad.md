@@ -1,6 +1,6 @@
 # Arquitectura de software (SAD) — VAAET
 
-Estado: **Normativo** (lo marcado *planificado* es objetivo aprobado; el resto está vigente) · Última actualización: 2026-12-10
+Estado: **Normativo** (lo marcado *planificado* es objetivo aprobado; el resto está vigente) · Última actualización: 2026-12-12
 
 Este documento describe la arquitectura implementada y la frontera objetivo aprobada del monorepo VAAET usando la estructura reducida de **arc42** y diagramas **C4 (niveles 1 y 2)**. Las decisiones individuales viven en [`adr/README.md`](adr/README.md), el stack y entornos en [`stack.md`](stack.md), la arquitectura de aplicación en [`application-architecture.md`](application-architecture.md), el sistema de diseño UX/UI en [`design.md`](design.md), la plataforma analítica Medallón en [`analytics-architecture.md`](analytics-architecture.md) y el vocabulario canónico en [`GLOSSARY.md`](../GLOSSARY.md).
 
@@ -20,7 +20,7 @@ En orden de prioridad (ver [RNF en el PRD](prd.md)):
 - **Runtime**: Python 3.10–3.13 (3.12–3.13 según [ADR-0050](adr/0050-python-3-12-baseline-for-the-monorepo.md), pendiente de `T62`); ejecución del laboratorio por igual en Google Colab Web o en VS Code mediante la extensión oficial `Google.colab` con GPU gestionada y no garantizada.
 - **Pipeline de visión**: procesamiento finito *Pipe-and-Filter* síncrono y ordenado sin colas ni concurrencia implícita (`RN-03`).
 - **Frontera `vaaet-app/`**: reservada sin código ejecutable hasta iniciar la fase correspondiente del [roadmap](roadmap.md); el serving con Ultralytics YOLO exige cumplir la vía pública `AGPL-3.0-only` o licencia Enterprise (`RN-14`, `ADR-0022`).
-- **Activos privados y fuentes externas**: videos SISE, calibraciones locales, credenciales y binarios `.pt`/`.keras`/`.joblib` no se versionan en Git ni se exponen en demos públicas; queda descartado el scraping de YouTube en la nube (`ADR-0037`).
+- **Activos privados y fuentes externas**: videos SISE, calibraciones locales, credenciales y binarios `.pt`/`.keras`/`.joblib` no se versionan en Git ni se exponen en demos públicas. Los medios que procesa `vaaet-app` (clips subidos y segmentos de cámaras) viven sólo en el volumen `media` del servidor, con la retención de ADR-0058 y `RN-16` y acceso con sesión ([data-model.md](data-model.md) §6, *planificado*); queda descartado el scraping de YouTube en la nube (`ADR-0037`).
 
 ## 3. Contexto (C4 nivel 1)
 
@@ -52,7 +52,7 @@ VAAET adopta un **monorepo de tres paquetes Python instalables, contratos declar
 
 - **Core portable (`vaaet-core` → `vaaet`)**: percepción, cinemática, telemetría por minuto, 19 `FEATURE_COLS`, política de estados, carga segura del bundle v3 y futura exportación síncrona de trazas por cuadro (`FrameOverlay`).
 - **Persistencia, Medallón y minería compartida (`vaaet-persistence` → `vaaet_persistence`)**: única capa SQL del sistema; contratos de configuración, conexiones TLS, SQL cualificado, auditoría, comprobantes y migraciones Alembic OLTP (vigente). *Planificado*: cadena Alembic OLAP independiente, runner Medallón con publicación atómica, tablas de la aplicación, SQL de la capa semántica y minería estadística clásica en el extra `[analytics]` (`ADR-0028`, `ADR-0039`, `ADR-0044`).
-- **Laboratorio MLOps (`vaaet-ml` → `vaaet_ml`)**: evolución hacia **5 notebooks pedagógicos delgados** (< 15–20 celdas: recolección, *bootstrap* semilla de única vez sobre PostgreSQL directo, reentrenamiento HITL recurrente, inferencia batch y evaluación *read-only* $1..N$), datasets, catálogo HITL, CLI `vaaet-registry` exclusivamente S3-compatible (Cloudflare R2 / AWS S3 / MinIO, sin Google Drive) y adaptadores Colab Web ↔ VS Code (`ADR-0040`, `ADR-0041`).
+- **Laboratorio MLOps (`vaaet-ml` → `vaaet_ml`)**: evolución hacia **5 notebooks pedagógicos delgados** (≤ 20 celdas: recolección, *bootstrap* semilla de única vez sobre PostgreSQL directo, reentrenamiento HITL recurrente, inferencia batch y evaluación *read-only* $1..N$), datasets, catálogo HITL, CLI `vaaet-registry` exclusivamente S3-compatible (Cloudflare R2 / AWS S3 / MinIO, sin Google Drive) y adaptadores Colab Web ↔ VS Code (`ADR-0040`, `ADR-0041`).
 - **Contratos declarativos (`contracts/`)**: `metrics.yml` (catálogo único de KPIs, OKRs, *guardrails* y SLOs) y `sources.yml` (contrato de extracción OLTP → Bronce).
 - **Frontera de aplicación (`vaaet-app/`, planificada según `ADR-0037`, `ADR-0040` y `ADR-0044`)**: backend único modular en Django + Django Ninja (`/api/v1` + SSE, RFC 9457, RBAC de 6 roles, sesiones de Django como BFF, [ADR-0049](adr/0049-django-ninja-react-spa-and-django-sessions.md)) con worker de jobs propio, que instala únicamente `vaaet-core` y `vaaet-persistence[analytics]` (nunca `vaaet-ml`), más una SPA React con `<canvas>` HUD, Bandeja HITL sin sesgo y tableros diferenciados para `data_engineer` y `ml_engineer`.
 - **Aprovisionamiento de la demo (`infra/aws/`, planificado según `ADR-0043`)**: plantilla CloudFormation y scripts boto3 que crean, operan y destruyen la demo sobre una cuenta AWS en plan Free (instancia `m7i-flex.large` con Docker Compose, Session Manager, Parameter Store e imágenes GHCR por digest). Es un componente de despliegue aislado: no importa paquetes VAAET ni es importado por ellos.
@@ -61,7 +61,7 @@ VAAET adopta un **monorepo de tres paquetes Python instalables, contratos declar
 
 ```mermaid
 flowchart TB
-    NB["5 Notebooks (VS Code / Colab)"] --> ML["vaaet-ml (laboratorio Python)"]
+    NB["4 notebooks vigentes → 5 planificados (VS Code / Colab)"] --> ML["vaaet-ml (laboratorio Python)"]
     ML --> CORE["vaaet-core (percepción, 19 features, bundle v3)"]
     ML --> PERS["vaaet-persistence[analytics]\n(SQLAlchemy + Alembic + Medallón + Minería)"]
     PERS --> CORE

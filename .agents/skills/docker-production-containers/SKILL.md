@@ -31,10 +31,10 @@ Dockerfile + `.dockerignore` + fragmento de `docker-compose.yml`, completos y ej
 | `db-migrate` | imagen de `vaaet-persistence` con `[admin]` para Alembic; `manage.py migrate` necesita Django y `vaaet_api.accounts` (imagen de `api` o un segundo paso, a fijar en `T38`/`T39`) | identidad administradora | un solo uso: ambas cadenas Alembic + `provision-roles.sql` (incluye el esquema `vaaet_web` y `vaaet_web_role`) + `manage.py migrate --settings=vaaet_api.config.settings_migrate` sólo para `vaaet_web` (ADR-0049 §3 y §9; único servicio con `VAAET_ADMIN_DB_*`), idempotente | no |
 | `model-init` | mínima con `dvc[s3]`, **sin paquetes VAAET** | credenciales S3 de lectura | un solo uso: `dvc get` del tag `VAAET_MODEL_REVISION` a un volumen | no |
 | `api` | `vaaet_api` (`vaaet-core[vision,inference]`, `vaaet-persistence[analytics]`, extra planificado en `SPEC-04`/`SPEC-05`) | engines por rol (ADR-0044 §8) | permanente, uvicorn **un proceso** (`vaaet_api.config.asgi`) | no (detrás de Caddy, o del proxy de Vite en desarrollo) |
-| `worker` | **misma imagen que `api`**, entrypoint `python -m vaaet_api.worker` | `vaaet_inference_role`, `vaaet_app_runtime_role` | permanente, concurrencia 1 | no |
+| `worker` | **misma imagen que `api`**, entrypoint `python -m vaaet_api.worker` | `vaaet_inference_role`, `vaaet_app_runtime_role`, `vaaet_olap_watch_role` (sólo Ciclo de vigilancia) | permanente, concurrencia 1; FFmpeg como proceso hijo graba los segmentos RTSP/HLS, sin hilos en el pipeline (ADR-0060 §1) | no |
 | `olap-runner` | imagen de `vaaet-persistence[analytics]` | `vaaet_olap_extractor_role` + `vaaet_olap_runner_role` | permanente, ciclo de 60 s + programado cada 30 min | no |
 | `minio` | perfil `dev-s3` | — | desarrollo | `127.0.0.1` |
-| `caddy` | perfil `demo`; imagen multi-stage con el `dist/` de la SPA | sirve la SPA y hace de proxy de `/api/*` y `/ops/*` a `api` | TLS (sslip.io) | **único** con `80`/`443` |
+| `caddy` | todos los perfiles (TLS sólo en `demo`); imagen multi-stage con el `dist/` de la SPA | sirve la SPA y hace de proxy de `/api/*` y `/ops/*` a `api` | TLS (sslip.io) | **único** con `80`/`443` |
 
 El archivo se llama `docker-compose.yml` porque así lo fijan ADR-0044, `docs/stack.md` y los tickets; no lo renombres a `compose.yaml` sin decisión. `vaaet-ml` nunca tiene imagen: es laboratorio (ADR-0040).
 
@@ -46,7 +46,7 @@ El archivo se llama `docker-compose.yml` porque así lo fijan ADR-0044, `docs/st
 - **Secretos como archivos** (`/run/secrets/…`), nunca en `ARG`, capas ni en el repo. Ojo con el estado actual: `vaaet_persistence.settings` hoy lee **sólo variables de entorno** (`VAAET_DB_HOST`, `VAAET_DB_NAME`, `VAAET_DB_SSLMODE`, `VAAET_DB_SSLROOTCERT`… y credenciales por perfil `VAAET_<PERFIL>_DB_USER`/`_PASSWORD`, por ejemplo `VAAET_INFERENCE_DB_PASSWORD`); no existe `VAAET_DATABASE_URL` ni soporte `*_FILE`. Agregar lectura desde archivo es un cambio en `settings.py` (plan mode según `CLAUDE.md`) que debe decidirse en `T38`/`T39`; hasta entonces, no inventes nombres de variables.
 - Claves del sobre sellado de los **Destinos de alertas** y de las cámaras (ADR-0055 §2, ADR-0056 §2): la pública se monta sólo en `api` y la privada sólo en `worker`; nunca las dos en el mismo servicio. Las URLs de los destinos y las credenciales de cámaras no son secretos de Compose: viven cifradas en la base.
 - Sin `privileged`, sin `docker.sock`, sin `network_mode: host`.
-- **Un solo puerto hacia afuera** (Caddy en `demo`). Las bases nunca publican puertos fuera de loopback: Docker saltea UFW/firewalld.
+- **Un solo puerto hacia afuera** (Caddy, en todos los perfiles). Las bases nunca publican puertos fuera de loopback: Docker saltea UFW/firewalld.
 - **TLS hacia PostgreSQL**: `settings.py` acepta `sslmode=disable` sólo con host `localhost`/`127.0.0.1`/`::1` y por defecto exige `verify-full` con CA (`VAAET_DB_SSLROOTCERT`). Dentro de Compose el host es `postgres-oltp`, así que hace falta TLS en el contenedor de PostgreSQL con una CA propia montada como secreto (preferido) o una excepción `require` explícita y documentada; relajar la regla de `settings.py` es una decisión de seguridad para `T38`, no un ajuste del compose.
 - PID 1 maneja señales: forma exec + `init: true`.
 - Logs JSON a stdout, sin DSN, tokens ni rutas privadas, con rotación en el host.
@@ -75,7 +75,7 @@ Esqueleto en `references/compose.md`. Reglas:
 
 - **Redes**: `edge` (caddy ↔ api) y `data` con `internal: true` (api, worker, olap-runner, db-migrate ↔ postgres-*). `model-init` necesita salida a R2/S3: va en una red propia con egress, no en `data`. El worker también necesita salida (cámaras RTSP/HLS y webhooks): suma una red `egress` sin `internal` y con `enable_ipv6: false`, que no comparte con `model-init`; `api`, `olap-runner` y `db-migrate` nunca tienen salida. Las subredes de `edge`, `data` y `egress` se fijan con `ipam`, y en la demo AWS el user-data instala reglas `DOCKER-USER` que limitan `egress` a IP públicas (topología y reglas en ADR-0056 §4 y §5).
 - **Orden de arranque**: `postgres-*` healthy → `db-migrate` (`service_completed_successfully`) → `model-init` (`service_completed_successfully`) → `api`/`worker`/`olap-runner`. `depends_on` ordena el arranque; no reemplaza reconexión con backoff en la app.
-- **Perfiles**: por defecto (desarrollo), `dev-s3` (agrega `minio`), `demo` (agrega `caddy` y fija `VAAET_ENABLE_RTSP_HLS=false` en `api` y `worker`, ADR-0057). Producción no existe: el perfil `prod-gpu` está sólo documentado (ADR-0042).
+- **Perfiles**: por defecto (desarrollo, con `caddy` sirviendo `/media` y `VAAET_ENABLE_RTSP_HLS=true`), `dev-s3` (agrega `minio`), `demo` (`caddy` con TLS; `VAAET_ENABLE_RTSP_HLS` queda en su valor por defecto, `false`, y la API no arranca si vale `true`). Caddy está en todos los perfiles (ADR-0060 §6 y §8). Las variables están catalogadas en `docs/stack.md`. Producción no existe: el perfil `prod-gpu` está sólo documentado (ADR-0042).
 - Desarrollo publica bases y API en `127.0.0.1`; `demo` sólo `caddy`.
 - `demo` usa `-f docker-compose.yml` explícito y sólo hace `pull` por digest.
 

@@ -1,5 +1,7 @@
 # Linaje de datos — VAAET ML 4.9.3
 
+Estado: describe el linaje **vigente** de `vaaet-ml` 4.9.3. Las piezas marcadas *(a retirar)* desaparecen según [ADR-0041](adr/0041-direct-postgres-ingestion-and-s3-model-registry.md): los backups, CSV y Google Drive con `T09`, y `current.json` con el Registro de modelos por tags inmutables ([stack.md](stack.md) §3).
+
 ## Flujo operacional
 
 ```mermaid
@@ -84,7 +86,7 @@ equivalentes. No se elige una fila sólo por tener la fecha más reciente.
 `TrainingIngestionPlan` declara uno de dos modos. El tipo nunca se infiere por
 columnas:
 
-- `SEED_BOOTSTRAP`: raw desde servidor, backup o CSV; auditoría, ingeniería de
+- `SEED_BOOTSTRAP`: raw desde servidor, backup o CSV *(backup y CSV a retirar)*; auditoría, ingeniería de
   las 19 features, etiqueta proxy y paquete semilla reutilizable;
 - `HITL_RETRAINING`: paquete semilla más feedback con feature schema compatible
   y última validación humana, sin recalcular features;
@@ -98,9 +100,9 @@ entre validaciones efectivas detienen el entrenamiento. Sintéticos sólo aparec
 en train y siempre permanecen identificados.
 
 Con `HUMAN_HOLDOUT_FROZEN=True`, validation y test se materializan como
-`vaaet-human-holdout-v2` bajo Google Drive. El snapshot conserva `continuity_id`,
+`vaaet-human-holdout-v2` bajo Google Drive *(a retirar)*. El snapshot conserva `continuity_id`,
 `model_revision`, las features y
-etiquetas exactas, mientras `current.json` selecciona la generación activa. Sus
+etiquetas exactas, mientras `current.json` *(a retirar)* selecciona la generación activa. Sus
 grupos se excluyen de train; actualizar el benchmark crea una nueva generación
 sin sobrescribir la anterior. PostgreSQL continúa siendo la autoridad del
 feedback y el ZIP sólo representa la fotografía reproducible de evaluación.
@@ -113,8 +115,8 @@ PostgreSQL, catálogos ni decisiones humanas de promoción.
 
 ## Artefactos de dataset e input lock
 
-La semilla procesada vive bajo `data/seed-bootstrap/snapshots/` en Drive y
-`current.json` apunta a una generación inmutable. Las sesiones HITL viven bajo
+La semilla procesada vive bajo `data/seed-bootstrap/snapshots/` en Drive *(a retirar)* y
+`current.json` *(a retirar)* apunta a una generación inmutable. Las sesiones HITL viven bajo
 `data/hitl-reviews/YYYY/MM/DD/` y `catalog.json` selecciona paquetes `active`.
 Toda mutación del catálogo exige un publicador local activo que protege la
 secuencia lectura--validación--reemplazo--verificación. Esa exclusión no coordina

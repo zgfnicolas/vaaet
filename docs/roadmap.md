@@ -34,7 +34,7 @@ Este roadmap organiza la evolución del proyecto en fases secuenciales con crite
 
 ## Fase 1 — Extensión síncrona `FrameOverlay` (`vaaet-core`) y Data Warehouse Medallón (`vaaet-persistence[analytics]`)
 
-**Objetivo**: construir los cimientos de visión limpia, almacén analítico aislado (`postgres-olap`) y minería estadística compartida sin romper `RN-01`..`RN-15` (`ADR-0037`, `ADR-0039`).
+**Objetivo**: construir los cimientos de visión limpia, almacén analítico aislado (`postgres-olap`) y minería estadística compartida sin romper `RN-01`..`RN-17` (`ADR-0037`, `ADR-0039`).
 
 - Extender `vaaet-core` de forma estrictamente síncrona (`RN-03`) para emitir trazas opcionales por cuadro (`FrameOverlay`) sin quemar píxeles.
 - Extender la cadena Alembic OLTP (desde `0008`, después de la `0007` de `T47`) con las tablas de la aplicación (`vaaet_ops.retraining_cuts`, `analysis_jobs`, `hitl_sample`; fuentes y alertas en el esquema nuevo `vaaet_app`, ADR-0053 §6), `review_mode` en `human_validations` ([ADR-0052](adr/0052-persisted-hitl-selection-and-blind-sampling-audit.md)) y los roles SQL de ADR-0044; `provision-roles.sql` crea el esquema `vaaet_web` y `vaaet_web_role`, cuyas tablas de identidad son de Django (ADR-0049 §3).

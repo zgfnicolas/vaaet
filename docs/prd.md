@@ -2,7 +2,7 @@
 
 Versión del laboratorio: `vaaet-core==0.2.2` · `vaaet-persistence==0.3.3` · `vaaet-ml==4.9.3`
 
-Estado: **Normativo y vigente** · Última actualización: 2026-12-10 · Responsable: Facundo Nicolás González
+Estado: **Normativo y vigente** · Última actualización: 2026-12-12 · Responsable: Facundo Nicolás González
 
 ---
 

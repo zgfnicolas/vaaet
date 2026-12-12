@@ -87,6 +87,7 @@ Estados obligatorios por pantalla (los mapea `react-interface-engineering` §4):
 - Formulario de fuente RTSP/HLS en `/sources` (ADR-0056): URL completa como campo de sólo escritura con `type="password"` y casilla obligatoria de autorización; después del alta se muestra sólo la URL visible (esquema, host y puerto), sólo a quien gestiona fuentes; «Reemplazar URL» pide la contraseña si el servidor responde `reauthentication_required`; un rechazo de red explica la regla («dirección interna no permitida») sin repetir la URL. Si el entorno lo deshabilita (demo AWS, ADR-0057), la opción RTSP/HLS no aparece.
 - Subida de clips: casilla obligatoria «Tengo derecho a usar este video» antes de habilitar el envío (ADR-0057 §2).
 - Clip o fuente sin medios (ADR-0058): «Video no disponible» en lugar del reproductor, con los resultados visibles; «Borrar video» pide la contraseña, avisa si hay ventanas pendientes en la Bandeja y muestra «Borrando…» hasta que el worker termina. En la Bandeja, «contexto parcial» cuando falta parte del ±2 min.
+- Archivar una fuente (ADR-0060 §5) es definitivo: confirmación con el nombre de la fuente y aviso de que no se puede volver a arrancar; las archivadas no se listan por defecto. Las alertas del Replay muestran la marca «demostración».
 - `AlertRuleEditor`: tipo del **Catálogo de alertas** (ADR-0054 §1), umbral tipado y **Destino de alertas** por nombre, sin URL visible ni editable; `cooldown_seconds` con mínimo visible (60 s); prueba de webhook redactada.
 
 ## 5. Bandeja HITL (flujo crítico)

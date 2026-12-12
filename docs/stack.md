@@ -1,6 +1,6 @@
 # Stack tecnológico y entornos — VAAET
 
-Estado: **Normativo** (las filas y secciones marcadas *planificado* son objetivo; el resto está vigente) · Última actualización: 2026-12-10
+Estado: **Normativo** (las filas y secciones marcadas *planificado* son objetivo; el resto está vigente) · Última actualización: 2026-12-12
 
 Este documento fija el stack tecnológico canónico del monorepo VAAET (la arquitectura interna de cada componente y la toolchain se deciden en [ADR-0044](adr/0044-internal-layered-modular-architecture.md)), la topología de entornos, la estrategia Docker Compose y las decisiones explícitas contra la sobreingeniería (*KISS / YAGNI*). Para los diagramas C4 consultá [sad.md](sad.md), para la arquitectura de la aplicación [application-architecture.md](application-architecture.md), para el sistema de diseño UX/UI [design.md](design.md) y para el Data Warehouse Medallón [analytics-architecture.md](analytics-architecture.md).
 
@@ -40,6 +40,24 @@ El tercero, `prod-gpu`, es sólo documental: no se despliega ni se prueba, y no 
 3. **Perfil de producción GPU (sólo documentado)**: el perfil `prod-gpu` queda descripto en `ADR-0042` y no se implementa sin licencia Ultralytics Enterprise verificada ni hardware para el control de equivalencia.
 
 ---
+
+### Variables de entorno de `vaaet-app` *(planificado)*
+
+Catálogo único de las variables `VAAET_*` de `vaaet-app` ([ADR-0060](adr/0060-capture-lifecycles-and-review-state-for-vaaet-app.md) §6). Las de PostgreSQL del laboratorio están en `.env.example`, que espeja este catálogo con un bloque comentado de planificadas. Ninguna lleva secretos en línea: las claves y credenciales se montan como archivos.
+
+| Variable | Por defecto | Servicio | Origen | Ticket |
+|---|---|---|---|---|
+| `VAAET_MODEL_REVISION` | obligatoria (`model/prod-vX.Y.Z`) | `model-init`, `worker` | ADR-0041, ADR-0044 §6 | `T39` |
+| `VAAET_CONTRACTS_DIR` | ruta de `contracts/` en la imagen | `api` | ADR-0044 §9 | `T21` |
+| `VAAET_HITL_TRIAGE_CONFIDENCE` | `0.60` | `worker` | ADR-0044 §9, ADR-0060 §2 | `T25`, `T26` |
+| `VAAET_HITL_BLIND_RATE` | `0.10` (rango 0,05–0,10) | `worker` | ADR-0052, ADR-0060 §2 | `T25`, `T26` |
+| `VAAET_SECRETS_PUBLIC_KEY_FILE` | archivo montado | `api` | ADR-0055 §2, ADR-0060 §6 | `T20` |
+| `VAAET_SECRETS_PRIVATE_KEYS_DIR` | directorio montado | `worker` | ADR-0055 §2, ADR-0060 §6 | `T25` |
+| `VAAET_ENABLE_RTSP_HLS` | `false` (`true` en desarrollo; la API no arranca con `demo` + `true`) | `api`, `worker` | ADR-0057 §1, ADR-0060 §6 | `T24`, `T26`, `T40` |
+| `VAAET_MEDIA_RETENTION_DAYS` | `7` | `worker` | ADR-0058 §6 | `T25`, `T39` |
+| `VAAET_MEDIA_HITL_MAX_DAYS` | `30` | `worker` | ADR-0058 §6 | `T25`, `T39` |
+| `VAAET_OPS_RETENTION_DAYS` | `90` | `worker` | ADR-0060 §5 | `T12`, `T25` |
+| `VAAET_COMPOSE_SECRETS_DIR` | `./.secrets` | Compose (interpolación, no la leen los servicios) | skill `docker-production-containers` (`references/compose.md`) | `T38` |
 
 ## 3. Registro de modelos profesional (DVC sobre S3-compatible / Cloudflare R2)
 

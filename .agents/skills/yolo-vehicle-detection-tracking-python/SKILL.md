@@ -37,7 +37,7 @@ Prioridades: licencia y contrato de features → correctitud en condiciones real
 | Tarea | detección de 5 clases COCO (`car`, `motorcycle`, `bus`, `truck`, `bicycle`) y tracking para conteo y velocidad |
 | Escena | cámaras públicas fijas, exteriores, día y noche, con clima registrado en `weather_condition` |
 | Hardware | GPU de Colab (`lab-gpu`), CPU Intel x86 en la demo AWS (`demo-cpu`); `prod-gpu` sólo documentado |
-| Cámaras | un clip por vez; luego ventanas cerradas de 60 s en el worker con concurrencia 1 (`SPEC-07`) |
+| Cámaras | un clip por vez; luego segmentos de 60 s que FFmpeg graba sin interrupciones y el worker procesa en orden, con concurrencia 1 (`SPEC-07`, ADR-0060 §1; en CPU, una cámara a la vez) |
 | Presupuesto | throughput por clip dentro de la sesión de Colab o del worker; no hay latencia p99 por cuadro |
 | Datos | pesos COCO preentrenados; **no hay dataset propio etiquetado ni fine-tuning** |
 | Licencia | Ultralytics AGPL-3.0: sólo demo pública AGPL con activos aprobados, o Enterprise verificada fuera de Git (`RN-14`) |

@@ -79,6 +79,15 @@ cero Accident automáticos, exposición de incidentes y métricas directas/final
 con intervalos del 95 % por bootstrap de clips completos. Las estimaciones
 puntuales deben coincidir con esos intervalos.
 
+## Descriptor `drift_reference` *(planificado, `SPEC-05`, `T43`)*
+
+[ADR-0047](../adr/0047-shared-psi-in-core-and-bundle-drift-reference.md) agrega a `model-manifest.json` un descriptor opcional `drift_reference`: la distribución de referencia de cada una de las 19 `FEATURE_COLS`, calculada sobre el **train real** al exportar el bundle.
+
+- Es opcional: `validate_manifest()` acepta su ausencia y valida su estructura cuando está; no tiene checksum propio, así que se valida en estructura, no en integridad.
+- El bundle sigue teniendo cuatro archivos: el descriptor vive dentro del manifiesto.
+- Lo consumen `/ml/drift` y la alerta `model_drift` ([ADR-0054](../adr/0054-closed-alert-catalog-watch-cycle-and-audience-destinations.md) §3) con el mismo cálculo de PSI de `vaaet-core`.
+- Sin descriptor no hay alerta de drift: nunca se arma una referencia alternativa (`ALERT-07`).
+
 ## Versionado con DVC
 
 Después del primer entrenamiento se elimina `.gitkeep`, se configura el remoto

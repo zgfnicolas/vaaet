@@ -1,6 +1,6 @@
 # Reglas de negocio — VAAET
 
-Estado: **Normativo y vigente** · Última actualización: 2026-12-10
+Estado: **Normativo y vigente** · Última actualización: 2026-12-12
 
 Cada regla lleva un identificador único (`RN-xx`), su origen normativo y el
 módulo donde se aplica. Las reglas prevalecen sobre resúmenes y notebooks.
@@ -16,12 +16,13 @@ La telemetría observada se agrega estrictamente por ventanas completas de un mi
 
 ### RN-02 — Continuidad temporal e intervalos calibrados
 Un cambio de vista declarado en `VideoViewPlan` o un hueco temporal superior a 90 segundos inicia un nuevo `continuity_id`, reinicia el estado de flujo óptico, SORT, velocidad, estacionario e histéresis, y descarta cualquier minuto mixto que cruce una transición.
+- **Precisión** *(planificado, `T26`)*: en `vaaet-app`, reemplazar la URL de una fuente RTSP/HLS en marcha también inicia un nuevo `continuity_id`, igual que un segmento que se descarta sin procesar; lo aplica el worker, y `vaaet-core` sigue sin conocer URLs ([ADR-0056](adr/0056-camera-credentials-and-network-policy-for-rtsp-hls.md) §3, [ADR-0060](adr/0060-capture-lifecycles-and-review-state-for-vaaet-app.md) §1 y §9).
 - **Origen**: [ADR-0025](adr/0025-calibrated-multi-view-video-segments.md), [ADR-0026](adr/0026-temporal-continuity-and-immutable-model-revisions.md)
 - **Se aplica en**: `vaaet-core/src/vaaet/vision/view_plan.py`, `vaaet-core/src/vaaet/vision/analysis.py`
 
 ### RN-03 — Pipeline de visión síncrono y ordenado
 El procesamiento de video ejecuta filtros *Pipe-and-Filter* síncronos y ordenados con una única sesión mutable por clip; dentro de `vaaet-core` (y de su uso desde notebooks) no se introducen colas, *threads* ni *processes* sin mediciones comparables en Colab y aprobación explícita.
-- **Alcance**: la regla rige el pipeline de `vaaet-core`. En `vaaet-app` (planificado, `SPEC-07`) se permite únicamente la cola de jobs persistida en PostgreSQL con concurrencia 1 que define [ADR-0044](adr/0044-internal-layered-modular-architecture.md): cada job ejecuta el pipeline síncrono completo, sin concurrencia interna.
+- **Alcance**: la regla rige el pipeline de `vaaet-core`. En `vaaet-app` (planificado, `SPEC-07`) se permite únicamente la cola de jobs persistida en PostgreSQL con concurrencia 1 que define [ADR-0044](adr/0044-internal-layered-modular-architecture.md): cada job ejecuta el pipeline síncrono completo, sin concurrencia interna. La captura RTSP/HLS agrega un proceso hijo FFmpeg que graba segmentos mientras el worker procesa; está fuera del pipeline Python y no lo paraleliza ([ADR-0060](adr/0060-capture-lifecycles-and-review-state-for-vaaet-app.md) §1).
 - **Origen**: [ADR-0021](adr/0021-portable-core-and-ml-laboratory-boundary.md), [ADR-0044](adr/0044-internal-layered-modular-architecture.md)
 - **Se aplica en**: `vaaet-core/src/vaaet/vision/` y, a futuro, el worker de `vaaet-app/api`
 
@@ -118,3 +119,15 @@ Una vez implementada, la telemetría se produce con la **Variante de referencia 
 - **Estado**: aceptada; implementación pendiente en `SPEC-12` (hasta entonces el core conserva la selección por duración).
 - **Origen**: [ADR-0042](adr/0042-detector-execution-profiles-and-reference-variant.md)
 - **Se aplica en**: `vaaet-core/src/vaaet/vision/detector.py`, `vaaet-core/src/vaaet/settings.py`
+
+### RN-16 — Retención de medios *(aceptada, pendiente de implementación)*
+La telemetría, los estados, las validaciones y los comprobantes se conservan siempre, aunque se borre el video. El video de una ventana reservada para la Bandeja HITL no se borra antes de validarse o de cumplirse su tope, salvo por borrado manual auditado; el de una ventana validada como `Accident` se conserva y sólo `super_admin` puede borrarlo a mano.
+- **Estado**: aceptada; implementación pendiente en `SPEC-07` (`T12`, `T22`, `T25`, `T26`).
+- **Origen**: [ADR-0058](adr/0058-media-storage-and-retention.md), [ADR-0060](adr/0060-capture-lifecycles-and-review-state-for-vaaet-app.md) §3
+- **Se aplica en**: futuro worker de `vaaet-app` y `vaaet_ops.media_deletions`
+
+### RN-17 — Secretos de integraciones *(aceptada, pendiente de implementación)*
+Las URLs completas de los Destinos de alertas y de las cámaras RTSP/HLS sólo se guardan cifradas con el sobre sellado; la API cifra y sólo el worker descifra. Ninguna respuesta, log ni auditoría las devuelve completas.
+- **Estado**: aceptada; implementación pendiente en `SPEC-06` y `SPEC-07` (`T12`, `T23`, `T24`, `T25`, `T26`).
+- **Origen**: [ADR-0055](adr/0055-web-managed-alert-destinations-with-sealed-box-encryption.md), [ADR-0056](adr/0056-camera-credentials-and-network-policy-for-rtsp-hls.md)
+- **Se aplica en**: futuros `vaaet_api.platform` (cifrado) y worker de `vaaet-app` (descifrado)

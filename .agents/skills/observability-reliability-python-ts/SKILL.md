@@ -182,7 +182,7 @@ Métricas de proceso (CPU, RAM del worker durante YOLO): `docker stats` en el en
 | SQL de la API | `statement_timeout`, `lock_timeout` del perfil | no; 503 |
 | Consultas ROLAP | `SET LOCAL statement_timeout = '10s'` en `BEGIN READ ONLY` | no |
 | Job del worker | heartbeat cada 15 s; vencido a los 120 s | hasta 3 intentos, luego `failed` |
-| Webhook saliente | explícito y corto (orientativo: 5 s) | lo envía el worker; hasta 3 intentos con espera exponencial y tope total de 30 s; resultado en `delivery_status` (ADR-0051 §6) |
+| Webhook saliente | explícito y corto (orientativo: 5 s) | lo envía el worker; hasta 3 intentos con espera exponencial y tope total de 30 s; resultado en `delivery_status` (ADR-0051 §6); sólo a los hosts permitidos y nunca con la URL del destino en logs (ADR-0054 §5) |
 | Lectura RTSP/HLS | timeout de conexión y de lectura del conector | reconexión; un hueco > 90 s rota `continuity_id` (`RN-02`) |
 
 Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo haberse confirmado: la idempotencia está en las claves naturales y los comprobantes (ADR-0030, `RN-13`).
@@ -192,6 +192,7 @@ Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo h
 - **Cola**: concurrencia 1 es una decisión, no un límite a esquivar. Si el backlog de una fuente en vivo crece, se registra `WARNING` y se muestra en `/monitor`; la respuesta es medir y, con ADR, cambiar perfil o concurrencia. No descartar segmentos en silencio: un hueco > 90 s rota la continuidad y descarta el minuto mixto (`RN-02`), y ambos hechos quedan registrados.
 - **SSE**: un cliente lento no frena al resto; ring buffer de 900 eventos por fuente; si el cliente queda fuera del buffer, se reconecta con `Last-Event-ID`; cómo se le avisa que perdió eventos (p. ej. un evento de resincronización) es **propuesta** para `T20`.
 - **Webhooks**: su falla queda en `delivery_status` del evento de alerta; la alerta ya está persistida.
+- **Ciclo de vigilancia** del worker (ADR-0054 §3): logueá inicio, fin y último éxito de cada corrida. Un ciclo que no corre hace más de 5 min es en sí una señal; **propuesta**: mostrarlo en la salud de los servicios de `GET /api/v1/meta/governance` (ADR-0053 §5).
 - **API**: si la base no responde, 503 (agregar `Retry-After` es propuesta); nunca respuestas parciales presentadas como completas. Toda respuesta analítica expone `staleness_seconds` y `quality_status`.
 - `Accident`, estados de HITL y permisos nunca se sirven desde un fallback.
 

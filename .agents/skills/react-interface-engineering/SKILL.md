@@ -59,7 +59,7 @@ vaaet-app/web/src/
 |---|---|---|
 | Derivado | conteos, filtros aplicados, labels de estado | Calculado en render |
 | Efímero de UI | drawer abierto, HUD visible, borrador | `useState` en el componente que lo usa |
-| Local complejo | formulario de reglas de alerta, revisión HITL | `useReducer` con unión de acciones |
+| Local complejo | formulario de reglas de alerta (tipo del catálogo, umbral, destino por nombre; ADR-0054), revisión HITL | `useReducer` con unión de acciones |
 | Navegable | filtros, orden, cursor, pestaña, rango de fechas | URL (`useSearchParams`), validada con Zod al leer |
 | Del servidor | fuentes, ventanas, alertas, métricas, `/me` | TanStack Query |
 | En vivo | eventos SSE del monitor | Un hook con un único dueño que actualiza la caché de Query o un ring buffer en `ref` |

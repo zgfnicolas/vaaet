@@ -39,9 +39,10 @@ permanente.
    notebooks o Git.
 4. Guardar los secretos en SSM Parameter Store (`SecureString`, nivel estándar)
    bajo el prefijo de la demo. Las variables de desarrollo, claves y DSN nunca
-   se imprimen, versionan ni se devuelven por la API. Los **Destinos de alertas**
-   (URL de Telegram, Discord o Slack por nombre) son secretos de este mismo tipo
-   y se montan como archivo en el worker (ADR-0054 §5).
+   se imprimen, versionan ni se devuelven por la API. Las claves del sobre
+   sellado de los **Destinos de alertas** son secretos de este mismo tipo: la
+   pública se monta en `api` y la privada sólo en `worker` (ADR-0055 §2). Las URLs
+   de Telegram, Discord o Slack no van en SSM: las carga `super_admin` desde la web.
 5. Ejecutar `preflight`. Si informa un servicio no disponible en el plan Free,
    detenerse y revisar la decisión antes de crear recursos.
 6. Usar la instancia `m7i-flex.large` (x86 Intel, 8 GB, elegible por Free Tier)

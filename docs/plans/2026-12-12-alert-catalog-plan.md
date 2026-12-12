@@ -30,8 +30,8 @@ Fuera del catálogo (quedan en tableros): abstención alta, filas en cuarentena 
 | Q66 | Las alertas 2 y 7 leen `vaaet_feedback` y `vaaet_ops.hitl_sample` mediante funciones `SECURITY DEFINER` de sólo lectura (`T12`), ejecutables por `vaaet_app_runtime_role`; el rol no recibe `SELECT` directo sobre esas tablas |
 | Q67 | La alerta 8 la calcula el worker con el PSI de `vaaet-core` (`T43`) contra el `drift_reference` del bundle vigente, sobre la telemetría del día |
 | Q68 | `alert_events` guarda `alert_type`, `is_test` (reemplaza el `kind = 'test'` de ADR-0053 §3), `dedup_key` único (idempotencia del ciclo) y `delivery_status` |
-| Q69 | **Destinos de alertas** como secreto montado (nombre → proveedor y URL), nunca en la base ni en respuestas de la API: las URLs de Telegram, Discord y Slack contienen credenciales. La API sólo expone nombres. Hosts permitidos: `api.telegram.org`, `discord.com`, `hooks.slack.com`, en lugar del chequeo DNS contra destinos privados |
-| Q70 | Un destino por audiencia (`operacion`, `revision`, `datos`, `ml`), cada regla elige el suyo. Cambiar destinos es configuración de despliegue, no de la UI |
+| Q69 | **Destinos de alertas** como secreto montado (nombre → proveedor y URL), nunca en la base ni en respuestas de la API: las URLs de Telegram, Discord y Slack contienen credenciales. La API sólo expone nombres. Hosts permitidos: `api.telegram.org`, `discord.com`, `hooks.slack.com`, en lugar del chequeo DNS contra destinos privados *(superada en parte por ADR-0055: los destinos se gestionan desde la web)* |
+| Q70 | Un destino por audiencia (`operacion`, `revision`, `datos`, `ml`), cada regla elige el suyo. Cambiar destinos es configuración de despliegue, no de la UI *(superada en parte por ADR-0055: los destinos se cambian desde la web)* |
 | Q71 | Revisión: el worker no usa `vaaet_olap_reader_role`. Rol nuevo `vaaet_olap_watch_role` que sólo ejecuta `ops.read_publication_freshness()` (`SECURITY DEFINER`); reemplaza en parte ADR-0053 §2. Las funciones devuelven datos mínimos y no son ejecutables por `PUBLIC` |
 
 ## Fase 1 — ADR

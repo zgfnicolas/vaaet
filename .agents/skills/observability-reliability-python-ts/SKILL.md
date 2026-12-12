@@ -116,7 +116,7 @@ Uso: `logger.info("Segment analyzed", extra={"event": "jobs.segment.completed", 
 
 ### 2.4 Redacción
 
-- Redactá en el origen: `SecretStr`, DTOs sin campos sensibles, `safe_sqlstate()` en lugar del mensaje del driver.
+- Redactá en el origen: `SecretStr`, DTOs sin campos sensibles, `safe_sqlstate()` en lugar del mensaje del driver. La URL de un **Destino de alertas** nunca va a un log, ni descifrada en el worker ni en claro en la API: logueá el nombre del destino, el proveedor, la clase de error y el código HTTP; nunca `str(exc)` ni `.url` de `urllib`, ni el cuerpo de los requests de `/alerts/destinations` (ADR-0055 §4).
 - La lista blanca del formateador es la defensa principal; además, un test verifica que claves como `password`, `token`, `cookie`, `authorization`, `dsn` o `sessionid` pasadas en `extra` no aparecen en la salida.
 - Tracebacks: las excepciones del driver se traducen antes de llegar al handler (`safe_sqlstate()`, `raise … from None` sólo donde se oculta un dato sensible, `django-web-architecture-patterns-python` §10), así el traceback no lleva el mensaje del driver. Nunca se loguean variables locales.
 - Logs de acceso de uvicorn: sin query string si puede llevar datos; sin cuerpo nunca.

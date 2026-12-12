@@ -78,7 +78,9 @@ Faltan filas a propósito: el test de §6 obliga a decidirlas. Por ejemplo, `vaa
 ## 2. DTO de entrada y salida
 
 ```python
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 
 class AlertRuleIn(BaseModel):
@@ -100,8 +102,34 @@ class AlertRuleOut(BaseModel):
     alert_type: AlertType
     severity: AlertSeverity
     cooldown_seconds: int
-    # Sólo el nombre del destino: la URL vive en un secreto montado y contiene un token (ADR-0054 §5).
+    # Sólo el nombre del destino: la URL contiene un token y nunca va en una respuesta (ADR-0055 §4).
     destination: str | None
+
+
+class AlertDestinationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9_]+$")
+    provider: Literal["telegram", "discord", "slack"]
+    # Sólo escritura: se valida contra los hosts permitidos y se cifra con la clave pública.
+    url: SecretStr
+
+
+class AlertDestinationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9_]+$")
+    provider: Literal["telegram", "discord", "slack"]
+    # Opcional sólo si name y provider no cambian: el cifrado los liga; si cambian sin url, 422 (ADR-0055 §1).
+    url: SecretStr | None = None
+
+
+class AlertDestinationOut(BaseModel):
+    id: int
+    name: str
+    provider: Literal["telegram", "discord", "slack"]
+    hint: str  # id público por proveedor (p. ej. id del bot y chat_id); nunca caracteres del token
+    is_active: bool
 ```
 
 `api.py` declara `response=AlertRuleOut` en el router Ninja; el service devuelve tipos de dominio y la vista los mapea.

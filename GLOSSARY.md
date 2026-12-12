@@ -107,7 +107,7 @@ Lista cerrada de los tipos de **Alerta** que el sistema puede emitir, cada uno c
 _Evitar_: Condición libre, alerta personalizada
 
 **Destino de alertas**:
-Canal externo con nombre propio al que una **Regla de alerta** envía sus avisos, uno por audiencia.
+Canal externo con nombre propio al que una **Regla de alerta** envía sus avisos, uno por audiencia. Sólo `super_admin` lo da de alta o lo cambia; quien configura reglas lo elige por nombre sin ver su dirección.
 _Evitar_: Webhook (para el canal), suscripción
 
 **Ciclo de vigilancia**:

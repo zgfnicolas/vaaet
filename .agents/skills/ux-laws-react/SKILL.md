@@ -83,6 +83,7 @@ Estados obligatorios por pantalla (los mapea `react-interface-engineering` §4):
 - No deshabilites el submit sin explicar qué falta; mientras está pendiente, `aria-disabled` + "Guardando…".
 - Login: permitir pegar y gestores de contraseñas; el error no revela si la cuenta existe (`auth-accounts-passwords-authorization-python-ts`).
 - Postel: aceptar entradas razonables (espacios, mayúsculas) y normalizar; mostrar la forma canónica.
+- `AlertDestinationForm` (sólo `super_admin`, ADR-0055): URL como campo de sólo escritura con `type="password"`; en edición, la pista pública del proveedor y la opción explícita «Reemplazar URL»; guardar, desactivar o activar pide la contraseña si el servidor responde `reauthentication_required`; «Desactivar» confirma y avisa cuántas reglas dejan de enviar por chat.
 - `AlertRuleEditor`: tipo del **Catálogo de alertas** (ADR-0054 §1), umbral tipado y **Destino de alertas** por nombre, sin URL visible ni editable; `cooldown_seconds` con mínimo visible (60 s); prueba de webhook redactada.
 
 ## 5. Bandeja HITL (flujo crítico)

@@ -92,9 +92,10 @@ Los puntos marcados como *planificado* están aprobados por ADR y se implementan
 **HU-07 — Persistencia PostgreSQL opcional**
 - Dado un fallo de conexión o ausencia de credenciales PostgreSQL, cuando corre adquisición o inferencia, entonces el workflow preserva los outputs locales (CSV/video) e informa explícitamente que no hubo persistencia.
 
-**HU-08 — Alertas por audiencia** *(planificado, `SPEC-06`/`SPEC-07`, ADR-0054)*
+**HU-08 — Alertas por audiencia** *(planificado, `SPEC-06`/`SPEC-07`, ADR-0054, ADR-0055)*
 - Dado un **Candidato de incidente**, cuando se dispara su regla, entonces los destinos de `operator` (`operacion`) y de `hitl_reviewer` (`revision`) reciben «posible incidente, requiere validación humana», sin la palabra «accidente», sin imágenes y con enlace a la web (`RN-05`).
 - Dado un `hitl_reviewer` que confirma `Accident`, cuando se guarda la validación, entonces el destino de `operator` y `admin` (`operacion`) recibe la alerta `accident_confirmed` sin el pseudónimo de quien revisó.
+- Dado un `super_admin` que carga la URL de un canal de Telegram en la pestaña «Destinos», cuando guarda, entonces la web le pide confirmar su contraseña si pasaron más de 5 minutos, muestra sólo proveedor, nombre y el id del bot con el `chat_id`, y ninguna respuesta posterior devuelve la URL; un `admin` puede elegir ese destino en una regla pero no verlo ni editarlo.
 - Dada una misma condición repetida dentro del *cooldown*, cuando el ciclo la vuelve a evaluar, entonces no se emite otro evento ni otro mensaje.
 
 ## 7. Requisitos no funcionales

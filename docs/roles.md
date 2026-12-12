@@ -66,6 +66,7 @@ La API decide con qué rol SQL ejecuta cada acción (un engine por rol, [ADR-004
 | Auditar rendimiento/deriva ML y registrar **Corte de reentrenamiento** | | | | ✓ | | ✓ | |
 | Entrenar/evaluar en laboratorio y promover bundle DVC | | | | ✓ | | | |
 | Configurar alertas globales | | | | | ✓ | ✓ | |
+| Gestionar **Destinos de alertas** (URL con token) | | | | | | ✓ | |
 | Ver la revisión activa del modelo (sólo lectura) | | | | ✓ | ✓ | ✓ | |
 | Gestionar fuentes de video (`VideoSourcePort`) | | | | | ✓ | ✓ | |
 | Gestionar usuarios/roles en la Consola `/ops/` | | | | | | ✓ | |
@@ -86,6 +87,7 @@ Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-st
 | `medallion:operate` | Disparar corrida Medallón / rollback `gold` y cambiar el estado de la cuarentena | | | ✓ | | | ✓ |
 | `ml:audit` | Auditar rendimiento/deriva ML y registrar Corte de reentrenamiento | | | | ✓ | | ✓ |
 | `alerts:configure` | Configurar alertas globales | | | | | ✓ | ✓ |
+| `alert_destinations:manage` | Gestionar los **Destinos de alertas** en `/alerts`: crear, editar, probar, desactivar y activar, y cargar la URL con su token; las acciones que cambian un destino exigen reautenticación reciente ([ADR-0055](adr/0055-web-managed-alert-destinations-with-sealed-box-encryption.md) §1) | | | | | | ✓ |
 | `model:view` | Ver la revisión activa del modelo (sólo lectura) | | | | ✓ | ✓ | ✓ |
 | `sources:manage` | Gestionar fuentes de video (`VideoSourcePort`) | | | | | ✓ | ✓ |
 | `users:manage` | Gestionar usuarios y roles, y revocar sesiones de otras cuentas, en la Consola `/ops/` | | | | | | ✓ |
@@ -93,7 +95,7 @@ Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-st
 
 Las filas «Entrenar/evaluar en laboratorio y promover bundle DVC» y «Ejecutar migraciones DDL» de §4 no son acciones de la aplicación web y no tienen permiso.
 
-Toda **Sesión de acceso** válida (ADR-0049 §4) puede ver y cerrar sus propias sesiones y cambiar su contraseña en `/account`, sin un permiso adicional. `users:manage` se ejerce en la **Consola `/ops/`** (el admin de Django), que gestiona cuentas, roles, resets y la revocación de sesiones de otras cuentas; `AdminSite.has_permission` exige ese permiso ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §1). Con `password_change_required`, la cuenta sólo puede cambiar su contraseña, consultar `/auth/me` y cerrar sesión hasta cambiarla. No se usan los `Group` ni los permisos por modelo de Django.
+Toda **Sesión de acceso** válida (ADR-0049 §4) puede ver y cerrar sus propias sesiones, cambiar su contraseña en `/account` y reautenticarse (`POST /api/v1/auth/reauthenticate`, [ADR-0055](adr/0055-web-managed-alert-destinations-with-sealed-box-encryption.md) §1), sin un permiso adicional. `users:manage` se ejerce en la **Consola `/ops/`** (el admin de Django), que gestiona cuentas, roles, resets y la revocación de sesiones de otras cuentas; `AdminSite.has_permission` exige ese permiso ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §1). Con `password_change_required`, la cuenta sólo puede cambiar su contraseña, consultar `/auth/me` y cerrar sesión hasta cambiarla. No se usan los `Group` ni los permisos por modelo de Django.
 
 ---
 

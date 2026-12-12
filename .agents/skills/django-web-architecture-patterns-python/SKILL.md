@@ -255,6 +255,7 @@ def replace_rule(actor: Actor, rule_id: int, cmd: ReplaceRule) -> AlertRule:
 - Elegí el engine del **rol** correcto (`vaaet_reviewer_role` para HITL, `vaaet_olap_reader_role` para `gold`): es la segunda barrera de autorización (ADR-0044 §8).
 - En `accounts`, que usa el ORM: `transaction.atomic()` explícito en el service. Para el ORM rige `on_commit` para efectos posteriores; en SQLAlchemy, hacelos después del bloque `begin()`.
 - **Sin llamadas HTTP dentro de una transacción** (los webhooks de alertas los envía sólo el worker, ADR-0053 §3).
+- **Destinos de alertas** (ADR-0055): la API carga sólo la clave pública del sobre sellado y el worker sólo la privada, ambas como archivos montados y leídas en `pydantic-settings`; el cifrado vive en `vaaet_api.platform` (sin Django); la rotación es un comando del worker (`rotate-destination-key`), porque la API no puede descifrar, y toma el advisory lock del **Ciclo de vigilancia**.
 - Las dos transacciones (ORM y SQLAlchemy) no son atómicas entre sí. Ningún caso de uso debe necesitar escribir en ambas a la vez; si aparece uno, rediseñalo (por ejemplo, referenciá el UUID del usuario sin tocar `vaaet_web`).
 
 ## 7. Concurrencia

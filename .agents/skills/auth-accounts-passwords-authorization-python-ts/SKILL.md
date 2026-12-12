@@ -140,6 +140,8 @@ class Permission(StrEnum):
     MEDALLION_OPERATE = "medallion:operate"
     ML_AUDIT = "ml:audit"
     ALERTS_CONFIGURE = "alerts:configure"
+    ALERT_DESTINATIONS_MANAGE = "alert_destinations:manage"  # sólo super_admin; cambios con reautenticación de 5 min (ADR-0055 §1)
+    # POST /api/v1/auth/reauthenticate: 204 o 403 reauthentication_failed (nunca 401), mismo bloqueo de django-axes.
     MODEL_VIEW = "model:view"
     SOURCES_MANAGE = "sources:manage"
     USERS_MANAGE = "users:manage"

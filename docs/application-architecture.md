@@ -109,7 +109,7 @@ Autenticación propia en Django sobre `postgres-oltp` con **sesiones de Django c
   | 4 | `source_down` | Replay ilegible o RTSP/HLS que agota la reconexión | `admin` | alta | sí |
   | 5 | `stale_data` | `gold` sin publicar hace > 60 min o corrida Medallón fallida | `data_engineer` | alta | sí |
   | 6 | `job_failed` | análisis de clip fallido tras 3 intentos | `admin` | media | no, sólo web |
-  | 7 | `hitl_backlog` | > 20 ventanas de triage pendientes hace > 24 h | `hitl_reviewer` | media | sí, máx. 1 por día |
+  | 7 | `hitl_backlog` | > 20 ventanas de triage pendientes hace > 24 h, sin contar las vencidas (ADR-0058 §3) | `hitl_reviewer` | media | sí, máx. 1 por día |
   | 8 | `model_drift` | **Deriva de covariables** con `PSI > 0,20`, medida una vez por día | `ml_engineer` | media | sí, máx. 1 por día |
 
 - **Mensaje por plantilla** (§2): `incident_candidate` dice «posible incidente, requiere validación humana» y nunca «accidente» (`RN-05`); todo mensaje lleva fuente, hora, estado y enlace a la web, y nunca imágenes, video, notas HITL ni el pseudónimo de quien revisó.

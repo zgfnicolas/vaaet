@@ -107,7 +107,7 @@ Toda la analítica estadística corre en Python sobre `DataFrame float64` (módu
    - **Cadenas de Markov empíricas**: matriz de transición `Normal ⇄ Reduced ⇄ Congested` y distribución de tiempos de permanencia por estado.
 4. **Fiabilidad y deriva del modelo (`ml_engineer`)**:
    - **PSI** (implementación única en `vaaet-core`, [ADR-0047](adr/0047-shared-psi-in-core-and-bundle-drift-reference.md)) y test **Kolmogorov–Smirnov (KS)** por feature contra la línea base del bundle vigente;
-   - **auditoría de errores silenciosos**: tasa de desacuerdo modelo–persona en las ventanas del **Muestreo ciego**, con intervalo de confianza (ADR-0052);
+   - **auditoría de errores silenciosos**: tasa de desacuerdo modelo–persona en las ventanas del **Muestreo ciego**, con intervalo de confianza (ADR-0052), junto a la tasa de no respuesta: las ventanas ciegas reservadas que vencieron sin validarse (**Evidencia vencida**, ADR-0058 §3) no entran al desacuerdo, pero se informan para no ocultar un sesgo;
    - **ECE** (calibración), tasa de abstención, **Kappa de Cohen** y **F1-macro** sobre `effective_human_labels`.
 5. **Regla de visualización y storytelling**:
    - Toda vista de la SPA y de los notebooks declara unidad, período, filtros, definición desde `contracts/metrics.yml`, frescura y completitud; separa explícitamente lo **observado** de lo **estimado/simulado** y nunca presenta correlaciones como causalidad.

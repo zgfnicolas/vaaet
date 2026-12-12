@@ -183,7 +183,7 @@ Métricas de proceso (CPU, RAM del worker durante YOLO): `docker stats` en el en
 | Consultas ROLAP | `SET LOCAL statement_timeout = '10s'` en `BEGIN READ ONLY` | no |
 | Job del worker | heartbeat cada 15 s; vencido a los 120 s | hasta 3 intentos, luego `failed` |
 | Webhook saliente | explícito y corto (orientativo: 5 s) | lo envía el worker; hasta 3 intentos con espera exponencial y tope total de 30 s; resultado en `delivery_status` (ADR-0051 §6); sólo a los hosts permitidos y nunca con la URL del destino en logs (ADR-0054 §5) |
-| Lectura RTSP/HLS | timeout de conexión y de lectura del conector | reconexión; un hueco > 90 s rota `continuity_id` (`RN-02`) |
+| Lectura RTSP/HLS | timeout de conexión y de lectura del conector | reconexión con la IP revalidada (ADR-0056 §4); un hueco > 90 s rota `continuity_id` (`RN-02`). Los logs llevan `source_id` y la URL visible (esquema, host y puerto), nunca la URL completa, su ruta ni el texto de error de OpenCV o FFmpeg |
 
 Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo haberse confirmado: la idempotencia está en las claves naturales y los comprobantes (ADR-0030, `RN-13`).
 

@@ -42,7 +42,11 @@ permanente.
    se imprimen, versionan ni se devuelven por la API. Las claves del sobre
    sellado de los **Destinos de alertas** son secretos de este mismo tipo: la
    pública se monta en `api` y la privada sólo en `worker` (ADR-0055 §2). Las URLs
-   de Telegram, Discord o Slack no van en SSM: las carga `super_admin` desde la web.
+   de Telegram, Discord o Slack y las credenciales de cámaras RTSP/HLS no van en
+   SSM: se cargan desde la web y se cifran con ese mismo par (ADR-0056).
+   Después de cada `start`, verificar que las reglas de salida del worker
+   (`DOCKER-USER` e `INPUT`, ADR-0056 §4) estén activas: desde `worker`, una IP
+   privada o la del host no responde y un nombre público sí resuelve (`CAM-04`).
 5. Ejecutar `preflight`. Si informa un servicio no disponible en el plan Free,
    detenerse y revisar la decisión antes de crear recursos.
 6. Usar la instancia `m7i-flex.large` (x86 Intel, 8 GB, elegible por Free Tier)

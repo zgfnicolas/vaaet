@@ -9,7 +9,7 @@ credenciales ni información comercial.
 | `ultralytics-opencv-headless` | Extra `vaaet-core[vision]` para YOLO | AGPL-3.0 o Enterprise | Demo pública AGPL-3.0 con checklist completo, o Enterprise para aplicación privada/comercial. |
 | `openvino` *(propuesto, pendiente de aprobación)* | Perfil `demo-cpu` del detector (ADR-0042) | Apache-2.0 | Sin restricciones adicionales; los modelos exportados derivan de pesos Ultralytics, siguen el gate de serving Ultralytics y deben figurar entre los activos aprobados de la demo. |
 | `boto3` *(propuesto, pendiente de aprobación)* | Scripts de aprovisionamiento de la demo en `infra/aws/` (ADR-0043); no forma parte de los paquetes VAAET | Apache-2.0 | Sin restricciones adicionales. |
-| Caddy | Proxy inverso TLS del perfil `demo` de Docker Compose (`SPEC-11`, ADR-0043) | Apache-2.0 | Sin restricciones adicionales; se ejecuta como imagen oficial sin modificaciones. |
+| Caddy | Proxy inverso de Docker Compose en todos los perfiles: sirve `/media` y, en la demo, la SPA con TLS (`SPEC-11`, ADR-0043, [ADR-0061](../adr/0061-review-media-state-and-operational-robustness-for-vaaet-app.md) §12) | Apache-2.0 | Sin restricciones adicionales; se ejecuta como imagen oficial sin modificaciones. |
 | `import-linter` | Dependencia de desarrollo (extra `dev` de `vaaet-core`, `vaaet-persistence` y `vaaet-ml`) para verificar los contratos de capas de ADR-0044 | BSD-2-Clause | Sin restricciones; no se distribuye en imágenes ni en paquetes de runtime. |
 | `pynacl` *(aprobado, se agrega en `T20`)* | Cifrado de sobre sellado de las URLs de los **Destinos de alertas** y de las cámaras RTSP/HLS en `vaaet-app/api` y su worker (ADR-0055, ADR-0056) | Apache-2.0 | Sin restricciones adicionales; incluye libsodium (ISC). |
 

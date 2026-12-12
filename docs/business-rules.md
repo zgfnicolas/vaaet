@@ -16,7 +16,7 @@ La telemetría observada se agrega estrictamente por ventanas completas de un mi
 
 ### RN-02 — Continuidad temporal e intervalos calibrados
 Un cambio de vista declarado en `VideoViewPlan` o un hueco temporal superior a 90 segundos inicia un nuevo `continuity_id`, reinicia el estado de flujo óptico, SORT, velocidad, estacionario e histéresis, y descarta cualquier minuto mixto que cruce una transición.
-- **Precisión** *(planificado, `T26`)*: en `vaaet-app`, reemplazar la URL de una fuente RTSP/HLS en marcha también inicia un nuevo `continuity_id`, igual que un segmento que se descarta sin procesar; lo aplica el worker, y `vaaet-core` sigue sin conocer URLs ([ADR-0056](adr/0056-camera-credentials-and-network-policy-for-rtsp-hls.md) §3, [ADR-0060](adr/0060-capture-lifecycles-and-review-state-for-vaaet-app.md) §1 y §9).
+- **Precisión** *(planificado, `T26`)*: en `vaaet-app`, reemplazar la URL de una fuente RTSP/HLS, esté en marcha o detenida, también inicia un nuevo `continuity_id`, igual que un segmento que se descarta sin procesar; lo aplica el worker, y `vaaet-core` sigue sin conocer URLs ([ADR-0056](adr/0056-camera-credentials-and-network-policy-for-rtsp-hls.md) §3, [ADR-0060](adr/0060-capture-lifecycles-and-review-state-for-vaaet-app.md) §1 y §9, [ADR-0061](adr/0061-review-media-state-and-operational-robustness-for-vaaet-app.md) §9).
 - **Origen**: [ADR-0025](adr/0025-calibrated-multi-view-video-segments.md), [ADR-0026](adr/0026-temporal-continuity-and-immutable-model-revisions.md)
 - **Se aplica en**: `vaaet-core/src/vaaet/vision/view_plan.py`, `vaaet-core/src/vaaet/vision/analysis.py`
 
@@ -37,6 +37,7 @@ Las 19 columnas de `FEATURE_COLS` conservan su nombre, orden exacto y semántica
 
 ### RN-05 — Política de estados y prohibición de `Accident` automático
 El modelo MLP tiene exactamente tres salidas aprendidas (`0: Normal`, `1: Reduced`, `2: Congested`). El estado público `3: Accident` nunca se publica de forma automática: un candidato de incidente conserva `Congested` hasta que una persona lo confirme con nota obligatoria y verificación del contexto temporal.
+- **Precisión** *(planificado, `T22`, `T34`)*: en la Bandeja HITL, un `Accident` con «contexto parcial» (falta parte del ±2 min) se puede confirmar sin excepción a esta regla: la nota sigue siendo obligatoria y la persona declara qué parte del contexto faltó ([ADR-0061](adr/0061-review-media-state-and-operational-robustness-for-vaaet-app.md) §9).
 - **Origen**: [ADR-0014](adr/0014-hierarchical-traffic-state-and-incident-policy.md)
 - **Se aplica en**: `vaaet-core/src/vaaet/inference/traffic_state.py`, `vaaet_feedback.human_validations` (constraint SQL)
 
@@ -121,13 +122,13 @@ Una vez implementada, la telemetría se produce con la **Variante de referencia 
 - **Se aplica en**: `vaaet-core/src/vaaet/vision/detector.py`, `vaaet-core/src/vaaet/settings.py`
 
 ### RN-16 — Retención de medios *(aceptada, pendiente de implementación)*
-La telemetría, los estados, las validaciones y los comprobantes se conservan siempre, aunque se borre el video. El video de una ventana reservada para la Bandeja HITL no se borra antes de validarse o de cumplirse su tope, salvo por borrado manual auditado; el de una ventana validada como `Accident` se conserva y sólo `super_admin` puede borrarlo a mano.
+La telemetría, los estados, las validaciones y los comprobantes se conservan siempre, aunque se borre el video. El video de una ventana reservada para la Bandeja HITL no se borra antes de validarse o de cumplirse su tope, salvo por borrado manual auditado; el de una ventana validada como `Accident` se conserva y sólo puede borrarlo a mano quien tenga `media:delete_accident` (`super_admin`). «`Accident`» se evalúa sobre la etiqueta efectiva: si se corrige a otra, vuelve a la retención normal desde la corrección. Una reserva sin validar que pierde sus medios cuenta como sin respuesta.
 - **Estado**: aceptada; implementación pendiente en `SPEC-07` (`T12`, `T22`, `T25`, `T26`).
-- **Origen**: [ADR-0058](adr/0058-media-storage-and-retention.md), [ADR-0060](adr/0060-capture-lifecycles-and-review-state-for-vaaet-app.md) §3
+- **Origen**: [ADR-0058](adr/0058-media-storage-and-retention.md), [ADR-0060](adr/0060-capture-lifecycles-and-review-state-for-vaaet-app.md) §3, [ADR-0061](adr/0061-review-media-state-and-operational-robustness-for-vaaet-app.md) §2 y §3
 - **Se aplica en**: futuro worker de `vaaet-app` y `vaaet_ops.media_deletions`
 
 ### RN-17 — Secretos de integraciones *(aceptada, pendiente de implementación)*
 Las URLs completas de los Destinos de alertas y de las cámaras RTSP/HLS sólo se guardan cifradas con el sobre sellado; la API cifra y sólo el worker descifra. Ninguna respuesta, log ni auditoría las devuelve completas.
-- **Estado**: aceptada; implementación pendiente en `SPEC-06` y `SPEC-07` (`T12`, `T23`, `T24`, `T25`, `T26`).
+- **Estado**: aceptada; implementación pendiente en `SPEC-06` y `SPEC-07` (`T12`, `T20`, `T23`, `T24`, `T25`, `T26`).
 - **Origen**: [ADR-0055](adr/0055-web-managed-alert-destinations-with-sealed-box-encryption.md), [ADR-0056](adr/0056-camera-credentials-and-network-policy-for-rtsp-hls.md)
 - **Se aplica en**: futuros `vaaet_api.platform` (cifrado) y worker de `vaaet-app` (descifrado)

@@ -112,8 +112,7 @@ services:
     ports: ["127.0.0.1:9000:9000"]
     networks: [egress]
 
-  caddy:
-    profiles: [demo]
+  caddy:                                  # todos los perfiles: T24 lo agrega para /media; T39 suma la SPA y el TLS de demo (ADR-0061 §12)
     image: ${VAAET_CADDY_IMAGE:?definir imagen por digest}   # caddy + build de la SPA (ADR-0049 §9)
     ports: ["80:80", "443:443"]            # único servicio publicado
     volumes: ["caddy_data:/data", "media:/srv/media:ro"]   # /media/* tras forward_auth (ADR-0051 §5)

@@ -167,7 +167,7 @@ progreso en vivo                   → evento SSE con el id del job
 | API4 consumo de recursos | límites de §2.5, cola del worker acotada, `limit` máximo, allowlist analítica, timeouts SQL |
 | API5 BFLA | `require(Permission.X)` y matriz de 6 roles en tests |
 | API6 flujos sensibles | login (bloqueo por cuenta), upload de clips (worker de concurrencia 1 = recurso más caro) |
-| API7 SSRF | destinos de webhooks (§6.3); fuentes RTSP/HLS configuradas por `admin`: mismo criterio de destinos permitidos |
+| API7 SSRF | destinos de webhooks: allowlist de hosts (ADR-0054 §5); fuentes RTSP/HLS: primera barrera en la aplicación con la lista cerrada de IP de ADR-0056 §4 (la fuente de la regla; no la copies) y filtro de red en la demo AWS como garantía. La URL completa es de sólo escritura y se cifra como la de un destino; la respuesta devuelve la URL visible (esquema, host y puerto) sólo con `sources:manage`; `kind` es inmutable |
 | API8 configuración | sin CORS (mismo origen); `/docs` y `/openapi.json` en `demo` según decisión de `T20`; headers de seguridad en Caddy |
 | API9 inventario | un único `/api/v1` documentado en el JSON versionado |
 | API10 APIs de terceros | respuestas de webhooks no se procesan más allá del código de estado |

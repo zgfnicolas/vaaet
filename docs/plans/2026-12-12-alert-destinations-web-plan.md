@@ -14,10 +14,10 @@ ADR-0054 §5 carga los **Destinos de alertas** como un secreto montado en el des
 | Q75 | Tabla `vaaet_app.alert_destinations`: nombre único, proveedor (`telegram`, `discord`, `slack`), URL cifrada (`BYTEA`), pista pública por proveedor (Q83), activo/inactivo, autor y fechas. `alert_rules` referencia el destino por FK con `ON DELETE RESTRICT`: un destino en uso no se borra, se desactiva |
 | Q76 | El token es un campo de sólo escritura: la API nunca lo devuelve, ni siquiera a `super_admin`; la web muestra proveedor, nombre y pista (Q83). Para cambiarlo se reemplaza entero |
 | Q77 | Validación al guardar, antes de cifrar: hosts permitidos (`api.telegram.org`, `discord.com`, `hooks.slack.com`), `https`, puerto 443, URL parseada, sin credenciales embebidas. El worker vuelve a validar al enviar |
-| Q78 | Auditoría append-only en `vaaet_app.alert_destination_changes` (quién, cuándo, acción, nombre, proveedor y pista; nunca la URL) |
+| Q78 | Auditoría append-only en `vaaet_app.alert_destination_changes` (quién, cuándo, acción, nombre, proveedor y pista; nunca la URL) *(renombrada `secret_changes` por ADR-0056 §6)* |
 | Q79 | Botón «Probar destino»: la API deja un evento `is_test` `pending` para ese destino y el worker lo envía, igual que la prueba de una regla *(superada por Q85)* |
 | Q80 | Dependencia nueva `pynacl` (Apache-2.0), en la API y el worker. Requiere aprobación explícita y registro en `docs/governance/third-party-licenses.md` |
-| Q81 | Rotación de claves: la tabla guarda el id de la clave pública usada; la rotación la hace un comando del worker (`python -m vaaet_api.worker rotate-destination-key`), porque la API no puede descifrar; lo ejecuta quien despliega. El worker acepta la clave vieja y la nueva durante la rotación |
+| Q81 | Rotación de claves: la tabla guarda el id de la clave pública usada; la rotación la hace un comando del worker (`python -m vaaet_api.worker rotate-destination-key`), porque la API no puede descifrar; lo ejecuta quien despliega. El worker acepta la clave vieja y la nueva durante la rotación *(comando renombrado `rotate-secrets-key` por ADR-0056 §6)* |
 | Q82 | Revisión: riesgo de integridad mitigado y aceptado. El texto cifrado liga nombre y proveedor; se declara que una API comprometida puede apuntar un destino a un canal propio de esos proveedores |
 | Q83 | La pista es un id público por proveedor (Telegram: id del bot y `chat_id`; Discord: id del webhook; Slack: `T…/B…`), nunca caracteres del token |
 | Q84 | Crear, editar, desactivar o activar un destino exige reautenticación en los últimos 5 min (`POST /api/v1/auth/reauthenticate`, `403 reauthentication_required`) |
@@ -34,7 +34,7 @@ ADR-0054 §5 carga los **Destinos de alertas** como un secreto montado en el des
 
 - [x] `docs/roles.md` §5: permiso `alert_destinations:manage` (sólo `super_admin`).
 - [x] `docs/application-architecture.md` §4 y §7: pestaña de destinos, cifrado, endpoints `GET/POST /api/v1/alerts/destinations`, `PUT …/{id}`, `POST …/{id}/test`, `POST …/{id}/deactivate`.
-- [x] `docs/data-model.md`: `alert_destinations`, `alert_destination_changes`, FK desde `alert_rules`.
+- [x] `docs/data-model.md`: `alert_destinations`, `alert_destination_changes` (hoy `secret_changes`, ADR-0056), FK desde `alert_rules`.
 - [x] `docs/design.md`: pestaña «Destinos» y `AlertDestinationForm` con token de sólo escritura.
 - [x] `docs/prd.md` HU-08 y `docs/testing.md`: pruebas de cifrado (la API no puede descifrar), token nunca devuelto, permiso, auditoría y validación de hosts.
 - [x] `docs/governance/third-party-licenses.md`: `pynacl`.

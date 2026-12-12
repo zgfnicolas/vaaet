@@ -33,8 +33,12 @@ _Evitar_: Canal Replay, Replay 24/7, Replay de Clips Autorizados, Simulador
 _Evitar_: Carga manual, upload de video
 
 **Conector RTSP/HLS**:
-**Conector** que ingiere una cámara autorizada en segmentos cerrados de un minuto.
+**Conector** que ingiere una cámara autorizada en segmentos cerrados de un minuto. Sus credenciales nunca se muestran: quien gestiona fuentes ve sólo su **URL visible**.
 _Evitar_: Vivo crudo, streaming directo, scraping
+
+**URL visible**:
+Dirección de una cámara sin credenciales ni ruta: sólo protocolo, host y puerto. Es lo único que la aplicación muestra de una cámara.
+_Evitar_: URL pública, URL redactada
 
 ## Detección vehicular
 

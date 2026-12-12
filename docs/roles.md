@@ -89,7 +89,7 @@ Los endpoints de la API exigen **permisos**, nunca roles ([ADR-0046](adr/0046-st
 | `alerts:configure` | Configurar alertas globales | | | | | ✓ | ✓ |
 | `alert_destinations:manage` | Gestionar los **Destinos de alertas** en `/alerts`: crear, editar, probar, desactivar y activar, y cargar la URL con su token; las acciones que cambian un destino exigen reautenticación reciente ([ADR-0055](adr/0055-web-managed-alert-destinations-with-sealed-box-encryption.md) §1) | | | | | | ✓ |
 | `model:view` | Ver la revisión activa del modelo (sólo lectura) | | | | ✓ | ✓ | ✓ |
-| `sources:manage` | Gestionar fuentes de video (`VideoSourcePort`) | | | | | ✓ | ✓ |
+| `sources:manage` | Gestionar fuentes de video (`VideoSourcePort`), incluidas las credenciales de cámaras RTSP/HLS y la **URL visible**, que sólo ven quienes tienen este permiso; cambiarlas exige reautenticación reciente ([ADR-0056](adr/0056-camera-credentials-and-network-policy-for-rtsp-hls.md) §1 y §3) | | | | | ✓ | ✓ |
 | `users:manage` | Gestionar usuarios y roles, y revocar sesiones de otras cuentas, en la Consola `/ops/` | | | | | | ✓ |
 | `governance:view` | Ver el panel de gobernanza (sólo lectura) | | | | | | ✓ |
 

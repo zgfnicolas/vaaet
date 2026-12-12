@@ -280,6 +280,8 @@ def replace_rule(actor: Actor, rule_id: int, cmd: ReplaceRule) -> AlertRule:
 | Corrida Medallón o rollback | Fila en `ops.run_requests` → `olap-runner` |
 | Purga de sesiones vencidas | Desde el login, como máximo una vez por hora, con `pg_try_advisory_lock` (ADR-0049 §4); sin hilos ni schedulers |
 | Alertas periódicas (`accident_confirmed`, `stale_data`, `hitl_backlog`, `model_drift`) y envío de eventos `pending` | **Ciclo de vigilancia** del worker: cuando está libre y al terminar cada job si pasaron ≥ 60 s; `pg_try_advisory_lock` (si no lo obtiene, omite la vuelta) e idempotente por `dedup_key` (ADR-0054 §3); nunca en la API |
+| Estado del ciclo y reinicios | `vaaet_app.watch_state` guarda `last_run_at` y `cursor` por tarea; tope de 24 h hacia atrás; 15 min sin `stale_data` ni `hitl_backlog` tras arrancar; al arrancar, el worker reencola los huérfanos sin consumir intento y reanuda las copias de `hold_media` (ADR-0061 §1, §5 y §8) |
+| Alertas del Replay | La API las calcula al servir las trazas y las emite sólo por SSE como «demostración»; no son tarea periódica ni filas de `alert_events` (ADR-0061 §6) |
 | Limpieza de medios y purga de jobs y eventos | **Ciclo de vigilancia** del worker, después del job en curso: retención de ADR-0058 (consulta `ops.review_hold_status()`) y, una vez por día, `ops.purge_operational_rows()` (ADR-0060 §5); nunca en la API |
 | Captura RTSP/HLS | FFmpeg como proceso hijo del worker graba segmentos de 60 s; el worker los procesa en orden sin hilos; un segmento que sale del buffer sin procesarse pasa a `expired` y rota el `continuity_id` (ADR-0060 §1) |
 

@@ -104,6 +104,10 @@ _Evitar_: Ventana perdida, revisión caducada
 Marca que el worker pone a una ventana al cerrarla, por triage o por sorteo ciego, para conservar su video hasta que una persona la revise en la **Bandeja HITL**.
 _Evitar_: Retención HITL, hold
 
+**Reserva pendiente**:
+**Reserva de revisión** que todavía no se validó, no venció y conserva su video; sólo estas se pueden revisar y cuentan como trabajo pendiente. Una que pierde su video sin validarse cuenta como sin respuesta, igual que la **Evidencia vencida**.
+_Evitar_: Ventana en cola
+
 **Sesión de revisión**:
 Unidad de trabajo sellada del laboratorio en la que una persona revisa un lote de ventanas y cuyas decisiones se recuperan sólo dentro de esa misma unidad.
 _Evitar_: Sesión (a secas), sesión de acceso

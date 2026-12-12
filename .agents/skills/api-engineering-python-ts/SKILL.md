@@ -97,7 +97,9 @@ No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-g
 | Upload de clip sin la declaración «Tengo derecho a usar este video» (ADR-0057 §2) | `422` con `code = "rights_attestation_required"` |
 | Crear, reemplazar o arrancar una fuente RTSP/HLS con `VAAET_ENABLE_RTSP_HLS=false` (valor por defecto; la API no arranca con perfil `demo` y `true`; ADR-0057 §1, ADR-0060 §6) | `422` con `code = "source_kind_disabled"`; la SPA consulta `GET /api/v1/sources/kinds` para no ofrecerla |
 | Arrancar una fuente archivada (`POST /api/v1/sources/{id}/control`, ADR-0060 §5) | `409`; archivar no se revierte |
-| Borrar el video de un `Accident` validado sin `super_admin` (ADR-0060 §3) | `403`; el borrado permitido deja una fila en `media_deletions` |
+| Borrar el video de un job con una ventana `Accident` efectiva sin `media:delete_accident` (ADR-0061 §3) | `403`; `DELETE /sources/{id}/media` omite esas ventanas; cada borrado deja dos filas en `media_deletions` (pedido de la API y resultado del worker) |
+| `POST /api/v1/jobs/{id}/cancel` sobre un job que no está `queued` (ADR-0061 §10) | `409` |
+| `POST /api/v1/hitl/validations` sobre una ventana ya validada o cuya última presentación es de otra persona (ADR-0061 §4) | `409` con `code = "review_window_taken"`; `media-check` sobre esa ventana, `403` |
 | `DELETE /api/v1/jobs/{id}/media` o `/sources/{id}/media` con ventanas pendientes sin `?confirm_pending_review=true` (ADR-0058 §5) | `409` con `code = "media_pending_review"`; con el job `queued`/`running`, `409 job_running`; aceptado, `202` (el worker borra) |
 | Pedir medios ya borrados por retención, buffer o a mano (ADR-0058 §3) | `404` en `/media/*`; el job sigue devolviendo sus resultados con `media_deleted_at` |
 | Login fallido o cuenta bloqueada | `401` `invalid_credentials`, idénticos (ADR-0051 §2) |
@@ -130,7 +132,7 @@ Esqueleto del handler, paginación y concurrencia en `references/patterns.md`.
 | `POST /jobs/analyze-clip` | dos jobs por un mismo upload reintentado | hash SHA-256 del archivo + fuente como clave de deduplicación, o `Idempotency-Key` |
 | `POST /analytics/runs`, `/rollback` | corridas duplicadas | el runner ya es idempotente por diseño y usa `pg_advisory_lock`; deduplicar pedidos pendientes iguales |
 | `POST /ml/retraining-cuts` | dos cortes por doble clic | clave natural o confirmación explícita; los cortes son inmutables |
-| Evaluación de alertas | alertas duplicadas | cooldown atómico (`T23`), sin SELECT-then-INSERT |
+| Evaluación de alertas | alertas duplicadas | cooldown atómico por regla y fuente (`T23`), sin SELECT-then-INSERT; `dedup_key` = `{alert_type}:{sujeto}:{balde}` (ADR-0061 §5) |
 
 `Idempotency-Key` genérico (tabla con reserva atómica `INSERT … ON CONFLICT DO NOTHING`, huella del payload, `409` en curso, `422` con otra huella) es la herramienta para cuando no hay clave natural. Es una tabla nueva: proponela sólo donde un reintento produce un efecto dañino que no se puede deduplicar de otra forma. Nunca en memoria del proceso.
 
@@ -142,7 +144,7 @@ GET  /api/v1/jobs/{job_id}         → 200 {"status": "queued|running|succeeded|
 progreso en vivo                   → evento SSE con el id del job
 ```
 
-- Los estados son los de `analysis_jobs` (ADR-0044 §6); el reintento de jobs huérfanos y el máximo de 3 intentos son del worker. `GET /jobs/{id}` exige `sources:manage` y el progreso llega también por el topic `jobs` del SSE (ADR-0051 §5).
+- Los estados son los de `analysis_jobs` (ADR-0044 §6); el reintento de jobs huérfanos y el máximo de 3 intentos son del worker. `GET /jobs`, `GET /jobs/{id}` y `POST /jobs/{id}/cancel` exigen `sources:manage` y el progreso llega también por el topic `jobs` del SSE (ADR-0051 §5, ADR-0061 §10). Un huérfano por reinicio vuelve a la cola sin consumir intento (ADR-0061 §8).
 - La autorización del recurso de seguimiento es la misma que la de la operación que lo creó.
 - `analytics/runs` y `rollback` devuelven `202` porque sólo insertan en `ops.run_requests`; el `olap-runner` ejecuta (la API nunca corre el pipeline).
 
@@ -158,7 +160,7 @@ progreso en vivo                   → evento SSE con el id del job
 - **Un proceso**: no uses `--workers N` (rompe el fan-out SSE en memoria y los ring buffers). Escalar a más procesos exige mover el fan-out (ADR nuevo).
 - **SSE**: única vista `async`, `GET /api/v1/events?topics=overlay:{source_id},alerts,jobs` (cada topic con su permiso; `403` antes de abrir), sesión comprobada cada 15 s por reloj y renovación de actividad como máximo una vez por minuto (`auth-django-sessions-bff-python-ts` §3, ADR-0051 §4–§5), ring buffer por topic (900 eventos para `overlay:*`) con id de secuencia global, `Last-Event-ID` (si el id salió del buffer, evento `resync`), heartbeat de 15 s y buffering del proxy desactivado (Caddy `flush_interval -1`). Límite de conexiones SSE por usuario para que una pestaña olvidada no agote recursos.
 - **Uploads**: `UploadedFile` de Django (`File` de Ninja) hacia disco temporal en streaming (`FILE_UPLOAD_HANDLERS` con `TemporaryFileUploadHandler`), verificación de tamaño mientras se lee (no confiar en `Content-Length`), límite también en Caddy (`request_body max_size`), validación del contenedor y la duración antes de encolar, y archivo movido al volumen de medios sólo si pasa.
-- **Medios**: video y fotogramas no pasan por Django: Caddy sirve `/media/*` con `Range` después de un `forward_auth` a `GET /api/v1/auth/media-check` (`T20`, ADR-0053 §4), que devuelve `204`, `401` o `403` según la sesión y el permiso (`monitor:view` o `hitl:review`; ADR-0051 §5).
+- **Medios**: video y fotogramas no pasan por Django: Caddy sirve `/media/*` con `Range` después de un `forward_auth` a `GET /api/v1/auth/media-check` (`T20`, ADR-0053 §4), que devuelve `204`, `401` o `403` según la sesión y el permiso (`monitor:view` o `hitl:review`; ADR-0051 §5). Sobre `/media/hitl/{prediction_id}/` exige además que la última presentación de esa ventana sea de esa persona, para que nadie recorra ventanas ciegas (ADR-0061 §4).
 - **Timeouts**: Caddy ↔ uvicorn (`--timeout-keep-alive` mayor que el idle del proxy), `statement_timeout`/`lock_timeout` de los roles SQL, timeout de webhooks. SSE no lleva timeout de lectura del proxy (sí heartbeat).
 - **Apagado**: `--timeout-graceful-shutdown` menor que el `stop_grace_period` de Compose; al recibir SIGTERM, cerrar los streams SSE con un evento para que el apagado no espere conexiones eternas y cerrar el `LISTEN` y los engines.
 - **Health**: `GET /api/v1/health`, también para el healthcheck de Compose (ADR-0051 §5). Contenido sugerido: proceso vivo, bundle validado (`RN-06`) y base accesible, redactado y fuera de las métricas de negocio.

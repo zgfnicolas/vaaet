@@ -47,8 +47,8 @@ Catálogo único de las variables `VAAET_*` de `vaaet-app` ([ADR-0060](adr/0060-
 
 | Variable | Por defecto | Servicio | Origen | Ticket |
 |---|---|---|---|---|
-| `VAAET_MODEL_REVISION` | obligatoria (`model/prod-vX.Y.Z`) | `model-init`, `worker` | ADR-0041, ADR-0044 §6 | `T39` |
-| `VAAET_CONTRACTS_DIR` | ruta de `contracts/` en la imagen | `api` | ADR-0044 §9 | `T21` |
+| `VAAET_MODEL_REVISION` | obligatoria (`model/prod-vX.Y.Z`) | `model-init`, `api`, `worker` | ADR-0041, ADR-0044 §6 | `T21`, `T39` |
+| `VAAET_CONTRACTS_DIR` | ruta de `contracts/` en la imagen | `api` | ADR-0044 §9 | `T27` |
 | `VAAET_HITL_TRIAGE_CONFIDENCE` | `0.60` | `worker` | ADR-0044 §9, ADR-0060 §2 | `T25`, `T26` |
 | `VAAET_HITL_BLIND_RATE` | `0.10` (rango 0,05–0,10) | `worker` | ADR-0052, ADR-0060 §2 | `T25`, `T26` |
 | `VAAET_SECRETS_PUBLIC_KEY_FILE` | archivo montado | `api` | ADR-0055 §2, ADR-0060 §6 | `T20` |

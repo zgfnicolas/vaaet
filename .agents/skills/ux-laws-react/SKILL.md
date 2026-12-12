@@ -88,7 +88,7 @@ Estados obligatorios por pantalla (los mapea `react-interface-engineering` §4):
 - Subida de clips: casilla obligatoria «Tengo derecho a usar este video» antes de habilitar el envío (ADR-0057 §2).
 - Clip o fuente sin medios (ADR-0058): «Video no disponible» en lugar del reproductor, con los resultados visibles; «Borrar video» pide la contraseña, avisa si hay ventanas pendientes en la Bandeja y muestra «Borrando…» hasta que el worker termina. En la Bandeja, «contexto parcial» cuando falta parte del ±2 min.
 - Archivar una fuente (ADR-0060 §5) es definitivo: confirmación con el nombre de la fuente y aviso de que no se puede volver a arrancar; las archivadas no se listan por defecto. Las alertas del Replay muestran la marca «demostración».
-- `AlertRuleEditor`: tipo del **Catálogo de alertas** (ADR-0054 §1), umbral tipado y **Destino de alertas** por nombre, sin URL visible ni editable; `cooldown_seconds` con mínimo visible (60 s); prueba de webhook redactada.
+- `AlertRuleEditor`: tipo del **Catálogo de alertas** (ADR-0054 §1), umbral tipado y **Destino de alertas** elegido por nombre en el selector (se envía `destination_id`), sin URL visible ni editable; `cooldown_seconds` con mínimo visible (60 s); prueba de webhook redactada.
 
 ## 5. Bandeja HITL (flujo crítico)
 
@@ -97,6 +97,8 @@ Estados obligatorios por pantalla (los mapea `react-interface-engineering` §4):
 - `3: Accidente confirmado` exige `notes` + check de contexto antes de habilitar el envío, con la consecuencia explicada en texto; no hay atajo de una tecla que lo confirme sin ese paso.
 - Pestañas **Triage prioritario** / **Muestreo ciego** en la URL; al enviar, foco al siguiente ítem y anuncio "Revisión guardada".
 - Cola vacía: `EmptyState` "Sin ventanas pendientes en Bandeja HITL".
+- Una ventana queda apartada 15 min para quien la abrió (ADR-0061 §4): si otra persona ya la validó o el plazo venció y se presentó a otra, el `409` se muestra como «Esta ventana ya no está disponible» y se pasa a la siguiente, sin perder la nota escrita.
+- «Contexto parcial» no bloquea confirmar `Accident`: el aviso es visible junto al check de contexto, la nota sigue siendo obligatoria y un campo pide declarar qué parte del contexto faltó (ADR-0061 §9, `RN-05`).
 - Nada de `useOptimistic` en la revisión: se confirma con la respuesta del servidor.
 
 ## 6. Acciones de alto impacto

@@ -144,6 +144,7 @@ class Permission(StrEnum):
     # POST /api/v1/auth/reauthenticate: 204 o 403 reauthentication_failed (nunca 401), mismo bloqueo de django-axes.
     MODEL_VIEW = "model:view"
     SOURCES_MANAGE = "sources:manage"
+    MEDIA_DELETE_ACCIDENT = "media:delete_accident"  # sólo super_admin: borrar el video de una ventana Accident efectiva (ADR-0061 §3)
     USERS_MANAGE = "users:manage"
     GOVERNANCE_VIEW = "governance:view"
 

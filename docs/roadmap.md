@@ -12,7 +12,7 @@ Este roadmap organiza la evolución del proyecto en fases secuenciales con crite
 | 3 | `SPEC-09`, `SPEC-10`, más `T57` (retiro de la revisión HITL en notebooks, tras `T22` y `T34`) |
 | 4 | `SPEC-11` (salvo `T38`), `SPEC-13` |
 
-`T38` crea en la Fase 1 la base de `docker-compose.yml` (bases de datos y `db-migrate`), y cada ticket que hace ejecutable un servicio lo agrega: `T16` el `olap-runner`, `T20` la `api` y `T25` el `worker` ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §9); la SPA de `SPEC-09` no agrega servicio: Vite la sirve en desarrollo y el build entra en la imagen de `caddy` del perfil `demo` (ADR-0049 §9). `SPEC-11` cierra los perfiles `demo` y `dev-s3`, las imágenes y el CI/CD.
+`T38` crea en la Fase 1 la base de `docker-compose.yml` (bases de datos y `db-migrate`), y cada ticket que hace ejecutable un servicio lo agrega: `T16` el `olap-runner`, `T20` la `api` y `T25` el `worker` ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §9); la SPA de `SPEC-09` no agrega servicio: Vite la sirve en desarrollo y el build entra en la imagen de `caddy` (ADR-0049 §9). `T24` agrega `caddy` de desarrollo para `/media` y `T39` su imagen con la SPA y el TLS de la demo ([ADR-0061](adr/0061-review-media-state-and-operational-robustness-for-vaaet-app.md) §12). `SPEC-11` cierra los perfiles `demo` y `dev-s3`, las imágenes y el CI/CD.
 
 ---
 
@@ -55,7 +55,7 @@ Este roadmap organiza la evolución del proyecto en fases secuenciales con crite
 
 - Implementar `vaaet_api` como monolito modular por capas (`ADR-0044`): autenticación con sesiones de Django como BFF (Argon2, cookie `HttpOnly`, CSRF + `Origin`, `django-axes` y admin `/ops/` para usuarios, `ADR-0049`), RBAC de **6 roles granulares** con permisos (`super_admin`, `admin`, `operator`, `hitl_reviewer`, `data_engineer`, `ml_engineer`) y errores **RFC 9457**.
 - Implementar el **Gestor de Fuentes de Video** sobre `VideoSourcePort` con sus 3 conectores (**Conector Replay** determinista, **Conector de Carga de clips** acotados y **Conector RTSP/HLS** autenticado de 60 s) y un único stream SSE por topics ([ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §5); los conectores 2 y 3 se ejecutan en el worker de jobs (`vaaet_ops.analysis_jobs`, concurrencia 1).
-- Implementar motor de alertas configurables (`JSONB` + *cooldown* + Webhook opcional enviado por el worker), **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** uniforme `VAAET_HITL_BLIND_RATE=0.10` para la auditoría de errores silenciosos), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints de `ml_ops` (**Corte de reentrenamiento**).
+- Implementar el **Catálogo de alertas** cerrado de 8 tipos ([ADR-0054](adr/0054-closed-alert-catalog-watch-cycle-and-audience-destinations.md)) con **Destinos de alertas** gestionados desde la web y cifrados con sobre sellado ([ADR-0055](adr/0055-web-managed-alert-destinations-with-sealed-box-encryption.md)), **Bandeja HITL** (**Triage prioritario** ciego hasta envío + **Muestreo ciego** uniforme `VAAET_HITL_BLIND_RATE=0.10` que sortea el worker al reservar, para la auditoría de errores silenciosos), capa semántica con *allowlist* desde `contracts/metrics.yml` y endpoints de `ml_ops` (**Corte de reentrenamiento**).
 - Exportar y versionar el contrato `contracts/openapi/vaaet-api-v1.json`.
 
 **Criterio de salida**: contrato OpenAPI `/api/v1` congelado, pruebas de integración end-to-end contra `postgres-oltp` y `postgres-olap`, validación *manifest-first* (`RN-06`) y pruebas negativas de autorización entre roles en verde.
@@ -81,7 +81,7 @@ Este roadmap organiza la evolución del proyecto en fases secuenciales con crite
 
 **Objetivo**: desplegar una demostración reproducible y acotada para la cátedra LSI sin costos sorpresivos ni riesgos legales.
 
-- Cerrar `docker-compose.yml` (iniciado por `T38` en la Fase 1) con los perfiles `demo` (Caddy) y `dev-s3` (MinIO), imágenes por desplegable construidas con `uv sync --no-dev --package` y pnpm, y CI/CD (`SPEC-11`).
+- Cerrar `docker-compose.yml` (iniciado por `T38` en la Fase 1) con los perfiles `demo` (TLS de Caddy, que llega con `T39`; Caddy está en todos los perfiles desde `T24`) y `dev-s3` (MinIO), imágenes por desplegable construidas con `uv sync --no-dev --package` y pnpm, y CI/CD (`SPEC-11`).
 - Completar íntegramente el [checklist de demo pública AGPL-3.0](governance/agpl-demo-release-checklist.md) sin filas `Pendiente` y cero material privado SISE.
 - Aprovisionar en AWS, sobre una cuenta nueva en plan Free (sin cargos), el stack CloudFormation de `infra/aws/` siguiendo [aws-temporary-demo-runbook.md](operations/aws-temporary-demo-runbook.md) (mismo `docker-compose.yml`, encendido manual por presentación; `ADR-0043`, `SPEC-13`).
 - Ejecutar el cierre y destrucción de recursos al finalizar la ventana registrando evidencia de limpieza.

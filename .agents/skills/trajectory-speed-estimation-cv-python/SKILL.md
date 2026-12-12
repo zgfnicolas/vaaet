@@ -33,7 +33,7 @@ Prioridades: no romper el contrato de features → ausencia de sesgo → incerti
 | Objetos | vehículos (`car`, `truck`, `bus`, `motorcycle`, `bicycle`) |
 | Movimiento | sobre la calzada, tratada como plano |
 | Cámara | fija y pública, con cambios de vista o zoom **declarados** en `VideoViewPlan`; la detección automática de cambios de cámara está fuera de alcance |
-| Video | clips MP4 procesados offline y en orden; luego ventanas cerradas de 60 s en el worker (`SPEC-07`) |
+| Video | clips MP4 procesados offline y en orden; luego segmentos de 60 s que FFmpeg graba sin interrupciones y el worker procesa en orden (`SPEC-07`, ADR-0060 §1) |
 | Tiempo | índice de cuadro / FPS declarado por el contenedor; sin timestamps de hardware ni PTP |
 | Medición | velocidad por track que se agrega por minuto en features |
 | Uso | estadístico y operativo; **nunca** probatorio ni sancionatorio |

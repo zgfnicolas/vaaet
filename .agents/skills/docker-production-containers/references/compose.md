@@ -137,7 +137,7 @@ volumes:
 
 secrets:
   oltp_admin_password:
-    file: ${VAAET_SECRETS_DIR:-./.secrets}/oltp_admin_password
+    file: ${VAAET_COMPOSE_SECRETS_DIR:-./.secrets}/oltp_admin_password
   # … uno por credencial; el directorio está en .gitignore y en demo lo
   # aprovisiona infra/aws desde SSM Parameter Store
 ```

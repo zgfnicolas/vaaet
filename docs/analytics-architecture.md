@@ -1,6 +1,6 @@
 # Arquitectura analítica, Data Warehousing Medallón y minería de datos — VAAET
 
-Estado: **Normativo — objetivo** (*planificado* en `SPEC-04`/`SPEC-05`; nada de este documento está implementado todavía) · Última actualización: 2026-12-10
+Estado: **Normativo — objetivo** (*planificado* en `SPEC-04`/`SPEC-05`; nada de este documento está implementado todavía) · Última actualización: 2026-12-12
 
 Este documento detalla la plataforma analítica de VAAET gobernada por [ADR-0039](adr/0039-isolated-postgres-olap-medallion-atomic-publication.md), con ubicación de código, contenedores y roles definidos en [ADR-0044](adr/0044-internal-layered-modular-architecture.md), y alineada con el vocabulario de [GLOSSARY.md](../GLOSSARY.md). Las definiciones ejecutables viven en [`contracts/metrics.yml`](../contracts/metrics.yml) y [`contracts/sources.yml`](../contracts/sources.yml).
 

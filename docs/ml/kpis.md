@@ -15,7 +15,7 @@ Complementa docs/prd.md (requisitos) y docs/ml/bias-and-limitations.md (limitaci
 | **Eficiencia** | Throughput (FPS) | Variable | `frames / tiempo` según modelo YOLO y GPU Colab | No publicado |
 | **Estacionarios** | Precisión de `is_stationary()` | Alta | TPR / FPR frente a vehículos detenidos reales | Validado cualitativamente |
 | **Clasificación** | F1-macro MLP (`0..2`) | `>= 0.88` | `f1_score(..., average='macro')` sobre holdout humano | Pendiente de holdout suficiente |
-| **Clasificación** | Recall por clase (`Normal`/`Reduced`/`Congested`) | `>= 0.93` / `>= 0.90` / `>= 0.85` | Evaluación con intervalos y soporte mínimo por episodio | Congested requiere `>= 100` min / 20 episodios reales |
+| **Clasificación** | Precisión y recall por clase (`Normal`/`Reduced`/`Congested`) | Umbrales de promoción en [model-card.md](model-card.md#métricas-y-promoción) (fuente canónica) | Evaluación con intervalos y soporte mínimo por episodio | Congested requiere `>= 100` min / 20 episodios reales |
 | **Calibración** | ECE (Expected Calibration Error) | `<= 0.05` | Registrado con temperatura y Brier en bundle v3 | Evaluado por candidato en bundle |
 | **Incidentes** | Estados `Accident` automáticos | `0` | Invariante contractual y constraint SQL (`RN-05`) | Vigente |
 | **Incidentes** | Candidatos falsos de incidente | `< 1 / 100 h` | Revisión HITL negativa acumulada (~300 h) | Preliminar |

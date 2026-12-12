@@ -255,7 +255,7 @@ def replace_rule(actor: Actor, rule_id: int, cmd: ReplaceRule) -> AlertRule:
 - Elegí el engine del **rol** correcto (`vaaet_reviewer_role` para HITL, `vaaet_olap_reader_role` para `gold`): es la segunda barrera de autorización (ADR-0044 §8).
 - En `accounts`, que usa el ORM: `transaction.atomic()` explícito en el service. Para el ORM rige `on_commit` para efectos posteriores; en SQLAlchemy, hacelos después del bloque `begin()`.
 - **Sin llamadas HTTP dentro de una transacción** (los webhooks de alertas los envía sólo el worker, ADR-0053 §3).
-- **Destinos de alertas y credenciales de cámaras** (ADR-0055, ADR-0056): la API carga sólo la clave pública del sobre sellado y el worker sólo la privada, ambas como archivos montados y leídas en `pydantic-settings`; el cifrado y la regla de red viven en `vaaet_api.platform` (sin Django); la auditoría de ambos va a `secret_changes`; la rotación es un comando del worker (`rotate-secrets-key`), porque la API no puede descifrar, y toma el advisory lock del **Ciclo de vigilancia**.
+- **Destinos de alertas y credenciales de cámaras** (ADR-0055, ADR-0056): la API carga sólo la clave pública del sobre sellado y el worker sólo la privada, ambas como archivos montados (`VAAET_SECRETS_PUBLIC_KEY_FILE` y `VAAET_SECRETS_PRIVATE_KEYS_DIR`, ADR-0060 §6) y leídas en `pydantic-settings`; el cifrado y la regla de red viven en `vaaet_api.platform` (sin Django); la auditoría de ambos va a `secret_changes`; la rotación es un comando del worker (`rotate-secrets-key`), porque la API no puede descifrar, y toma el advisory lock del **Ciclo de vigilancia**.
 - Las dos transacciones (ORM y SQLAlchemy) no son atómicas entre sí. Ningún caso de uso debe necesitar escribir en ambas a la vez; si aparece uno, rediseñalo (por ejemplo, referenciá el UUID del usuario sin tocar `vaaet_web`).
 
 ## 7. Concurrencia
@@ -280,6 +280,8 @@ def replace_rule(actor: Actor, rule_id: int, cmd: ReplaceRule) -> AlertRule:
 | Corrida Medallón o rollback | Fila en `ops.run_requests` → `olap-runner` |
 | Purga de sesiones vencidas | Desde el login, como máximo una vez por hora, con `pg_try_advisory_lock` (ADR-0049 §4); sin hilos ni schedulers |
 | Alertas periódicas (`accident_confirmed`, `stale_data`, `hitl_backlog`, `model_drift`) y envío de eventos `pending` | **Ciclo de vigilancia** del worker: cuando está libre y al terminar cada job si pasaron ≥ 60 s; `pg_try_advisory_lock` (si no lo obtiene, omite la vuelta) e idempotente por `dedup_key` (ADR-0054 §3); nunca en la API |
+| Limpieza de medios y purga de jobs y eventos | **Ciclo de vigilancia** del worker, después del job en curso: retención de ADR-0058 (consulta `ops.review_hold_status()`) y, una vez por día, `ops.purge_operational_rows()` (ADR-0060 §5); nunca en la API |
+| Captura RTSP/HLS | FFmpeg como proceso hijo del worker graba segmentos de 60 s; el worker los procesa en orden sin hilos; un segmento que sale del buffer sin procesarse pasa a `expired` y rota el `continuity_id` (ADR-0060 §1) |
 
 - Nada de hilos, `asyncio.create_task` ni schedulers dentro del proceso de la API para trabajo periódico (concurrencia implícita).
 - Toda tarea periódica es idempotente, en UTC, con advisory lock y log del último éxito.

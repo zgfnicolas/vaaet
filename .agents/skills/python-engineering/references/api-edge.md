@@ -28,7 +28,7 @@ class HitlDecisionBody(BaseModel):
     incident_context_reviewed: bool = False
 
     def to_domain(self, *, reviewer_id: str, review_mode: str) -> HumanValidation:
-        # reviewer_id es el Pseudónimo de revisión de la cuenta; review_mode sale de hitl_sample (ADR-0052).
+        # reviewer_id es el Pseudónimo de revisión de la cuenta; review_mode sale de la reserva (review_holds) que hitl_sample copia al presentar (ADR-0052, ADR-0060).
         ...  # Accident sin nota o sin contexto revisado se rechaza en el dominio (RN-05)
 ```
 

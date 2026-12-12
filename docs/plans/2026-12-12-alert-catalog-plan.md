@@ -49,7 +49,7 @@ Fuera del catálogo (quedan en tableros): abstención alta, filas en cuarentena 
 - [x] `docs/testing.md`: pruebas nuevas — catálogo cerrado, texto de `incident_candidate` sin «accidente», idempotencia por `dedup_key`, hosts permitidos, destinos fuera de la API.
 - [x] `GLOSSARY.md`: **Catálogo de alertas**, **Destino de alertas**, **Ciclo de vigilancia**.
 - [x] Mención de los secretos de destinos en la guía de despliegue (runbook AWS).
-- [ ] Plantilla en `.env.example`: no se toca acá; la agrega `T38` (#95), que ya lo tiene como criterio.
+- [ ] Plantilla en `.env.example`: diferida a `T38` (#95); desde ADR-0060 existe además un bloque comentado de variables planificadas.
 - [x] `CHANGELOG.md`.
 
 ## Fase 3 — Skills

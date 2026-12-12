@@ -65,7 +65,7 @@ schemas.py (Pydantic) + api.py (router Ninja) → python -m vaaet_api.openapi_ex
 
 No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-guide.md` corto (o una sección de `application-architecture.md`, siguiendo *un tema, un lugar*) con:
 
-- **Nombres JSON**: `snake_case`. Coincide con Pydantic, `contracts/metrics.yml`, las columnas y las 19 `FEATURE_COLS`; el cliente generado lo respeta, sin alias `camelCase` ni capa de traducción (decidido, `docs/application-architecture.md` §7).
+- **Nombres JSON**: `snake_case`. Coincide con Pydantic, `contracts/metrics.yml`, las columnas y las 19 `FEATURE_COLS`; el cliente generado lo respeta, sin alias `camelCase` ni capa de traducción (ADR-0059). Hasta que exista el OpenAPI de `T20`, la lista canónica de endpoints, permisos y códigos es `docs/application-architecture.md` §7; después, el OpenAPI (ADR-0060).
 - Rutas en plural y minúsculas; acciones de dominio como subrecurso o comando documentado (`POST /api/v1/sources/{id}/control`, `POST /api/v1/analytics/rollback`), no verbos CRUD en la ruta.
 - Fechas RFC 3339 en UTC (`TIMESTAMPTZ`); IDs opacos donde no deban ser enumerables.
 - **Números**: las features y probabilidades viajan como números JSON (`float64` ida y vuelta, sin redondear en la API, `RN-13`). JSON no admite `NaN` ni `Infinity`: definí si una feature no finita se rechaza, se envía como `null` o no puede existir, y probalo. Verificá en `T20` cómo serializa un `NaN` el renderer de Ninja (`NinjaJSONEncoder`, sobre `json` de la biblioteca estándar, emite `NaN` por defecto, que no es JSON válido) y fijá un renderer con `allow_nan=False` o la conversión explícita.
@@ -95,7 +95,9 @@ No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-g
 | Entrada válida en forma pero inválida en dominio (Pydantic, `PersistenceValidationError`, `Accident` sin nota) | `422` |
 | Usuario con 2 jobs `queued`/`running` pide otro upload (ADR-0051 §5) | `429` + `Retry-After` |
 | Upload de clip sin la declaración «Tengo derecho a usar este video» (ADR-0057 §2) | `422` con `code = "rights_attestation_required"` |
-| Crear, reemplazar o arrancar una fuente RTSP/HLS con `VAAET_ENABLE_RTSP_HLS=false` (demo AWS, ADR-0057 §1) | `422` con `code = "source_kind_disabled"`; la SPA consulta `GET /api/v1/sources/kinds` para no ofrecerla |
+| Crear, reemplazar o arrancar una fuente RTSP/HLS con `VAAET_ENABLE_RTSP_HLS=false` (valor por defecto; la API no arranca con perfil `demo` y `true`; ADR-0057 §1, ADR-0060 §6) | `422` con `code = "source_kind_disabled"`; la SPA consulta `GET /api/v1/sources/kinds` para no ofrecerla |
+| Arrancar una fuente archivada (`POST /api/v1/sources/{id}/control`, ADR-0060 §5) | `409`; archivar no se revierte |
+| Borrar el video de un `Accident` validado sin `super_admin` (ADR-0060 §3) | `403`; el borrado permitido deja una fila en `media_deletions` |
 | `DELETE /api/v1/jobs/{id}/media` o `/sources/{id}/media` con ventanas pendientes sin `?confirm_pending_review=true` (ADR-0058 §5) | `409` con `code = "media_pending_review"`; con el job `queued`/`running`, `409 job_running`; aceptado, `202` (el worker borra) |
 | Pedir medios ya borrados por retención, buffer o a mano (ADR-0058 §3) | `404` en `/media/*`; el job sigue devolviendo sus resultados con `media_deleted_at` |
 | Login fallido o cuenta bloqueada | `401` `invalid_credentials`, idénticos (ADR-0051 §2) |

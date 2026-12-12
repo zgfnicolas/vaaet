@@ -194,6 +194,7 @@ Un solo nivel de reintento por cadena. Nunca reintentar una escritura que pudo h
 - **Webhooks**: su falla queda en `delivery_status` del evento de alerta; la alerta ya está persistida.
 - **Ciclo de vigilancia** del worker (ADR-0054 §3): logueá inicio, fin y último éxito de cada corrida. Un ciclo que no corre hace más de 5 min es en sí una señal; **propuesta**: mostrarlo en la salud de los servicios de `GET /api/v1/meta/governance` (ADR-0053 §5).
 - **Limpieza de medios** (ADR-0058 §3): corre en el Ciclo de vigilancia, como máximo una vez por hora. Logueá cuántos archivos y bytes borró por motivo (`retention`, `hitl_expired`) y el tamaño del volumen `media`; un volumen que crece entre corridas sin altas de clips es una señal.
+- **Captura y purga** (ADR-0060 §1 y §5): contá por fuente los segmentos `expired` (el procesamiento no sigue el tiempo real) y logueá cada purga diaria con filas borradas por tabla; un aumento sostenido de `expired` es la señal para bajar la carga, no para agregar hilos.
 - **API**: si la base no responde, 503 (agregar `Retry-After` es propuesta); nunca respuestas parciales presentadas como completas. Toda respuesta analítica expone `staleness_seconds` y `quality_status`.
 - `Accident`, estados de HITL y permisos nunca se sirven desde un fallback.
 

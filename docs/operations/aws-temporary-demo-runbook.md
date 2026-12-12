@@ -98,6 +98,8 @@ permanente.
    licencia AGPL y la atribución a Ultralytics.
 7. El acceso administrativo es exclusivamente con `shell` (Session Manager).
 
+<a id="clave-de-firma-de-la-autenticación"></a>
+
 ## `SECRET_KEY` de Django
 
 Django firma el hash de autenticación de cada sesión y el token CSRF con su

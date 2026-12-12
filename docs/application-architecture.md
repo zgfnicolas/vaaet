@@ -143,6 +143,8 @@ Respaldados por `postgres-olap`, `contracts/metrics.yml` y `vaaet-persistence[an
 
 Cada endpoint exige un **permiso** del catálogo de [roles.md](roles.md) §5, nunca un rol. Los detalles de autenticación, SSE, medios y jobs están en ADR-0049 §6 y [ADR-0051](adr/0051-accounts-http-surface-sessions-and-media-for-vaaet-app.md) §2 y §5.
 
+Los nombres de los campos JSON van en `snake_case`, los mismos de la base, `contracts/metrics.yml` y las 19 `FEATURE_COLS`, sin alias por campo. El cliente TypeScript generado los usa tal cual (`data.traffic_state`). Decidido el 2026-12-12.
+
 | App de Django | Endpoints base | Permiso |
 |---|---|---|
 | `accounts` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login` · `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`, `POST /api/v1/auth/password` · `GET /api/v1/auth/media-check` (`forward_auth` de Caddy; `T20`, ADR-0053 §4) | Público · sesión válida · sesión válida y permiso del recurso pedido |

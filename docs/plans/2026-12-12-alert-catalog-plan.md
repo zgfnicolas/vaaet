@@ -1,6 +1,6 @@
 # Plan: catálogo cerrado de alertas y destinos por audiencia
 
-Estado: **Aprobado; fases 1 a 4 completadas (issues publicados)** · Fecha: 2026-12-12
+Estado: **Completado** (issues publicados; PR #151 mergeado en `develop`) · Fecha: 2026-12-12
 
 Hoy las alertas se describen con ejemplos sueltos («por ejemplo, Candidato de incidente o congestión sostenida»). Este plan las fija como un **catálogo cerrado de 8 tipos**, con destinatario, severidad y política de envío, y resuelve dónde se evalúa cada una. Toca privilegios PostgreSQL y fronteras entre servicios, así que la decisión va en un ADR nuevo (ADR-0054). Se ejecuta una fase por vez y se detiene para revisión humana al terminar cada una.
 

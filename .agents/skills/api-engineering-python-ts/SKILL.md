@@ -65,7 +65,7 @@ schemas.py (Pydantic) + api.py (router Ninja) → python -m vaaet_api.openapi_ex
 
 No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-guide.md` corto (o una sección de `application-architecture.md`, siguiendo *un tema, un lugar*) con:
 
-- **Nombres JSON**: `snake_case`. Coincide con Pydantic, `contracts/metrics.yml`, las columnas y las 19 `FEATURE_COLS`; el cliente generado lo respeta. Es decisión pendiente, no la impongas sin acordarla.
+- **Nombres JSON**: `snake_case`. Coincide con Pydantic, `contracts/metrics.yml`, las columnas y las 19 `FEATURE_COLS`; el cliente generado lo respeta, sin alias `camelCase` ni capa de traducción (decidido, `docs/application-architecture.md` §7).
 - Rutas en plural y minúsculas; acciones de dominio como subrecurso o comando documentado (`POST /api/v1/sources/{id}/control`, `POST /api/v1/analytics/rollback`), no verbos CRUD en la ruta.
 - Fechas RFC 3339 en UTC (`TIMESTAMPTZ`); IDs opacos donde no deban ser enumerables.
 - **Números**: las features y probabilidades viajan como números JSON (`float64` ida y vuelta, sin redondear en la API, `RN-13`). JSON no admite `NaN` ni `Infinity`: definí si una feature no finita se rechaza, se envía como `null` o no puede existir, y probalo. Verificá en `T20` cómo serializa un `NaN` el renderer de Ninja (`NinjaJSONEncoder`, sobre `json` de la biblioteca estándar, emite `NaN` por defecto, que no es JSON válido) y fijá un renderer con `allow_nan=False` o la conversión explícita.

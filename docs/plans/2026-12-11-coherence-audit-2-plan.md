@@ -1,6 +1,6 @@
 # Plan: segunda auditoría de coherencia (docs, skills e issues)
 
-Estado: **Plan aprobado; fases 1 a 4 completadas (issues publicados; `T63` es #149)** · Fecha: 2026-12-11
+Estado: **Completado** (issues publicados, `T63` es #149; PR #150 mergeado en `develop`) · Fecha: 2026-12-11
 
 Continúa [`2026-12-10-coherence-audit-plan.md`](2026-12-10-coherence-audit-plan.md) (PR #148, mergeado). Una segunda pasada de sólo lectura sobre `develop` (`03af73a`) encontró 14 puntos que requerían decisión (Q47–Q60) y unos 45 arreglos mecánicos. Se ejecuta una fase por vez y se detiene para revisión humana al terminar cada una.
 

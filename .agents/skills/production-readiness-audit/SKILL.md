@@ -101,7 +101,7 @@ Propuestas de gates adicionales (herramientas nuevas → requieren aprobación; 
 - Imágenes sin pesos YOLO ni bundles (se descargan/materializan en runtime).
 
 ### 5.4 Privacidad
-- Clips de la demo sintéticos, redaccionados o con permiso registrado en el inventario.
+- Clips de la demo sintéticos, redaccionados o con permiso registrado en el inventario; los clips subidos en ejecución, como clase aprobada con declaración de derechos (ADR-0057).
 - Logs con identificadores de trabajo, tiempos y estados; nunca payloads, video, secretos ni datos personales.
 - Retención: todo dato de la demo desaparece con el stack (sin snapshots ni backups, ADR-0043).
 - Sin trackers ni analytics de terceros: las cookies son de sesión (esenciales), no requieren banner de consentimiento. Si alguien agrega un tracker, se reabre este punto.

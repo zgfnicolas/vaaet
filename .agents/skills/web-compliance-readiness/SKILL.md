@@ -32,7 +32,7 @@ Skills hermanas: `aws-demo-cloudformation-boto3` (deploy y teardown), `cicd-gith
 
 - **Gate AGPL** (ADR-0022, `T40`): sin checklist completo, sin filas `Pendiente` en el inventario de activos y sin tag público inmutable, no hay deploy. `deploy` de `T51` lo verifica.
 - La interfaz muestra el **enlace al código del tag**, la **licencia `AGPL-3.0-only`** y la **atribución a Ultralytics** en `/login`, `/compliance` y el pie, **antes** de que un usuario suba un video (checklist §4).
-- Ningún material de cámaras **SISE** ni dato HITL real como muestra pública (Ley 25.326, ADR-0037); videos de demo **sintéticos, redaccionados o con permiso** registrado en el inventario.
+- Ningún material de cámaras **SISE** ni dato HITL real como muestra pública (Ley 25.326, ADR-0037); videos de demo **sintéticos, redaccionados o con permiso** registrado en el inventario; los clips subidos en ejecución son una clase aprobada con declaración de derechos, sin redistribución y borrados con el teardown (ADR-0057 §2).
 - **Sin terceros en el navegador**: cero scripts, fuentes o pixels de otros orígenes. Las fuentes Geist se autoalojan en el build de la SPA y se sirven desde el propio origen. Un host externo nuevo es un cambio de cumplimiento (§3).
 - Datos personales con finalidad, retención y borrado definidos (§4); `ip` y `user_agent` de las sesiones se borran con la sesión: al cerrar sesión, al revocarla o en la primera purga posterior a su vencimiento (el login purga como máximo una vez por hora, ADR-0049 §4); todo se destruye con el stack de la demo.
 - Logs y evidencia **sin** secretos, DSN, tokens, cookies, contenido de video ni identificador de cuenta AWS (runbook).
@@ -64,7 +64,7 @@ En VAAET el inventario de "vendors" es chico y conviene mantenerlo explícito:
 | Ultralytics / origen de pesos YOLO | Descarga en runtime | Ninguno personal | No |
 | Let's Encrypt u otra CA (Caddy) | Emisión del certificado | Nombre de host | No |
 | Destinos de webhooks de alertas | worker (`T23`, ADR-0051 §6; hosts permitidos, ADR-0054 §5; URL cargada por `super_admin` y cifrada, ADR-0055) | Payload de alerta (sin video) | No |
-| Cámaras RTSP/HLS autorizadas | worker (`T26`; credenciales cifradas y red validada, ADR-0056) | Sólo las credenciales de la cámara; se recibe video. El alta exige declarar la autorización de uso | No |
+| Cámaras RTSP/HLS autorizadas | worker (`T26`; deshabilitado en la demo AWS, ADR-0057; credenciales cifradas y red validada, ADR-0056) | Sólo las credenciales de la cámara; se recibe video. El alta exige declarar la autorización de uso | No |
 
 - **Propuesta**: llevar esta tabla a un archivo versionado (por ejemplo `docs/governance/third-party-services.md`) y validarla en CI. Crear una carpeta `compliance/` con YAML y scripts es más de lo que la demo necesita; proponelo sólo si aparecen trackers o más servicios.
 - **CSP** (la fija `SPEC-11` en Caddy, ADR-0049 §8): `default-src 'self'`; `script-src 'self'` con hash para el script del tema (la SPA es estática: no hay nonce por request); `connect-src 'self'` (SSE y API same-origin); `img-src 'self' data:`; `media-src 'self'`; `frame-ancestors 'none'`. Sin hosts externos. Si un PR necesita uno, primero se agrega a la tabla y se justifica.
@@ -93,7 +93,7 @@ test("el navegador no contacta orígenes de terceros", async ({ page, baseURL })
 | Videos y clips | Análisis | La de la demo | Con el stack; sin snapshots ni copias (runbook) |
 | Telemetría por minuto | Estados y tableros | La de la demo | Con el stack |
 
-- Videos de vía pública pueden mostrar personas y patentes aunque VAAET **no** las lea (`docs/prd.md` excluye lectura de patentes y reconocimiento facial): por eso sólo clips sintéticos, redaccionados o con permiso en la demo, y miniaturas HITL sólo con sesión.
+- Videos de vía pública pueden mostrar personas y patentes aunque VAAET **no** las lea (`docs/prd.md` excluye lectura de patentes y reconocimiento facial): por eso sólo clips sintéticos, redaccionados, con permiso o subidos con declaración de derechos (ADR-0057) en la demo, y miniaturas HITL sólo con sesión.
 - **Criterios** (técnicos, no un dictamen legal; los normativos están en `docs/design.md` §9 y ADR-0051):
   - **Aviso de privacidad breve en `/login`** (`design.md` §9), enlazado desde `/compliance`: responsable, finalidad (acceso y auditoría), datos (usuario, IP y navegador de la sesión), retención, cómo pedir acceso, rectificación o supresión, y contacto. Criterio de aceptación de `T31` (#88).
   - **Minimizar datos** para que las preguntas abiertas casi no apliquen: sólo cuentas de la cátedra y operadores de la demo, y clips sin personas ni patentes identificables.
@@ -130,7 +130,7 @@ test("el navegador no contacta orígenes de terceros", async ({ page, baseURL })
 | Avisos AGPL/Ultralytics visibles en `/login`, `/compliance` y pie | E2E | Ausentes |
 | Sin requests a terceros desde el navegador | E2E (§3) | Hay un origen externo |
 | Rutas privadas con autenticación y `noindex` | E2E (`semantic-html-seo-a11y`) | Ruta privada accesible o indexable |
-| Clips de demo sintéticos, redaccionados o con permiso | Humano | Procedencia desconocida |
+| Clips de demo sintéticos, redaccionados, con permiso o subidos con declaración de derechos (ADR-0057) | Humano | Procedencia desconocida o clip subido sin declaración |
 | Aviso de privacidad en `/login` y `/compliance` | E2E | Ausente |
 | Preguntas ⚖️ pendientes de §4 respondidas | Responsable de la demo | Sin respuesta y con usuarios externos |
 | Runbook con responsable y hora límite de teardown | Humano | Sin responsable |

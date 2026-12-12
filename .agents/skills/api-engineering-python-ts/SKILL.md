@@ -94,6 +94,8 @@ No hay guía de estilo de API. Proponé en el plan de `T20` un `docs/api/style-g
 | Formato de medio no soportado | `415` |
 | Entrada válida en forma pero inválida en dominio (Pydantic, `PersistenceValidationError`, `Accident` sin nota) | `422` |
 | Usuario con 2 jobs `queued`/`running` pide otro upload (ADR-0051 §5) | `429` + `Retry-After` |
+| Upload de clip sin la declaración «Tengo derecho a usar este video» (ADR-0057 §2) | `422` con `code = "rights_attestation_required"` |
+| Crear, reemplazar o arrancar una fuente RTSP/HLS con `VAAET_ENABLE_RTSP_HLS=false` (demo AWS, ADR-0057 §1) | `422` con `code = "source_kind_disabled"`; la SPA consulta `GET /api/v1/sources/kinds` para no ofrecerla |
 | Login fallido o cuenta bloqueada | `401` `invalid_credentials`, idénticos (ADR-0051 §2) |
 | Cuenta con reset pendiente | `403` `password_change_required`, salvo `auth/me`, `auth/password`, `auth/logout` |
 | Base no disponible (`DatabaseOperationError`) | `503` |

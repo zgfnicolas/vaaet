@@ -80,8 +80,12 @@ permanente.
    facturación, ejecutar `start` y confirmar la URL con `status`. Al terminar,
    ejecutar `stop`. Fuera del ensayo, la instancia no queda encendida entre
    presentaciones.
-2. El navegador sube un video mediante la API; no recibe rutas locales, bundles,
-   DVC, Drive, PostgreSQL ni módulos Python.
+2. La demo muestra el **Conector Replay** por defecto. Para probar la app,
+   `admin` o `super_admin` suben clips desde la PC, declarando que tienen derecho
+   a usar el video; el checklist AGPL los aprueba como clase. El **Conector
+   RTSP/HLS** está deshabilitado en la demo (ADR-0057). El navegador sube el video mediante
+   la API; no recibe rutas locales, bundles, DVC, Drive, PostgreSQL ni módulos
+   Python.
 3. El worker provee al core un directorio local con el bundle aprobado, ejecuta
    `vaaet.artifacts.validate_manifest()` antes de cargarlo y sólo publica
    resultados de transporte autorizados.
@@ -135,9 +139,10 @@ hacer falta y no debe quedar una contraseña en SSM.
 
 ## Retención y limpieza
 
-1. PostgreSQL reside en el volumen de la instancia, con clips aprobados o
-   sintéticos, sin snapshots ni copias de seguridad. Todo dato de la demo se
-   elimina con el stack.
+1. PostgreSQL y los medios residen en el volumen cifrado de la instancia, con clips
+   aprobados, sintéticos o subidos con declaración de derechos (ADR-0057), sin
+   snapshots ni copias de seguridad. Todo dato de la demo, incluidos los clips
+   subidos y sus resultados, se elimina con el stack.
 2. Al cerrar, ejecutar `teardown` y luego `verify-teardown`. El barrido debe
    confirmar que no quedan instancias, volúmenes, Elastic IP, parámetros,
    grupos de logs ni el stack. El historial de CloudTrail administrado por AWS

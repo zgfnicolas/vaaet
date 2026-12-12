@@ -105,6 +105,7 @@ Las columnas continuas se almacenan como `DOUBLE PRECISION` con procedencia `num
 
 ### RN-14 — Vía obligatoria para ejecución con Ultralytics YOLO
 Cualquier ejecución o futuro serving que incorpore `vaaet-core[vision]` con Ultralytics YOLO sólo puede publicarse como demo pública bajo `AGPL-3.0-only` con activos aprobados y el [checklist de publicación](governance/agpl-demo-release-checklist.md) completo, o bajo una licencia comercial Ultralytics Enterprise verificada fuera de Git.
+- **Precisión**: los clips subidos durante la demo son una clase de activo aprobada con declaración de derechos, sin redistribución y borrados con el teardown ([ADR-0057](adr/0057-video-sources-enabled-in-the-aws-demo.md) §2).
 - **Origen**: [ADR-0022](adr/0022-agpl-public-demo-path.md), [registro de licencias de terceros](governance/third-party-licenses.md)
 - **Se aplica en**: Gobernanza del repositorio y futura frontera `vaaet-app/`
 

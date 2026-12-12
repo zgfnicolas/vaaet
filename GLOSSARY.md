@@ -29,7 +29,7 @@ _Evitar_: Adaptador de cámara, driver, integración
 _Evitar_: Canal Replay, Replay 24/7, Replay de Clips Autorizados, Simulador
 
 **Conector de Carga de clips**:
-**Conector** que analiza bajo demanda un clip corto subido por una persona autorizada.
+**Conector** que analiza bajo demanda un clip corto subido por una persona autorizada, que declara tener derecho a usar el video.
 _Evitar_: Carga manual, upload de video
 
 **Conector RTSP/HLS**:
